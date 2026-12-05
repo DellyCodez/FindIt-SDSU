@@ -1,7 +1,7 @@
 """Published v4 compatibility, presenter access, and a protected end-to-end journey."""
 
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import timedelta
 from io import BytesIO
 import sqlite3
 
@@ -10,6 +10,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app
+from app.campus import campus_date
 from app.init_db import initialize_database
 from app.legacy_test_fixture import remove_phase_two
 from app.test_support import signed_in
@@ -36,7 +37,7 @@ def report_data(csrf, kind, **changes):
     values = dict(csrf_token=csrf, kind=kind, title="Matte red bottle with crescent sticker",
                   description="Matte red bottle with black loop lid and pale crescent sticker near its base.",
                   category="Drinkware", item_type="Water Bottle", location="Library",
-                  report_date=date.today().isoformat(), brand="Sierra Bottle", model="Trail 32",
+                  report_date=campus_date().isoformat(), brand="Sierra Bottle", model="Trail 32",
                   color="Red", contact_email=f"{kind.lower()}-reporter@example.test")
     return {**values, **changes}
 
@@ -129,7 +130,7 @@ def test_public_photo_match_claim_and_admin_approval_survive_restart(tmp_path, m
     assert client.get("/items/new", base_url=PUBLIC_ORIGIN).status_code == 200
     token = csrf_token(client)
     lost = client.post("/items/new", base_url=PUBLIC_ORIGIN, data=report_data(token, "Lost",
-        report_date=(date.today() - timedelta(days=1)).isoformat()))
+        report_date=(campus_date() - timedelta(days=1)).isoformat()))
     assert lost.status_code == 302
     found_form = report_data(token, "Found")
     found_form["photos"] = [(image_bytes("red"), "front.png"), (image_bytes("blue"), "back.png")]

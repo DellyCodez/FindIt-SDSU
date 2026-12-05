@@ -1,7 +1,6 @@
 """Actual image upload, processing, gallery, and migration checks."""
 
 from contextlib import closing
-from datetime import date
 from io import BytesIO
 import sqlite3
 
@@ -9,6 +8,7 @@ from PIL import Image
 import pytest
 
 from app import create_app
+from app.campus import campus_date
 from app.init_db import initialize_database
 from app.legacy_test_fixture import remove_phase_two
 from app.test_support import signed_in
@@ -25,7 +25,7 @@ def picture(format="PNG", color="red"):
 def form(csrf, files):
     return dict(csrf_token=csrf, kind="Found", title="Fictional red bottle",
                 description="A red bottle with a small crescent sticker.",
-                category="Drinkware", item_type="Water Bottle", location="Library", report_date=date.today().isoformat(),
+                category="Drinkware", item_type="Water Bottle", location="Library", report_date=campus_date().isoformat(),
                 photos=files)
 
 

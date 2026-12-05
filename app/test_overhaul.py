@@ -1,13 +1,14 @@
 """End-to-end integration coverage for the member and staff recovery product."""
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import timedelta
 from io import BytesIO
 
 from PIL import Image
 import pytest
 
 from app import create_app
+from app.campus import campus_date
 from app.claim_tracking import new_receipt
 from app.init_db import execute_migration, initialize_database
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
@@ -28,7 +29,7 @@ def post(client, url, **data):
 def sample(kind="Found", **updates):
     return dict(title="Fictional blue Owala bottle", description="Blue bottle with a yellow crescent sticker.",
                 kind=kind, category="Drinkware", item_type="Water Bottle", brand="Owala",
-                color="Blue", report_date=date.today().isoformat(), location="Library") | updates
+                color="Blue", report_date=campus_date().isoformat(), location="Library") | updates
 
 
 @pytest.fixture
@@ -199,7 +200,7 @@ def test_concurrent_review_and_collection_are_exclusive(setup):
 
 def test_natural_search_synonyms_dates_and_pagination(setup):
     app, store = setup
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (campus_date() - timedelta(days=1)).isoformat()
     for _ in range(14):
         store.create_item(dict(kind="Found", title="Black Apple earbuds",description="Black Apple earbuds in a small case.",
             category="Electronics",item_type="Earbuds",brand="Apple",color="Black",location="Library",report_date=yesterday))

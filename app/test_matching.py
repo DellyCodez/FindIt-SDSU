@@ -1,9 +1,10 @@
 """Known fictional pairs and safe upgrade checks for possible matches."""
 
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import timedelta
 
 from app import create_app
+from app.campus import campus_date
 from app.init_db import initialize_database
 from app.legacy_test_fixture import remove_phase_two
 from app.test_support import signed_in
@@ -16,7 +17,7 @@ def report(store, kind, title, description, category="Drinkware", location="Libr
     return store.create_item(dict(
         kind=kind, title=title, description=description,
         category=category, location=location,
-        report_date=(date.today() - timedelta(days=days_ago)).isoformat(),
+        report_date=(campus_date() - timedelta(days=days_ago)).isoformat(),
         **attributes))
 
 

@@ -2,7 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from hashlib import sha256
 import sqlite3
 
@@ -10,6 +10,7 @@ import pytest
 from werkzeug.security import generate_password_hash
 
 from app import create_app
+from app.campus import campus_date
 from app.analytics import dashboard_data
 from app.init_db import initialize_database
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
@@ -21,7 +22,7 @@ from app.claim_tracking import new_receipt
 def report(kind="Found", **overrides):
     return dict(title="Blue Atlas notebook", description="Canvas cover with a crescent stamp.",
                 kind=kind, category="Other", item_type="Notebook", location="Library",
-                report_date=date.today().isoformat(), contact_email="finder@example.test") | overrides
+                report_date=campus_date().isoformat(), contact_email="finder@example.test") | overrides
 
 
 def claim(index=1):
@@ -45,7 +46,7 @@ def test_fts_filters_pagination_and_updates(store):
     for index in range(25):
         store.create_item(report(title=f"Blue Atlas notebook {index:02}", brand="Átlas"))
     store.create_item(report(kind="Lost", title="Blue Atlas notebook lost"))
-    current = date.today().isoformat()
+    current = campus_date().isoformat()
     url = f"/items?q=library+atlas+noteb&kind=Found&status=Open&from={current}&to={current}&sort=oldest"
     first = client.get(url).data
     second = client.get(url + "&page=2").data
@@ -123,7 +124,7 @@ def test_hidden_claim_integrity_and_accurate_analytics(store):
     winner = first if outcomes[0] else second
     assert change_claim(store, winner, "collect")
 
-    current = date.today().isoformat()
+    current = campus_date().isoformat()
     utc_today = datetime.now(UTC).date().isoformat()
     stats = dashboard_data(store, min(current, utc_today), max(current, utc_today))
     assert stats["reports"]["total"] == stats["reports"]["found"] == stats["reports"]["returned"] == 1

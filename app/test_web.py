@@ -7,6 +7,7 @@ import sqlite3
 import pytest
 
 from app import create_app
+from app.campus import campus_date
 from app.init_db import initialize_database
 from app.storage import SQLiteStore, connect
 from app.test_support import signed_in
@@ -58,7 +59,7 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
     assert len(store.list_items()) == 6
     report = dict(csrf_token=csrf, kind="Found", title="Striped umbrella",
                   description="Navy and cream stripes with a wooden handle.",
-                  category="Other", item_type="Other", location="Library", report_date=date.today().isoformat(),
+                  category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
                   contact_email="private-reporter@example.test")
     response = client.post("/items/new", data=report, follow_redirects=True)
     assert response.status_code == 200
@@ -106,12 +107,12 @@ def test_bad_input_and_csrf_rejected(tmp_path):
     assert len(store.list_items()) == 6
     exposed_contact = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Fictional item", description="Call 619-555-0123 to find this item.",
-        category="Other", item_type="Other", location="Library", report_date=date.today().isoformat()))
+        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat()))
     assert b"Keep email addresses and phone numbers out of public details" in exposed_contact.data
     assert len(store.list_items()) == 6
     compact_date = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Invalid date format", description="This fictional report has a compact date.",
-        category="Other", location="Library", report_date=date.today().strftime("%Y%m%d")))
+        category="Other", location="Library", report_date=campus_date().strftime("%Y%m%d")))
     assert compact_date.status_code == 200
     assert b"Choose a valid date" in compact_date.data
     assert len(store.list_items()) == 6
@@ -128,7 +129,7 @@ def test_lost_report_and_rejected_claim_survive_restart(tmp_path):
     response = client.post("/items/new", data=dict(
         csrf_token=csrf, kind="Lost", title="Purple pencil pouch",
         description="Small canvas pouch with a silver zipper.",
-        category="Other", item_type="Other", location="Library", report_date=date.today().isoformat(),
+        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
     ), follow_redirects=True)
     assert response.status_code == 200
     lost_id = store.list_items({"q": "pencil pouch"})[0]["id"]
