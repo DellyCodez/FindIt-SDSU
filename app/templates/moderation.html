@@ -1,18 +1,12 @@
 {% extends 'base.html' %}
-{% block title %}Report moderation | FindIt SDSU{% endblock %}
+{% block title %}Reports | FindIt SDSU{% endblock %}
 {% block content %}
-<section class="page-intro"><div class="container"><h1>Report moderation</h1><p>Control which reports and photos appear on the public board.</p></div></section>
-<div class="container admin-content">
-  {% include '_admin_nav.html' %}
-  <form class="date-controls" method="get"><label>Visibility<select name="visibility">{% for state in ['', 'Visible', 'Hidden'] %}<option value="{{ state }}" {% if state == visibility %}selected{% endif %}>{{ state or 'All reports' }}</option>{% endfor %}</select></label><button class="button button-outline" type="submit">Filter reports</button></form>
-  {% for item in items %}
-  <article class="claim-card">
-    <header class="claim-top"><div><p>Report #{{ item.id }} · {{ item.kind }} · {{ item.category }}</p><h2>{% if item.visibility == 'Visible' %}<a href="{{ url_for('item_detail', item_id=item.id) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h2></div><span class="status-pill {{ 'pending' if item.visibility == 'Hidden' else 'open' }}">{{ item.visibility }}</span></header>
-    <p>{{ item.location }} · {{ item.report_date|readable_date }} · {{ item.status }}</p>
-    <p>{{ item.description }}</p>
-    <form method="post" action="{{ url_for('moderation_action', item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" name="visibility" value="{{ 'Visible' if item.visibility == 'Hidden' else 'Hidden' }}">{{ 'Restore public report' if item.visibility == 'Hidden' else 'Hide from public pages' }}</button></form>
-  </article>
-  {% else %}<div class="empty-state"><h2>No reports in this view</h2></div>{% endfor %}
-  {% include '_pagination.html' %}
-</div>
-{% endblock %}
+<div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content">
+<header class="work-heading"><div><h1>Reports</h1><p>Review community listings or receive found property into staff inventory.</p></div><a class="button button-primary" href="{{ url_for('new_item',kind='Found') }}">Log found property</a></header>
+<form class="date-controls" method="get"><label>Search reports<input type="search" name="q" value="{{ query }}" maxlength="120"></label><label>Type<select name="kind"><option value="">All types</option>{% for option in ['Lost','Found'] %}<option {% if kind==option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label><label>Visibility<select name="visibility"><option value="">Any visibility</option>{% for option in ['Visible','Hidden'] %}<option {% if visibility==option %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></label><button class="button button-outline">Filter</button></form>
+{% if items %}<div class="scroll-table responsive-table"><table class="workspace-table"><thead><tr><th scope="col">Report</th><th scope="col">Location</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody>
+{% for item in items %}<tr><td data-label="Report">{% if item.visibility=='Visible' %}<a href="{{ url_for('item_detail',item_id=item.id) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}<small>#{{ item.id }} · {{ item.kind }} · {{ item.report_date }}</small></td><td data-label="Location">{{ item.location }}</td><td data-label="Status"><span class="stage stage-{{ item.visibility|lower|replace(' ','-') }}">{{ item.visibility }}</span><small>{{ item.recovery_status }}</small></td><td data-label="Actions"><div class="row-actions">{% if item.kind=='Found' %}<a class="button button-outline button-small" href="{{ url_for('inventory_item',item_id=item.id) }}">{{ 'Inventory' if item.in_inventory else 'Receive item' }}</a>{% endif %}
+<form method="post" action="{{ url_for('moderation_action',item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" name="visibility" value="{{ 'Visible' if item.visibility=='Hidden' else 'Hidden' }}">{{ 'Restore' if item.visibility=='Hidden' else 'Hide' }}</button></form></div></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty-state">No reports in this view.</div>{% endif %}
+{% include '_pagination.html' %}
+</div></div>{% endblock %}

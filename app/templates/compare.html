@@ -1,0 +1,18 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}
+{% block title %}Compare two reports | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container compare-page">
+  <header class="work-heading"><div><a class="back-link" href="{{ url_for('item_detail',item_id=left.id) }}">Back to report #{{ left.id }}</a><h1>Compare reports</h1><p>Review shared clues and differences before making a claim.</p></div></header>
+  <div class="comparison-grid">{% for item in [lost,found] %}<article class="compare-record">
+    <div class="card-image">{% if item.photo_id %}<img class="item-photo" alt="Photo of {{ item.title }}" src="{{ url_for('item_photo',photo_id=item.photo_id) }}">{% elif item.image %}<img class="item-photo" alt="Fictional sample illustration" src="{{ url_for('static',filename='images/'~item.image~'.webp') }}">{% else %}{% include '_placeholder.html' %}{% endif %}</div>
+    <div class="compare-body"><p class="record-meta">{{ item.kind }} · Report #{{ item.id }}</p><h2>{{ item.title }}</h2><p>{{ item.description }}</p>
+    <a href="{{ url_for('item_detail',item_id=item.id) }}">Open report</a></div></article>{% endfor %}</div>
+  <dl class="compare-facts" aria-label="Loss and find details">
+    {% for label,key in [('Date','report_date'),('Campus location','location'),('Category','category'),('Item type','item_type'),('Brand','brand'),('Color','color'),('Model','model')] %}
+    <div class="compare-fact"><dt>{{ label }}</dt>{% for item in [lost,found] %}<dd><span class="sr-only">{{ item.kind }}: </span>{% if key=='report_date' %}{{ 'Around ' if item.precision=='Approximate' }}{{ item.report_date|readable_date }}{% else %}{{ item[key] or 'Unspecified' }}{% endif %}</dd>{% endfor %}</div>
+    {% endfor %}
+  </dl>
+  <div class="workspace-split"><section><h2>Shared clues</h2>{% if match %}<ul>{% for reason in match.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}<p>These reports aren’t currently suggested together. Review the details individually.</p>{% endif %}</section>
+  <section><h2>Differences</h2><ul>{% if lost.report_date != found.report_date %}<li>Date: {{ lost.report_date|readable_date }} / {{ found.report_date|readable_date }}</li>{% endif %}{% for key,label in [('category','Category'),('location','Location'),('brand','Brand'),('model','Model'),('color','Color'),('item_type','Item type')] if left[key] and right[key] and left[key]|lower != right[key]|lower %}<li>{{ label }}: {{ left[key] }} / {{ right[key] }}</li>{% else %}{% if lost.report_date==found.report_date %}<li>No differences in the dates or listed attributes both reports supplied.</li>{% endif %}{% endfor %}</ul></section></div>
+  {% if found.recovery_status=='Open' and (not member or member.id!=found.account_id) %}<a class="button button-primary" href="{{ url_for('claim_item',item_id=found.id,lost_item_id=lost.id if member and lost.account_id==member.id else None) }}">Claim the found item {{ icon('arrow',16) }}</a>{% endif %}
+</div>{% endblock %}

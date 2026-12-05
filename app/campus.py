@@ -1,0 +1,59 @@
+"""Published SDSU contacts. Directory entries do not imply FindIt participation."""
+
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+
+CAMPUS_ZONE = ZoneInfo("America/Los_Angeles")
+
+
+def campus_date():
+    return datetime.now(CAMPUS_ZONE).date()
+
+
+POLICE = "https://police.sdsu.edu/divisions-operations/property-evidence-unit"
+LIBRARY = "https://libinfo.sdsu.edu/faq/354069"
+CARD = "https://sdsucard.sdsu.edu/lost"
+KEYS = "https://police.sdsu.edu/divisions-operations/access-control-key-issue"
+MAP = "https://map.sdsu.edu/"
+
+OFFICES = (
+    dict(key="union", name="Aztec Student Union Information Center", place="Conrad Prebys Aztec Student Union",
+         phone="619-594-6551", source=POLICE, site="https://as.sdsu.edu/union/",
+         guidance="Main campus lost and found for personal items such as phones, laptops, bags, books, sunglasses and personal keys."),
+    dict(key="library", name="Love Library Circulation Desk", place="Just below the Library Dome entrance",
+         phone="619-594-6793", source=LIBRARY, site="https://library.sdsu.edu/",
+         guidance="Start here for items lost in the library. The library sends items to the Student Union desk weekly."),
+    dict(key="arc", name="Aztec Recreation Center", place="Aztec Recreation Center",
+         phone="619-594-1728", source=POLICE, site="https://arc.sdsu.edu/",
+         guidance="Call about items lost in the recreation center. Contact University Police for property that could be used for identity theft."),
+    dict(key="shops", name="Aztec Shops Lost & Found", place="East and West Commons, campus markets, Starbucks and Bookstore",
+         phone="619-594-7611", source=POLICE, site="https://www.aztecshops.com/",
+         guidance="Call if you left an item at an Aztec Shops location."),
+    dict(key="card", name="SDSU Card Office", place="Student Services West, room 2536",
+         phone="619-594-6800", email="SDSUCard@sdsu.edu", source=CARD, site=CARD,
+         guidance="For standalone Red IDs. Students should report a missing card in GET before visiting the office."),
+    dict(key="police", name="University Police Property & Evidence", place="University Police Department",
+         phone="619-594-1577", source=POLICE, site=POLICE,
+         guidance="Call about wallets containing cards or IDs, passports, cash, checks and other sensitive property. Returns require an appointment."),
+    dict(key="arena", name="Viejas Arena", place="Viejas Arena at Aztec Bowl",
+         phone="619-594-0234", source="https://as.sdsu.edu/viejas_arena/guide?sub=1", site="https://as.sdsu.edu/viejas_arena/",
+         guidance="For items lost during Arena events, ask at the VIP/Pass Gate during the event or call the management office afterwards."),
+    dict(key="housing", name="Residence hall front desks", place="Your residence hall",
+         phone="", source=POLICE, site="https://housing.sdsu.edu/",
+         guidance="Ask your hall's front desk if an item was lost or turned in there. For residence keys or access cards, contact your own hall."),
+    dict(key="keys", name="Campus Key Issue", place="University Police Access Control / Key Issue",
+         phone="619-594-1992", source=KEYS, site=KEYS,
+         guidance="Report lost academic-building keys to Key Issue. Personal key rings go to the Student Union Information Center."),
+)
+
+OFFICE_NAMES = tuple(office["name"] for office in OFFICES)
+LOCATION_TO_OFFICE = {
+    "Library": "library", "Student Union": "union", "Aztec Recreation Center": "arc",
+    "Viejas Arena": "arena", "Residence Halls": "housing", "Aztec Shops": "shops", "West Commons": "shops",
+}
+
+
+def recommended_office(location):
+    key = LOCATION_TO_OFFICE.get(location)
+    return next((office for office in OFFICES if office["key"] == key), None)

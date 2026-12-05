@@ -1,12 +1,17 @@
 {% macro icon(name, size=20) -%}
 <svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-{% if name == 'pin' %}<path d="M20 10c0 6-8 11-8 11s-8-5-8-11a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
-{% elif name == 'search' %}<circle cx="10.6" cy="10.6" r="6.1"/><path d="m15.2 15.2 4 4"/>
-{% elif name == 'arrow' %}<path d="M4 12h15m-6-6 6 6-6 6"/>
-{% elif name == 'up-right' %}<path d="M6 18 18 6M8 6h10v10"/>
-{% elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
-{% elif name == 'check' %}<path d="m5 12 4 4L19 6"/>
-{% elif name == 'lock' %}<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>
+{% if name=='pin' %}<path d="M20 10c0 6-8 11-8 11s-8-5-8-11a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/>
+{% elif name=='search' %}<circle cx="10.6" cy="10.6" r="6.1"/><path d="m15.2 15.2 4 4"/>
+{% elif name=='arrow' %}<path d="M4 12h15m-6-6 6 6-6 6"/>
+{% elif name=='up-right' %}<path d="M6 18 18 6M8 6h10v10"/>
+{% elif name=='plus' %}<path d="M12 5v14M5 12h14"/>
+{% elif name=='check' %}<path d="m5 12 4 4L19 6"/>
+{% elif name=='lock' %}<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>
+{% elif name=='bell' %}<path d="M9 20a3 3 0 0 0 6 0M18 8a6 6 0 1 0-12 0v5l-2 4h16l-2-4z"/>
+{% elif name=='bookmark' %}<path d="M6 4h12v16l-6-4-6 4z"/>
+{% elif name=='box' %}<path d="M4 8h16v12H4zM3 4h18v4H3zM10 12h4"/>
+{% elif name=='grid' %}<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>
+{% elif name=='list' %}<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>
 {% endif %}
 </svg>
 {%- endmacro %}

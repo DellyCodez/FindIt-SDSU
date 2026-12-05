@@ -92,6 +92,8 @@ def initialize_database(path=None, *, seed_demo=True):
             execute_migration(connection, PROJECT_ROOT / "database" / "migrations" / "008_report_visibility.sql")
         if version < 9:
             execute_migration(connection, PROJECT_ROOT / "database" / "migrations" / "009_phase_two.sql")
+        if version < 10:
+            execute_migration(connection, PROJECT_ROOT / "database" / "migrations" / "010_recovery_workspace.sql")
         connection.execute("INSERT OR IGNORE INTO users(name, email) VALUES (?, ?)",
                            ("Demo Reporter", DEMO_REPORTER_EMAIL))
         for category in CATEGORIES:

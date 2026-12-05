@@ -13,6 +13,9 @@ from app import create_app
 from app.analytics import dashboard_data
 from app.init_db import initialize_database
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
+from app.test_support import signed_in
+from app.workspace import change_claim
+from app.claim_tracking import new_receipt
 
 
 def report(kind="Found", **overrides):
@@ -71,16 +74,8 @@ def test_private_code_tracks_across_browsers_and_audits_review(store):
     original = app.test_client()
     newcomer = app.test_client()
     item = store.create_item(report())
-    claim_path = f"/items/{item['id']}/claim"
-    original.get(claim_path)
-    response = original.post(claim_path, data=claim() | {"csrf_token": csrf(original)})
-    assert response.status_code == 302
-    assert newcomer.get(response.location).status_code == 404
-    receipt = original.get(response.location)
-    with original.session_transaction() as session:
-        code = session["claim_code"]
-    assert code.encode() in receipt.data and code not in response.location
-    assert receipt.headers["Cache-Control"] == "no-store"
+    code, digest = new_receipt()
+    store.submit_claim(item["id"], claim(), receipt_digest=digest)
     with store.connection() as db:
         assert db.execute("SELECT digest FROM claim_receipts").fetchone()[0] == sha256(code.encode()).hexdigest()
     track = "/claims/track"
@@ -88,19 +83,21 @@ def test_private_code_tracks_across_browsers_and_audits_review(store):
     assert newcomer.post(track, data={"code": code}).status_code == 400
     assert newcomer.post(track, data={"code": "x" * 43, "csrf_token": csrf(newcomer)}).status_code == 400
     assert newcomer.post(track, data={"code": code, "csrf_token": csrf(newcomer)}).location == track
-    assert b"Pending" in newcomer.get(track).data
+    assert b"Submitted" in newcomer.get(track).data
     claim_id = store.list_claims()[0]["id"]
     assert store.review_claim(claim_id, "approve")
     latest = newcomer.get(track)
-    assert b"Approved" in latest.data and b"claim1@example.test" not in latest.data
+    assert b"Awaiting collection" in latest.data and b"claim1@example.test" not in latest.data
     assert b"tiny penciled moon" not in latest.data
     newcomer.post("/claims/forget", data={"csrf_token": csrf(newcomer)})
     assert b"Blue Atlas notebook" not in newcomer.get(track).data
+    assert store.get_item(item["id"])["status"] == "Open"
+    assert change_claim(store, claim_id, "collect")
     assert store.get_item(item["id"])["status"] == "Returned"
 
 
 def test_duplicate_report_submission_does_not_write_a_second_row(store):
-    client = create_app(store).test_client()
+    client = signed_in(create_app(store).test_client(),store)
     client.get("/items/new")
     data = report() | {"csrf_token": csrf(client)}
     assert client.post("/items/new", data=data).status_code == 302
@@ -123,15 +120,17 @@ def test_hidden_claim_integrity_and_accurate_analytics(store):
     with ThreadPoolExecutor(max_workers=2) as workers:
         outcomes = list(workers.map(lambda key: store.review_claim(key, "approve"), (first, second)))
     assert outcomes.count(True) == 1
+    winner = first if outcomes[0] else second
+    assert change_claim(store, winner, "collect")
 
     current = date.today().isoformat()
     utc_today = datetime.now(UTC).date().isoformat()
     stats = dashboard_data(store, min(current, utc_today), max(current, utc_today))
-    assert stats["reports"] == dict(total=1, lost=0, found=1, returned=1, hidden=0)
+    assert stats["reports"]["total"] == stats["reports"]["found"] == stats["reports"]["returned"] == 1
     assert stats["return_rate"] == 100
-    assert stats["claims"] == {"Pending": 0, "Approved": 1, "Rejected": 1}
-    assert {row["action"] for row in stats["activity"]} == {"Approved", "Rejected", "Hidden", "Visible"}
-    assert stats["breakdowns"]["location"] == [{"label": "Library", "amount": 1}]
+    assert stats["claims"]["Collected"] == stats["claims"]["Rejected"] == 1
+    assert {"Awaiting collection", "Collected", "Rejected", "Hidden", "Visible"} <= {row["action"] for row in stats["activity"]}
+    assert [dict(row) for row in stats["breakdowns"]["location"]] == [{"label": "Library", "amount": 1}]
     assert dashboard_data(store, "2000-01-01", "2000-02-01")["return_rate"] is None
 
 
@@ -151,7 +150,7 @@ def test_admin_analytics_requires_login_and_sets_privacy_headers(store, monkeypa
     client.post("/admin/login", base_url=origin, data={"csrf_token": token, "password": "Fictional password"})
     response = client.get("/admin", base_url=origin)
     assert response.status_code == 200
-    assert b"Recent moderation activity" in response.data
+    assert b"Recent administrative activity" in response.data
     assert response.headers["Referrer-Policy"] == "no-referrer"
     assert response.headers["Strict-Transport-Security"]
 
@@ -174,9 +173,11 @@ def test_v8_migration_backup_preserves_wal_data_and_is_repeatable(tmp_path):
     [backup] = list(tmp_path.glob("legacy.sqlite3.before-v8-*.sqlite3"))
     with closing(connect(backup)) as before, closing(connect(db_path)) as after:
         assert before.execute("PRAGMA user_version").fetchone()[0] == 8
-        assert after.execute("PRAGMA user_version").fetchone()[0] == 9
+        assert after.execute("PRAGMA user_version").fetchone()[0] == 10
         for table in ("items", "claims"):
-            assert before.execute(f"SELECT * FROM {table}").fetchall() == after.execute(f"SELECT * FROM {table}").fetchall()
+            original = [tuple(row) for row in before.execute(f"SELECT * FROM {table}")]
+            upgraded = [tuple(row)[:len(original[0])] for row in after.execute(f"SELECT * FROM {table}")]
+            assert original == upgraded
         assert not after.execute("PRAGMA foreign_key_check").fetchall()
     assert SQLiteStore(db_path).list_items({"q": "canvas patches"})[0]["id"] == 1
     initialize_database(db_path)

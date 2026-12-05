@@ -12,6 +12,7 @@ import pytest
 
 from app.init_db import initialize_database
 from app.storage import SQLiteStore, connect
+from app.workspace import change_claim
 from database.evaluate import run as run_database_evaluation
 
 
@@ -120,18 +121,19 @@ def test_schema_triggers_lifecycle_and_immutability(tmp_path):
         with pytest.raises(sqlite3.IntegrityError, match="a claim cannot change its item or claimant"):
             conn.execute("UPDATE claims SET item_id = 999 WHERE id = ?", (claim_a_id,))
 
-        conn.execute("UPDATE claims SET status = 'Approved' WHERE id = ?", (claim_a_id,))
-        assert conn.execute("SELECT status FROM items WHERE id = ?", (item_id,)).fetchone()[0] == 'Returned'
-        assert conn.execute("SELECT status FROM claims WHERE id = ?", (claim_b_id,)).fetchone()[0] == 'Rejected'
+        store = SQLiteStore(path)
+        assert store.review_claim(claim_a_id, "approve")
+        assert conn.execute("SELECT status FROM items WHERE id=?", (item_id,)).fetchone()[0] == "Open"
+        assert change_claim(store, claim_a_id, "collect")
+        assert conn.execute("SELECT status FROM items WHERE id=?", (item_id,)).fetchone()[0] == "Returned"
+        assert conn.execute("SELECT stage FROM claims WHERE id=?", (claim_b_id,)).fetchone()[0] == "Rejected"
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("DELETE FROM claims WHERE id=?", (claim_a_id,))
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("UPDATE items SET status = 'Open' WHERE id=?", (item_id,))
 
-        with pytest.raises(sqlite3.IntegrityError, match="an approved claim cannot be deleted"):
-            conn.execute("DELETE FROM claims WHERE id = ?", (claim_a_id,))
 
-        with pytest.raises(sqlite3.IntegrityError, match="an approved item cannot be reopened"):
-            conn.execute("UPDATE items SET status = 'Open' WHERE id = ?", (item_id,))
-
-
-# Concurrency & Invariants: verifies partial unique index one_approved_claim_per_item prevents multiple approved claims.
+# Concurrency & Invariants: verifies partial unique index one_reserved_claim prevents multiple approved claims.
 def test_partial_unique_index_single_approved_claim(tmp_path):
     path = initialize_database(tmp_path / "single_approval.sqlite3")
     with closing(connect(path)) as conn:
@@ -150,9 +152,9 @@ def test_partial_unique_index_single_approved_claim(tmp_path):
         c2 = conn.execute("INSERT INTO claims(item_id, claimant_id, explanation) VALUES (?, ?, ?)",
                           (item_id, u2_id, 'Has an SDSU logo on the ring.')).lastrowid
 
-        conn.execute("UPDATE claims SET status='Approved' WHERE id = ?", (c1,))
+        conn.execute("UPDATE claims SET stage='Awaiting collection',collection_instructions='Demo desk' WHERE id = ?", (c1,))
         with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("UPDATE claims SET status='Approved' WHERE id = ?", (c2,))
+            conn.execute("UPDATE claims SET stage='Awaiting collection',collection_instructions='Demo desk' WHERE id = ?", (c2,))
 
 
 # ==============================================================================

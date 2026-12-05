@@ -1,0 +1,89 @@
+"""Seed a separate FindIt demonstration database with fictional recovery scenarios."""
+import argparse
+from datetime import timedelta
+from io import BytesIO
+from pathlib import Path
+import secrets
+
+from app.campus import campus_date
+from app.init_db import initialize_database
+from app.photo_uploads import prepare_photos
+from app.storage import PROJECT_ROOT, SQLiteStore
+from app.workspace import change_claim, create_account, record_inventory, save_search
+from werkzeug.datastructures import FileStorage
+
+
+DEMO_ACCOUNTS = (
+    ("Demo Student", "student@example.test", False),
+    ("Demo Finder", "finder@example.test", False),
+    ("Demo Staff", "staff@example.test", True),
+)
+
+
+def photo(name):
+    source = PROJECT_ROOT / "app" / "static" / "images" / f"{name}.webp"
+    return prepare_photos([FileStorage(stream=BytesIO(source.read_bytes()), filename=source.name)])
+
+
+def populate(path, password):
+    if path.exists():
+        raise FileExistsError("Choose a new path for the fictional demo database.")
+    store = SQLiteStore(initialize_database(path, seed_demo=False))
+    student, finder, staff = [
+        create_account(store, name, email, password, staff=role) for name, email, role in DEMO_ACCOUNTS
+    ]
+    save_search(store, student, {"q": "earbuds", "kind": "Found", "location": "Student Union"})
+    today = campus_date()
+
+    def add(kind, title, description, category, item_type, place, days, owner, *, image=None, **fields):
+        return store.create_item(dict(kind=kind, title=title, description=description, category=category,
+                                      item_type=item_type, location=place, report_date=(today-timedelta(days=days)).isoformat(),
+                                      **fields), photo(image) if image else [], account_id=owner)
+
+    lost = add("Lost", "Red trail bottle", "Matte red bottle with a black loop lid and crescent sticker.",
+               "Drinkware", "Water Bottle", "Library", 1, student, brand="Sierra", color="Red")
+    found = add("Found", "Red trail bottle with black lid", "Matte red bottle with crescent sticker near the library.",
+                "Drinkware", "Water Bottle", "Library", 0, finder, image="bottle", brand="Sierra", color="Red", custody="With finder",
+                private_details="Fictional demo clue: small engraving under the lid.")
+    earbuds = add("Found", "Black wireless earbuds", "Black earbuds in a compact charging case.",
+                 "Electronics", "Earbuds", "Student Union", 0, staff, image="earbuds", color="Black", custody="Staff intake")
+    backpack = add("Found", "Olive canvas backpack", "Canvas backpack with a fabric zipper pull.",
+                   "Bags", "Backpack", "Engineering Building", 1, staff, image="backpack", color="Green", custody="Staff intake")
+    keys = add("Found", "Silver key ring", "Three silver keys with a round dark fob.",
+               "Keys", "Keys", "West Commons", 2, finder, custody="With finder")
+    returned = add("Found", "Blue field notebook", "Blue canvas notebook with folded inside cover.",
+                   "Other", "Notebook", "Campus Green", 3, staff, custody="Staff intake")
+    add("Lost", "Gray laptop sleeve", "Soft gray sleeve with a woven seam and flap.",
+        "Bags", "Other", "Aztec Recreation Center", 1, student)
+    for item, location, storage in ((earbuds, "Student Union", "Demo cabinet A2"), (backpack, "Engineering Building", "Demo shelf B1"),
+                                    (returned,"Campus Green","Demo bin C3")):
+        assert record_inventory(store, item["id"], staff, "save",
+                                dict(location=location, storage=storage, condition="Good", notes="Fictional demonstration entry."))
+
+    def claim(item, explanation, linked=None):
+        return store.submit_claim(item["id"], dict(name="Demo Student",contact="student@example.test",
+                explanation=explanation), account_id=student, lost_item_id=linked)["id"]
+
+    claim(keys, "The center key has a small mark under the plastic grip.")
+    question = claim(earbuds, "There is a small scratch on the charging case hinge.")
+    awaiting = claim(backpack, "There is a stitched crescent on the inside pocket.")
+    completed = claim(returned, "The inside cover has a small constellation drawn in pencil.")
+    assert change_claim(store, question, "request", "What color is the mark inside the case?", staff)
+    assert change_claim(store, awaiting, "approve", "Fictional demo pickup: check in at the demonstration desk.", staff)
+    assert change_claim(store, completed, "approve", "Fictional demo pickup coordinated by the reviewer.", staff)
+    assert change_claim(store, completed, "collect", actor=staff)
+    return store, {"student":student,"finder":finder,"staff":staff,"lost":lost["id"],"found":found["id"]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--database", type=Path, required=True, help="A new file for fictional examples only")
+    args = parser.parse_args()
+    password = secrets.token_urlsafe(16)
+    populate(args.database.expanduser().resolve(), password)
+    print("Fictional demo logins: student@example.test, finder@example.test, staff@example.test")
+    print(f"Password for this disposable demo only: {password}")
+
+
+if __name__ == "__main__":
+    main()

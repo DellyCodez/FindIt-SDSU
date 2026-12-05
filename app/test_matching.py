@@ -6,6 +6,8 @@ from datetime import date, timedelta
 from app import create_app
 from app.init_db import initialize_database
 from app.legacy_test_fixture import remove_phase_two
+from app.test_support import signed_in
+from app.workspace import change_claim
 from app.matching import possible_matches, words
 from app.storage import SQLiteStore, connect
 
@@ -73,7 +75,7 @@ def test_known_pair_reasons_and_false_leads(tmp_path):
     page = create_app(store).test_client().get(f"/items/{lost['id']}")
     assert b"Possible matches" in page.data
     assert b"Red water bottle" in page.data
-    assert b"Similarity score" in page.data
+    assert b"Compare reports" in page.data
     assert b"proof of ownership" in page.data
 
 
@@ -118,8 +120,11 @@ def test_public_evidence_ranking_returned_items_and_private_claims(tmp_path):
     client = create_app(store).test_client()
     assert private_detail.encode() not in client.get(f"/items/{lost['id']}").data
     assert private_detail.encode() not in client.get(f"/items/{best['id']}").data
-    assert private_detail.encode() in client.get("/review/claims").data
+    reviewer = signed_in(client, store, email="reviewer@example.test", staff=True)
+    assert private_detail.encode() in reviewer.get(f"/admin/claims/{claim['id']}").data
     assert store.review_claim(claim["id"], "approve")
+    assert store.get_item(best["id"])["status"] == "Open"
+    assert change_claim(store, claim["id"], "collect")
     assert store.get_item(best["id"])["status"] == "Returned"
     assert best["id"] not in [m["item"]["id"] for m in possible_matches(store, lost, limit=10)]
     assert possible_matches(store, store.get_item(best["id"])) == []
@@ -170,7 +175,7 @@ def test_existing_database_upgrades_without_losing_records(tmp_path):
     with closing(connect(path)) as connection:
         assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(
             f"SELECT * FROM {table} ORDER BY id")] for table in tables} == before
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 10
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         indexes = {row[1] for row in connection.execute("PRAGMA index_list(items)")}
         assert "idx_items_match_candidates" in indexes

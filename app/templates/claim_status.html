@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}
+{% block title %}Track claim #{{ claim.id }} | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container narrow receipt"><a class="back-link" href="{{ url_for('member_home',panel='claims') }}">Back to my claims</a><h1>{{ claim.title or 'Claim #'~claim.id }}</h1>
+<p><span class="stage stage-{{ claim.stage|lower|replace(' ','-') }}">{{ claim.stage }}</span> <span class="record-meta">Claim #{{ claim.id }}</span></p>
+{% include '_claim_flow.html' %}
+{% if claim.stage in ['Submitted','In review','Information requested'] %}
+<form method="post" action="{{ url_for('change_member_claim',claim_id=claim.id) }}" class="track-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+{% if claim.stage=='Information requested' %}<div class="form-field"><label for="message">Reply to the reviewer</label><textarea name="message" id="message" maxlength="600" rows="4"></textarea></div><button name="action" value="reply" class="button button-primary">Send private reply</button>{% endif %}
+<button class="button button-outline" name="action" value="withdraw">Withdraw claim</button></form>{% endif %}</div>
+{% endblock %}

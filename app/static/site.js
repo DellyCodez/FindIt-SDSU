@@ -66,6 +66,19 @@ if (picker && camera && previews && photoError && typeof DataTransfer === 'funct
     showError(error);
     render();
   };
+  const dropZone = document.querySelector('[data-drop-zone]');
+  if (dropZone) {
+    dropZone.addEventListener('dragover', (event) => {
+      event.preventDefault();
+      dropZone.classList.add('is-dragging');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-dragging'));
+    dropZone.addEventListener('drop', (event) => {
+      event.preventDefault();
+      dropZone.classList.remove('is-dragging');
+      add(Array.from(event.dataTransfer.files));
+    });
+  }
   picker.addEventListener('change', () => add(Array.from(picker.files)));
   camera.addEventListener('change', () => {
     add(Array.from(camera.files));
@@ -121,3 +134,30 @@ document.querySelectorAll('form[data-pending-label]').forEach((form) => {
     announcement.textContent = '';
   });
 });
+
+const custody = document.querySelector('#custody');
+const custodyFields = document.querySelector('[data-custody-fieldset]');
+const officeField = document.querySelector('[data-office-field]');
+const kindFields = document.querySelectorAll('[name="kind"]');
+if (custody && custodyFields && officeField && kindFields.length) {
+  const updateCustody = () => {
+    const current = document.querySelector('[name="kind"]:checked, input[type="hidden"][name="kind"]');
+    custodyFields.hidden = current?.value !== 'Found';
+    officeField.hidden = custody.value !== 'Turned in';
+  };
+  kindFields.forEach((field) => field.addEventListener('change', updateCustody));
+  custody.addEventListener('change', updateCustody);
+  updateCustody();
+}
+
+const campusLocation = document.querySelector('#location');
+const locationGuide = document.querySelector('[data-location-guide]');
+if (campusLocation && locationGuide) {
+  const directory = locationGuide.href;
+  const refreshLocation = () => {
+    const office = campusLocation.selectedOptions[0]?.dataset.office;
+    locationGuide.href = office ? directory + '#' + office : directory;
+  };
+  campusLocation.addEventListener('change', refreshLocation);
+  refreshLocation();
+}

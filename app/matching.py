@@ -41,6 +41,17 @@ def primary_color(item):
     return None
 
 
+def recognizable_brand(item):
+    if item.get("brand"):
+        return item["brand"].strip().casefold()
+    hints = " ".join(item.get(field) or "" for field in ("title", "description", "model"))
+    if re.search(r"\b(?:airpods?|iphone|ipad|macbook)\b", hints, re.I):
+        return "apple"
+    if re.search(r"\bapple\b", hints, re.I) and resolved_type(item) in ("Earbuds", "Smartphone", "Laptop"):
+        return "apple"
+    return None
+
+
 def same_attribute(first, second, key):
     left, right = first.get(key), second.get(key)
     if key == "model":
@@ -61,9 +72,13 @@ def same_model(first, second):
     return bool(left - families) and left - families == right - families
 
 
-def possible_matches(store, item, limit=3):
+def days_apart(when, other):
+    return abs((when - date.fromisoformat(other["report_date"])).days)
+
+
+def possible_matches(store, item, limit=3, *, candidate_query=None, connection=None):
     """Rank plausible opposite-type reports; a score is similarity, not ownership proof."""
-    if item["status"] != "Open":
+    if item.get("recovery_status", item["status"]) != "Open":
         return []
     when = date.fromisoformat(item["report_date"])
     ordinal = when.toordinal()
@@ -75,12 +90,16 @@ def possible_matches(store, item, limit=3):
     source_words = words(item["title"] + " " + item["description"] + " " +
                          (item.get("distinguishing_features") or ""))
     source_color = primary_color(item)
+    source_brand = recognizable_brand(item)
     results = []
-    for other in store.match_candidates(item, first, last):
+    candidates = (candidate_query(item, first, last, connection=connection) if candidate_query
+                  else store.match_candidates(item, first, last))
+    for other in candidates:
         other_type = resolved_type(other)
         if item_type and other_type and item_type != other_type:
             continue
-        if item.get("brand") and other.get("brand") and not same_attribute(item, other, "brand"):
+        other_brand = recognizable_brand(other)
+        if source_brand and other_brand and source_brand != other_brand:
             continue
         if item.get("model") and other.get("model") and not same_attribute(item, other, "model"):
             continue
@@ -90,17 +109,22 @@ def possible_matches(store, item, limit=3):
         title_shared = source_title & words(other["title"])
         shared = source_words & words(other["title"] + " " + other["description"] + " " +
                                       (other.get("distinguishing_features") or ""))
-        brand_match = same_attribute(item, other, "brand")
+        brand_match = bool(source_brand and source_brand == other_brand)
         model_match = same_attribute(item, other, "model")
-        if not shared and not (brand_match and model_match):
+        same_known_type = bool(item_type and item_type == other_type and item_type == "Earbuds")
+        if not shared and not (brand_match and model_match) and not (
+                same_known_type and (brand_match or model_match) and days_apart(when, other) <= 2):
             continue
         if (not item_type or not other_type or item["category"] == "Other") and len(shared) < 2 and not model_match:
             continue
-        days = abs((when - date.fromisoformat(other["report_date"])).days)
+        days = days_apart(when, other)
         date_points = 10 if days <= 2 else 8 if days <= 7 else 5 if days <= 14 else 2
+        if "Approximate" in (item.get("precision"), other.get("precision")):
+            date_points = min(date_points, 5)
         detail_points = min(20, 10 * len(title_shared) + 4 * len(shared - title_shared))
         score = 20 + (22 if item_type and item_type == other_type else 0)
-        score += (12 if item["location_id"] == other["location_id"] else 0) + date_points
+        same_location = item["location_id"] == other["location_id"] and item.get("location") != "Other"
+        score += (12 if same_location else 0) + date_points
         score += detail_points + (6 if brand_match else 0) + (10 if model_match else 0)
         score += 5 if source_color and source_color == other_color else 0
         if score < 55:
@@ -108,12 +132,20 @@ def possible_matches(store, item, limit=3):
         reasons = ["Same category"]
         if item_type and item_type == other_type:
             reasons.append("Same item type: " + item_type)
-        if item["location_id"] == other["location_id"]:
+        if same_location:
             reasons.append("Same location")
         if days <= 14:
-            reasons.append("Dates close together")
+            found_date = other["report_date"] if item["kind"] == "Lost" else item["report_date"]
+            lost_date = item["report_date"] if item["kind"] == "Lost" else other["report_date"]
+            if item.get("precision") == "Approximate" or other.get("precision") == "Approximate":
+                reasons.append("Approximate dates are close")
+            elif days == 0:
+                reasons.append("Reported on the same day")
+            else:
+                direction = "after" if found_date > lost_date else "before"
+                reasons.append(f"Found {days} day{'s' if days != 1 else ''} {direction} the reported loss")
         if brand_match:
-            reasons.append("Matching brand: " + item["brand"])
+            reasons.append("Matching brand: " + (item.get("brand") or other.get("brand") or source_brand.title()))
         if model_match:
             reasons.append("Matching model: " + item["model"])
         if source_color and source_color == other_color:

@@ -12,10 +12,11 @@ SETTINGS_PATH = Path(os.environ.get("FINDIT_SETTINGS_PATH", "/home/finditsdsu/.c
 PRIVATE_ROOT = Path(os.environ.get("FINDIT_PRIVATE_ROOT", "/home/finditsdsu/private"))
 
 settings = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-for name in ("SECRET_KEY", "PRESENTER_PASSWORD_HASH"):
-    if not settings.get(name):
-        raise RuntimeError(f"Missing {name} in the private settings file")
-    os.environ[name] = settings[name]
+if not settings.get("SECRET_KEY"):
+    raise RuntimeError("Missing SECRET_KEY in the private settings file")
+os.environ["SECRET_KEY"] = settings["SECRET_KEY"]
+if settings.get("PRESENTER_PASSWORD_HASH"):
+    os.environ["PRESENTER_PASSWORD_HASH"] = settings["PRESENTER_PASSWORD_HASH"]
 os.environ["FINDIT_PUBLIC"] = "1"
 os.environ.setdefault("FINDIT_ALLOWED_HOSTS", "finditsdsu.pythonanywhere.com")
 os.environ["FINDIT_DB_PATH"] = str(PRIVATE_ROOT / "findit.sqlite3")

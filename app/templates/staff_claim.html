@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% block title %}Review claim #{{ claim.id }} | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content">
+<header class="work-heading"><div><a class="back-link" href="{{ url_for('review_claims') }}">Back to claims</a><h1>Claim #{{ claim.id }}</h1><p>{{ record.title }} · {{ claim.stage }}</p></div>
+{% if claim.lost_item_id and claim.visibility=='Visible' %}<a class="button button-outline" href="{{ url_for('compare_reports',left_id=claim.lost_item_id,right_id=claim.item_id) }}">Compare public reports</a>{% endif %}</header>
+<div class="workspace-split staff-compare"><section>
+  <h2>Found report</h2>{% if record.photo_id and claim.visibility=='Visible' %}<a class="review-photo-link" href="{{ url_for('item_photo',photo_id=record.photo_id) }}"><img class="review-photo" src="{{ url_for('item_photo',photo_id=record.photo_id) }}" alt="Found item photo"><span>Open full-size photo</span></a>{% endif %}
+  <h3>{{ record.title }}</h3><p>{{ record.location }} · {{ record.report_date|readable_date }} · {{ record.category }}</p><p>{{ record.description }}</p>
+  {% if record.private_details %}<p class="wrapped-note"><strong>Private finder detail</strong><br>{{ record.private_details }}</p>{% endif %}
+  {% if record.reporter_contact %}<p>Private report contact: {{ record.reporter_contact }}</p>{% endif %}
+  {% if record.storage %}<p>Stored at {{ record.stored_at }} · {{ record.storage }}</p>{% endif %}
+  <p><a href="{{ url_for('inventory_item',item_id=claim.item_id) }}">Open inventory record</a></p>
+</section><section>
+  <h2>Ownership evidence</h2><p><strong>{{ owner.name }}</strong><br>{{ owner.email }}</p><p class="wrapped-note">{{ claim.explanation }}</p>
+  {% if lost %}<h3>Linked loss</h3><p>{{ lost.title }} · {{ lost.report_date|readable_date }}</p><p>{{ lost.description }}</p>{% endif %}
+</section></div>
+{% include '_claim_flow.html' %}
+{% if claim.stage in ['Submitted','In review','Information requested','Awaiting collection'] %}
+<section class="staff-decision"><h2>Record a decision</h2>
+  {% if claim.stage=='Awaiting collection' %}<form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label class="check-label"><input type="checkbox" name="handover" value="yes" required> The item has physically been handed to the claimant.</label><button class="button button-primary" name="action" value="collect">Confirm collection</button></form>
+    <details><summary>Release the reservation</summary><form class="decision-form" method="post" action="{{ url_for('review_action',claim_id=claim.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="reason">Message to claimant (optional)</label><textarea id="reason" name="message" maxlength="600"></textarea></div><button class="button button-outline" name="action" value="reject">Close claim without collection</button></form></details>
+  {% else %}
+    {% if claim.stage=='Submitted' %}<form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline" name="action" value="review">Start review</button></form>{% endif %}
+    {% if claim.stage!='Information requested' %}<details><summary>Request more information</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="question">Question for the claimant</label><textarea id="question" name="message" minlength="5" maxlength="600" required></textarea></div><button class="button button-outline" name="action" value="request">Send question</button></form></details>{% endif %}
+    {% if claim.visibility=='Visible' %}<details open><summary>Approve ownership</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="instructions">Private collection instructions</label><textarea id="instructions" name="message" minlength="5" maxlength="600" required placeholder="Explain where and how to arrange pickup."></textarea></div><p class="field-hint">Approval reserves the item. Confirm collection after the physical handover.</p><button class="button button-primary" name="action" value="approve">Approve and reserve</button></form></details>{% endif %}
+    <details><summary>Reject claim</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="reject-reason">Message to claimant (optional)</label><textarea id="reject-reason" name="message" maxlength="600"></textarea></div><button class="button button-outline" name="action" value="reject">Reject claim</button></form></details>
+  {% endif %}
+</section>{% endif %}
+</div></div>{% endblock %}

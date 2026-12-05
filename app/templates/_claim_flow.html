@@ -1,0 +1,10 @@
+{% set current=claim.stage or claim.status %}
+<ol class="claim-progress" aria-label="Recovery progress">
+{% for step,label in [('Submitted','Submitted'),('In review','Review'),('Awaiting collection','Awaiting collection'),('Collected','Collected')] %}
+  {% set active=(current==step or (current=='Information requested' and step=='In review')) %}
+  <li {% if active %}aria-current="step"{% endif %}><span aria-hidden="true">{{ loop.index }}</span>{{ label }}</li>
+{% endfor %}
+</ol>
+{% if current=='Awaiting collection' and claim.collection_instructions %}<section class="callout"><h2>Collection instructions</h2><p class="wrapped-note">{{ claim.collection_instructions }}</p></section>{% endif %}
+{% if current=='Legacy returned' %}<p class="callout">The earlier system marked this item returned when it approved the claim. A separate handover was not recorded.</p>{% endif %}
+{% if events %}<section class="claim-history"><h2>Claim history</h2><ol>{% for entry in events %}<li><strong>{{ entry.stage }}</strong><small>{{ entry.created_at }}</small>{% if entry.note %}<p class="wrapped-note">{{ entry.note }}</p>{% endif %}</li>{% endfor %}</ol></section>{% endif %}

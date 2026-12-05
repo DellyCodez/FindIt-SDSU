@@ -15,6 +15,7 @@ from time import perf_counter_ns
 
 from app.init_db import initialize_database
 from app.matching import possible_matches
+from app.workspace import change_claim
 from app.storage import SQLiteStore, connect
 
 
@@ -125,19 +126,13 @@ def run():
                 connection.execute("INSERT INTO claims(item_id,claimant_id,explanation) VALUES(?,?,?)",
                                    (first_found, claimant_id, "A distinctive fictional ownership detail."))
             claim_ids = [row[0] for row in connection.execute("SELECT id FROM claims WHERE item_id=? ORDER BY id", (first_found,))]
-            connection.execute("BEGIN IMMEDIATE")
-            connection.execute("UPDATE claims SET status='Approved' WHERE id=?", (claim_ids[0],))
-            status = connection.execute("SELECT status FROM items WHERE id=?", (first_found,)).fetchone()[0]
-            decisions = [row[0] for row in connection.execute("SELECT status FROM claims WHERE item_id=? ORDER BY id", (first_found,))]
-            assert status == "Returned" and decisions == ["Approved", "Rejected"]
-            try:
-                connection.execute("UPDATE claims SET status='Approved' WHERE id=?", (claim_ids[1],))
-            except sqlite3.IntegrityError:
-                print("Claim integrity: approval returned the item, rejected the competing claim, and blocked a second approval")
-            else:
-                raise AssertionError("second approval was accepted")
-            connection.commit()
         store = SQLiteStore(path)
+        assert store.review_claim(claim_ids[0], "approve")
+        assert store.get_item(first_found)["status"] == "Open"
+        assert not store.review_claim(claim_ids[1], "approve")
+        assert change_claim(store, claim_ids[0], "collect")
+        assert store.get_item(first_found)["status"] == "Returned"
+        print("Claim integrity: one reservation, one confirmed handover, and competing claim rejected")
         correct = 0
         for known_lost, known_found in known:
             suggested = [match["item"]["id"] for match in possible_matches(store, store.get_item(known_lost), limit=3)]

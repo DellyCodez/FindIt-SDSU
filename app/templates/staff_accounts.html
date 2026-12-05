@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Accounts | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content">
+<header class="work-heading"><div><h1>Accounts</h1><p>Review registered accounts and staff roles.</p></div></header>
+<form class="date-controls" method="get"><label>Search by name<input type="search" name="q" value="{{ query }}" maxlength="120"></label><button class="button button-outline">Search</button></form>
+{% if records %}<div class="scroll-table responsive-table"><table class="workspace-table"><thead><tr><th scope="col">Name</th><th scope="col">Role</th><th scope="col">Created</th></tr></thead><tbody>{% for row in records %}<tr><td data-label="Name">{{ row.name }}</td><td data-label="Role">{{ 'Staff' if row.role=='staff' else 'Member' }}</td><td data-label="Created">{{ row.created_at[:10] }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty-state">No matching accounts.</div>{% endif %}
+{% include '_pagination.html' %}</div></div>{% endblock %}

@@ -7,23 +7,27 @@ import os
 from pathlib import Path
 import re
 import secrets
+import sqlite3
 
-from flask import Flask, abort, flash, make_response, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, abort, flash, g, make_response, redirect, render_template, request, send_file, session, url_for
 from werkzeug.exceptions import SecurityError
 from werkzeug.security import check_password_hash
 
 from .analytics import dashboard_data
-from .claim_tracking import new_receipt, receipt_digest
+from .claim_tracking import receipt_digest
 from .matching import possible_matches
 from .item_attributes import COLORS, ITEM_TYPES, ITEM_TYPE_CHOICES, ITEM_TYPE_CATEGORIES
 from .photo_uploads import PhotoError, prepare_photos
 from .storage import SQLiteStore
 from .privacy import contains_contact
+from . import campus, workspace
+from .portal import MEMBER_ENDPOINTS, STAFF_ENDPOINTS, register_portal, safe_next
+from .search import normalize_filters
 
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 PAGE_SIZE = 12
-ADMIN_ENDPOINTS = {"admin_dashboard", "review_claims", "review_action", "moderation_items", "moderation_action"}
+SENSITIVE_PROPERTY = re.compile(r"\b(passports?|red\s+id|sdsu\s*card|driver[’']?s?\s+licen[cs]e|(?:credit|debit)\s+cards?|social\s+security\s+cards?)\b", re.I)
 
 
 def iso_date(value):
@@ -43,10 +47,12 @@ def create_app(store=None):
     public = os.environ.get("FINDIT_PUBLIC") == "1"
     secret_key = os.environ.get("SECRET_KEY")
     password_hash = os.environ.get("PRESENTER_PASSWORD_HASH")
-    if public and (not secret_key or not password_hash):
-        raise RuntimeError("Public mode requires SECRET_KEY and PRESENTER_PASSWORD_HASH")
+    if public and os.environ.get("FINDIT_DEMO") == "1":
+        raise RuntimeError("Use a separate local database for demonstration mode.")
+    if public and not secret_key:
+        raise RuntimeError("Public mode requires SECRET_KEY")
     app.secret_key = secret_key or secrets.token_hex(32)
-    app.config.update(PRESENTER_AUTH_ENABLED=public or bool(password_hash),
+    app.config.update(PRESENTER_AUTH_ENABLED=bool(password_hash),
                       PRESENTER_PASSWORD_HASH=password_hash,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=public,
@@ -84,6 +90,7 @@ def create_app(store=None):
 
     @app.errorhandler(500)
     def server_error(_error):
+        g.error_page = True
         return render_template("error.html"), 500
 
     @app.errorhandler(429)
@@ -104,26 +111,41 @@ def create_app(store=None):
     def shared_template_data():
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_urlsafe(24)
-        return {"item_type_choices": ITEM_TYPE_CHOICES,
+        member = getattr(g, "member", None)
+        return {"member": member, "staff": getattr(g, "staff", False),
+                "demo_mode": os.environ.get("FINDIT_DEMO") == "1",
+                "unread_count": workspace.unread_notifications(store(), member["id"]) if member and not getattr(g, "error_page", False) else 0,
+                "item_type_choices": ITEM_TYPE_CHOICES,
                 "item_type_categories": ITEM_TYPE_CATEGORIES, "colors": COLORS,
-                "csrf_token": session["csrf_token"], "today": date.today().isoformat(),
+                "csrf_token": session["csrf_token"], "today": campus.campus_date().isoformat(),
                 "presenter_auth_enabled": app.config["PRESENTER_AUTH_ENABLED"],
                 "presenter_authenticated": bool(session.get("presenter"))}
 
     @app.before_request
     def verify_post_token():
-        if (app.config["PRESENTER_AUTH_ENABLED"] and request.endpoint in
-                ADMIN_ENDPOINTS and
-                not session.get("presenter")):
+        g.member = None
+        if session.get("account_id") and request.endpoint != "static":
+            g.member = workspace.account(store(), account_id=session["account_id"])
+            if g.member:
+                g.member.pop("password_hash")
+        g.staff = bool((g.member and g.member["role"] == "staff") or
+                       (app.config["PRESENTER_AUTH_ENABLED"] and session.get("presenter")))
+        if request.endpoint in STAFF_ENDPOINTS and not g.staff:
+            if request.method in ("GET", "HEAD") and not g.member:
+                login = "presenter_login" if app.config["PRESENTER_AUTH_ENABLED"] else "sign_in"
+                return redirect(url_for(login, next=request.path))
+            abort(403)
+        if request.endpoint in MEMBER_ENDPOINTS and not g.member:
             if request.method in ("GET", "HEAD"):
-                return redirect(url_for("presenter_login", next=request.path))
+                return redirect(url_for("sign_in", next=request.full_path.rstrip("?")))
             abort(403)
         token = session.get("csrf_token")
         if request.method == "POST" and (not token or not hmac.compare_digest(
-            request.form.get("csrf_token", ""), token
+            request.form.get("csrf_token", "").encode("utf-8"), token.encode("ascii")
         )):
             abort(400, "Please reload the form and try again.")
-        if public and request.method == "POST" and request.endpoint in {"new_item", "claim_item", "presenter_login", "track_claim"}:
+        if request.method == "POST" and (public or request.endpoint in {"sign_in", "register_account"}) and request.endpoint in {
+                "new_item", "claim_item", "presenter_login", "track_claim", "sign_in", "register_account"}:
             if request.form.get("website", ""):
                 abort(400)
             action, limit, window = {
@@ -131,10 +153,12 @@ def create_app(store=None):
                 "claim_item": ("claim", 8, 3600),
                 "track_claim": ("claim", 30, 3600),
                 "presenter_login": ("login", 10, 900),
+                "sign_in": ("login", 12, 900),
+                "register_account": ("login", 8, 3600),
             }[request.endpoint]
             actor = (request.remote_addr or "unknown").encode("utf-8")
             actor_key = hmac.new(app.secret_key.encode("utf-8"),
-                                 (b"track:" if request.endpoint == "track_claim" else action.encode("ascii") + b":") + actor,
+                                 request.endpoint.encode("ascii") + b":" + actor,
                                  "sha256").hexdigest()
             if not app.config["STORE"].reserve_submission(action, actor_key, limit, window):
                 abort(429)
@@ -147,8 +171,8 @@ def create_app(store=None):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' blob:; object-src 'none'; "
             "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-        if request.endpoint in ADMIN_ENDPOINTS | {"presenter_login", "presenter_logout", "claim_item",
-                                                   "new_item", "claim_received", "track_claim", "forget_claim"}:
+        if g.get("member") or request.endpoint in STAFF_ENDPOINTS | MEMBER_ENDPOINTS | {"sign_in", "register_account", "sign_out", "presenter_login", "presenter_logout", "claim_item",
+                                                   "new_item", "claim_received", "track_claim", "forget_claim", "legacy_claim_action"}:
             response.headers["Cache-Control"] = "no-store"
             response.headers["Referrer-Policy"] = "no-referrer"
         if public:
@@ -159,13 +183,10 @@ def create_app(store=None):
     @app.route("/admin/login", methods=["GET", "POST"])
     def presenter_login():
         if not app.config["PRESENTER_AUTH_ENABLED"]:
-            return redirect(url_for("home"))
-        if session.get("presenter"):
+            return redirect(url_for("sign_in", next=url_for("admin_dashboard")))
+        if g.staff:
             return redirect(url_for("admin_dashboard"))
-        next_path = request.values.get("next", url_for("review_claims"))
-        if not next_path.startswith("/") or next_path.startswith("//") or any(
-                character in next_path for character in ("\\", "\r", "\n")):
-            next_path = url_for("review_claims")
+        next_path = safe_next(request.values.get("next", ""), url_for("admin_dashboard"))
         error = None
         if request.method == "POST":
             if check_password_hash(app.config["PRESENTER_PASSWORD_HASH"],
@@ -195,7 +216,9 @@ def create_app(store=None):
 
     @app.get("/")
     def home():
-        return render_template("home.html", items=store().list_items({"status": "Open"}, limit=3))
+        return render_template("home.html", items=store().list_items({"status": "Open"}, limit=4),
+                               offices=campus.OFFICES, categories=store().list_categories(),
+                               saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set())
 
     @app.get("/about")
     def about():
@@ -221,14 +244,16 @@ def create_app(store=None):
     @app.get("/items")
     def items():
         filters = {key: request.args.get(key, "").strip()[:120] for key in
-                   ("q", "kind", "category", "location", "status", "from", "to", "sort")}
+                   ("q", "kind", "category", "location", "status", "from", "to", "sort", "brand", "color", "view")}
+        raw_query = filters["q"]
+        filters = normalize_filters(filters, campus.campus_date())
         if filters["kind"] not in ("", "Lost", "Found"):
             filters["kind"] = ""
         if filters["sort"] not in ("newest", "oldest", "relevance") or (
             filters["sort"] == "relevance" and not filters["q"]
         ):
             filters["sort"] = "relevance" if filters["q"] else "newest"
-        if filters["status"] not in ("Open", "Returned"):
+        if filters["status"] not in ("Open", "Awaiting collection", "Recovery in progress", "Returned", "Recovered", "Closed"):
             filters["status"] = ""
         date_error = None
         for key in ("from", "to"):
@@ -242,22 +267,61 @@ def create_app(store=None):
         results = [] if date_error else store().list_items(filters, limit=PAGE_SIZE + 1, offset=(page - 1) * PAGE_SIZE)
         return render_template("items.html", items=results[:PAGE_SIZE], filters=filters, page=page,
                                categories=store().list_categories(), locations=store().list_locations(),
+                               count=0 if date_error else store().count_items(filters), raw_query=raw_query,
+                               brands=store().brands(), office=campus.recommended_office(filters["location"]),
+                               saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set(),
                                next_url=url_for("items", page=page + 1, **args) if len(results) > PAGE_SIZE else None,
                                previous_url=url_for("items", page=page - 1, **args) if page > 1 else None,
                                date_error=date_error)
 
     @app.route("/items/new", methods=["GET", "POST"])
-    def new_item():
+    @app.route("/account/reports/<int:edit_id>/edit", methods=["GET", "POST"], endpoint="edit_report")
+    def new_item(edit_id=None):
+        owner = g.member["id"]
+        original = workspace.report_for_owner(store(), edit_id, owner) if edit_id else None
+        if edit_id and not original:
+            abort(404)
+        if edit_id:
+            with store().connection() as db:
+                if not workspace.eligible_report(db, edit_id, owner):
+                    flash("Reports with an active claim, confirmed inventory, or a completed recovery cannot be edited.", "error")
+                    return redirect(url_for("member_home", panel="reports"))
         kind = request.args.get("kind")
-        values = {"kind": kind} if kind in ("Lost", "Found") else {}
+        values = original or ({"kind": kind} if kind in ("Lost", "Found") else {})
         errors = {}
         photos = []
-        choices = dict(categories=store().list_categories(), locations=store().list_locations())
+        choices = dict(categories=store().list_categories(), locations=store().list_locations(),
+                       offices=campus.OFFICE_NAMES, office_keys=campus.LOCATION_TO_OFFICE, editing=edit_id,
+                       current_photos=store().list_photos(edit_id) if edit_id else [])
         if request.method == "POST":
             values = {key: request.form.get(key, "").strip() for key in
                       ("kind", "title", "description", "category", "location",
                        "report_date", "item_type", "brand", "model", "color", "contact_email",
-                       "distinguishing_features")}
+                       "distinguishing_features", "observed_time", "custody", "custody_office", "private_details", "remove_photos")}
+            values["kind"] = original["kind"] if original else values["kind"]
+            values["precision"] = "Approximate" if request.form.get("approximate") else "Exact"
+            if not values["report_date"] and values["precision"] == "Approximate":
+                values["report_date"] = campus.campus_date().isoformat()
+            values["location"] = values["location"] or "Other"
+            if values["kind"] == "Found":
+                allowed_custody = ("With finder", "Turned in") + (("Staff intake",) if g.staff else ())
+                if not values["custody"]:
+                    values["custody"] = "With finder"
+                if values["custody"] not in allowed_custody:
+                    errors["custody"] = "Choose where the item is held."
+                if values["custody"] == "Turned in":
+                    if values["custody_office"] not in campus.OFFICE_NAMES:
+                        errors["custody"] = "Choose the office that received the item."
+                else:
+                    values["custody_office"] = ""
+            else:
+                values["custody"] = values["custody_office"] = ""
+            if values["observed_time"] and not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", values["observed_time"]):
+                errors["observed_time"] = "Enter a valid time or leave it blank."
+            if len(values["private_details"]) > 600:
+                errors["private_details"] = "Use 600 characters or fewer."
+            if SENSITIVE_PROPERTY.search(" ".join(values[key] for key in ("title", "description", "distinguishing_features"))):
+                errors["title"] = "Use Campus locations for IDs, financial cards, and identity documents."
             if values["kind"] not in ("Lost", "Found"):
                 errors["kind"] = "Choose lost or found."
             if not 4 <= len(values["title"]) <= 90:
@@ -290,21 +354,30 @@ def create_app(store=None):
                 errors["location"] = "Choose a location."
             try:
                 report_date = date.fromisoformat(values["report_date"])
-                if values["report_date"] != report_date.isoformat() or report_date > date.today():
+                if values["report_date"] != report_date.isoformat() or report_date > campus.campus_date():
                     raise ValueError
             except ValueError:
                 errors["report_date"] = "Choose a valid date that is not in the future."
             try:
                 if not errors:
-                    photos = prepare_photos(request.files.getlist("photos") +
-                                            request.files.getlist("camera_photo"))
+                    files = request.files.getlist("photos") + request.files.getlist("camera_photo")
+                    if (values["item_type"] == "Wallet" or "wallet" in values["title"].casefold()) and any(f.filename for f in files):
+                        raise PhotoError("Please post a text-only wallet report. Keep cards and identification out of photos.")
+                    if original and (values["item_type"] == "Wallet" or "wallet" in values["title"].casefold()):
+                        values["remove_photos"] = "yes"
+                    photos = prepare_photos(files)
             except PhotoError as error:
                 errors["photos"] = str(error)
             if not errors:
                 try:
-                    payload = json.dumps([session["csrf_token"], values], sort_keys=True).encode("utf-8")
+                    if edit_id:
+                        if not store().edit_item(edit_id, owner, values, photos):
+                            abort(409)
+                        flash("Report updated.", "success")
+                        return redirect(url_for("item_detail", item_id=edit_id))
+                    payload = json.dumps([owner, values], sort_keys=True).encode("utf-8")
                     fingerprint = hmac.new(app.secret_key.encode("utf-8"), payload, "sha256").hexdigest()
-                    item = store().create_item(values, photos, fingerprint=fingerprint)
+                    item = store().create_item(values, photos, fingerprint=fingerprint, account_id=owner)
                 except OSError:
                     app.logger.exception("Report photos could not be saved")
                     errors["photos"] = "Photos could not be saved. Please try again."
@@ -321,7 +394,8 @@ def create_app(store=None):
         item = item_or_404(item_id)
         report_saved = session.pop("report_receipt_item_id", None) == item_id
         return render_template("detail.html", item=item, photos=store().list_photos(item_id),
-                               matches=possible_matches(store(), item), report_saved=report_saved)
+                               matches=possible_matches(store(), item), report_saved=report_saved,
+                               saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set())
 
     @app.get("/photos/<int:photo_id>")
     def item_photo(photo_id):
@@ -338,31 +412,32 @@ def create_app(store=None):
     @app.route("/items/<int:item_id>/claim", methods=["GET", "POST"])
     def claim_item(item_id):
         item = item_or_404(item_id)
-        if item["kind"] != "Found" or item["status"] != "Open":
+        own = g.member
+        if item["kind"] != "Found" or item["recovery_status"] != "Open" or item["account_id"] == own["id"]:
             abort(404)
-        values = {}
-        errors = {}
+        lost_reports = [report for report in store().owned_items(own["id"])
+                        if report["kind"] == "Lost" and report["visibility"] == "Visible"
+                        and report["recovery_status"] == "Open"]
+        selected = request.values.get("lost_item_id", type=int)
+        errors, values = {}, {}
         if request.method == "POST":
-            values = {key: request.form.get(key, "").strip() for key in ("name", "contact", "explanation")}
-            if not 2 <= len(values["name"]) <= 80:
-                errors["name"] = "Enter your name (2–80 characters)."
-            if not 5 <= len(values["contact"]) <= 120 or not EMAIL.fullmatch(values["contact"]):
-                errors["contact"] = "Enter a valid email address."
+            values = dict(name=own["name"], contact=own["email"],
+                          explanation=request.form.get("explanation", "").strip())
             if not 15 <= len(values["explanation"]) <= 1000:
                 errors["explanation"] = "Add 15–1,000 characters to identify your item."
+            if request.form.get("lost_item_id") and selected not in {report["id"] for report in lost_reports}:
+                errors["explanation"] = "Choose one of your open lost reports or leave that field blank."
             if not errors:
-                code, digest = new_receipt()
-                claim = store().submit_claim(item_id, values, receipt_digest=digest)
-                if claim is None:
-                    flash("This item can no longer be claimed.", "error")
-                    return redirect(url_for("item_detail", item_id=item_id))
-                if claim.get("error") == "duplicate":
-                    errors["contact"] = "We couldn’t accept this claim. If you already submitted it, use your tracking code."
-                    return render_template("claim.html", item=item, values=values, errors=errors), 409
-                session["claim_code"] = code
-                session["tracking_digest"] = digest
-                return redirect(url_for("claim_received", item_id=item_id))
-        return render_template("claim.html", item=item, values=values, errors=errors)
+                try:
+                    claim = store().submit_claim(item_id, values, account_id=own["id"], lost_item_id=selected)
+                except sqlite3.IntegrityError:
+                    claim = None
+                if claim and not claim.get("error"):
+                    flash("Claim submitted. Track review and collection from your workspace.", "success")
+                    return redirect(url_for("member_claim", claim_id=claim["id"]), code=303)
+                errors["explanation"] = "This item is no longer available, or you already have an active claim."
+        return render_template("claim.html", item=item, values=values, errors=errors,
+                               lost_reports=lost_reports, selected=selected)
 
     @app.get("/items/<int:item_id>/claim/received")
     def claim_received(item_id):
@@ -384,7 +459,19 @@ def create_app(store=None):
             error = "We couldn’t find a claim with that code. Check the complete code and try again."
         digest = session.get("tracking_digest")
         tracked = store().get_claim_receipt(digest) if digest and not error else None
-        return render_template("track.html", claim=tracked, error=error), 400 if error else 200
+        events = workspace.get_claim(store(), tracked["id"])[1] if tracked else []
+        return render_template("track.html", claim=tracked, error=error, events=events), 400 if error else 200
+
+    @app.post("/claims/track/update")
+    def legacy_claim_action():
+        digest = session.get("tracking_digest")
+        claim = store().get_claim_receipt(digest) if digest else None
+        if not claim:
+            abort(404)
+        if not workspace.change_claim(store(), claim["id"], request.form.get("action"),
+                                      request.form.get("message", "").strip(), claimant=True):
+            flash("This claim could not be updated.", "error")
+        return redirect(url_for("track_claim"), code=303)
 
     @app.post("/claims/forget")
     def forget_claim():
@@ -394,7 +481,7 @@ def create_app(store=None):
 
     @app.get("/admin")
     def admin_dashboard():
-        today = max(date.today(), datetime.now(UTC).date())
+        today = max(campus.campus_date(), datetime.now(UTC).date())
         start = iso_date(request.args.get("from", "")) or "0001-01-01"
         end = iso_date(request.args.get("to", "")) or today.isoformat()
         if start > end:
@@ -407,11 +494,11 @@ def create_app(store=None):
     @app.get("/admin/claims")
     def review_claims():
         status = request.args.get("status", "")
-        if status not in ("Pending", "Approved", "Rejected"):
+        if status not in workspace.CLAIM_STAGES + ("Needs review",):
             status = ""
         page = page_number()
         results = store().list_claims(status, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)
-        return render_template("review.html", claims=results[:PAGE_SIZE], status=status, page=page,
+        return render_template("review.html", claims=results[:PAGE_SIZE], status=status, page=page, stages=workspace.CLAIM_STAGES,
                                next_url=url_for("review_claims", status=status, page=page + 1) if len(results) > PAGE_SIZE else None,
                                previous_url=url_for("review_claims", status=status, page=page - 1) if page > 1 else None)
 
@@ -419,11 +506,15 @@ def create_app(store=None):
     @app.post("/admin/claims/<int:claim_id>")
     def review_action(claim_id):
         action = request.form.get("action", "")
-        if store().review_claim(claim_id, action):
+        if action == "collect" and request.form.get("handover") != "yes":
+            flash("Confirm the physical handover before recording collection.", "error")
+            return redirect(url_for("staff_claim", claim_id=claim_id), code=303)
+        if workspace.change_claim(store(), claim_id, action, request.form.get("message", "").strip(),
+                                  g.member["id"] if g.member else None):
             flash("Claim reviewed. The report has been updated.", "success")
         else:
             flash("This claim could not be reviewed. It may already be resolved.", "error")
-        return redirect(url_for("review_claims"))
+        return redirect(url_for("staff_claim", claim_id=claim_id), code=303)
 
     @app.get("/admin/items")
     def moderation_items():
@@ -431,10 +522,15 @@ def create_app(store=None):
         if visibility not in ("Visible", "Hidden"):
             visibility = ""
         page = page_number()
-        results = store().list_moderation_items(visibility, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)
-        return render_template("moderation.html", items=results[:PAGE_SIZE], visibility=visibility, page=page,
-                               next_url=url_for("moderation_items", visibility=visibility, page=page + 1) if len(results) > PAGE_SIZE else None,
-                               previous_url=url_for("moderation_items", visibility=visibility, page=page - 1) if page > 1 else None)
+        kind = request.args.get("kind", "")
+        if kind not in ("Lost", "Found"):
+            kind = ""
+        query = request.args.get("q", "").strip()[:120]
+        results = store().list_moderation_items(visibility, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE,
+                                                kind=kind, query=query)
+        return render_template("moderation.html", items=results[:PAGE_SIZE], visibility=visibility, page=page, kind=kind, query=query,
+                               next_url=url_for("moderation_items", visibility=visibility, kind=kind, q=query, page=page + 1) if len(results) > PAGE_SIZE else None,
+                               previous_url=url_for("moderation_items", visibility=visibility, kind=kind, q=query, page=page - 1) if page > 1 else None)
 
     @app.post("/admin/items/<int:item_id>/visibility")
     def moderation_action(item_id):
@@ -445,4 +541,5 @@ def create_app(store=None):
             flash("The report could not be updated.", "error")
         return redirect(url_for("moderation_items"))
 
+    register_portal(app, store)
     return app

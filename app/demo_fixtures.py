@@ -6,7 +6,7 @@ from datetime import date, timedelta
 CATEGORIES = ("Electronics", "Bags", "Drinkware", "Keys", "Clothing", "Accessories", "Other")
 LOCATIONS = (
     "Library", "Student Union", "Engineering Building", "West Commons",
-    "Arts and Letters", "Campus Green", "Other",
+    "Arts and Letters", "Campus Green", "Other", "Aztec Recreation Center", "Viejas Arena", "Residence Halls", "Aztec Shops",
 )
 
 

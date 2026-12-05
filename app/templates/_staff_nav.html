@@ -1,0 +1,4 @@
+<aside class="side-rail"><h2>Staff workspace</h2><nav aria-label="Staff workspace">
+{% for endpoint,label in [('admin_dashboard','Overview & analytics'),('staff_inventory','Inventory'),('moderation_items','Reports'),('review_claims','Claims'),('staff_matches','Potential matches'),('staff_accounts','Accounts'),('campus_locations','Campus directory')] %}
+<a href="{{ url_for(endpoint) }}" {% if request.endpoint==endpoint or (endpoint=='review_claims' and request.endpoint=='staff_claim') or (endpoint=='staff_inventory' and request.endpoint=='inventory_item') %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav><form method="post" action="{{ url_for('sign_out' if member else 'presenter_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button button-outline button-small">Sign out</button></form></aside>

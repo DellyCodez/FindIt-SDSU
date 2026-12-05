@@ -1,41 +1,44 @@
 {% from '_icons.html' import icon %}
-<!doctype html>
-<html lang="en">
+<!doctype html><html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f8f6f2">
-  <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="{{ url_for('static',filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='styles.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='workspace.css') }}">
+  <script defer src="{{ url_for('static',filename='site.js') }}"></script>
   <title>{% block title %}FindIt SDSU{% endblock %}</title>
-  <meta name="description" content="A campus lost-and-found board for San Diego State University. Search reports, share a find, or check a private claim.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-  <script defer src="{{ url_for('static', filename='site.js') }}"></script>
+  <meta name="description" content="Search for lost property, report an item, and find SDSU campus desks.">
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="container nav-wrap">
-      <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home"><span class="brand-mark">{{ icon('pin', 21) }}</span><span>FindIt <strong>SDSU</strong></span></a>
-      <nav class="main-nav" aria-label="Main navigation">
-        {% for endpoint, label in [('items','Browse'), ('track_claim','Track claim'), ('product','How it works'), ('resources','Project')] %}
-        <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
-        {% endfor %}
-      </nav>
-      <a class="button button-primary nav-report" href="{{ url_for('new_item') }}">{{ icon('plus', 17) }} Report an item</a>
-    </div>
-  </header>
-  <main id="main" tabindex="-1">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}<div class="container flash-stack" role="status">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
-  <footer class="site-footer">
-    <div class="container footer-top">
-      <div><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">{{ icon('pin', 21) }}</span><span>FindIt <strong>SDSU</strong></span></a><p>Campus lost &amp; found for San Diego State.</p></div>
-      <nav class="footer-links" aria-label="Footer"><a href="{{ url_for('items') }}">Browse reports</a><a href="{{ url_for('new_item') }}">Report an item</a><a href="{{ url_for('track_claim') }}">Track a claim</a><a href="{{ url_for('about') }}">About the team</a><a href="{{ url_for('blog') }}">Team blog</a><a href="{{ url_for('resources') }}">Phase 2 deliverables</a>{% if presenter_authenticated %}<a href="{{ url_for('admin_dashboard') }}">Administration</a>{% endif %}</nav>
-    </div>
-    <div class="container footer-bottom"><span>Independent CS 514 student project. Unaffiliated with SDSU. Sample reports are fictional.</span></div>
-  </footer>
-</body>
-</html>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="container nav-wrap">
+  <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home"><span class="brand-mark">{{ icon('pin',20) }}</span><span>FindIt <strong>SDSU</strong></span></a>
+  <nav class="main-nav" aria-label="Main navigation">
+    {% for endpoint,label in [('items','Browse items'),('campus_locations','Campus locations'),('product','How it works')] %}
+    <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="nav-actions">
+    {% if member %}
+      <a class="notice-link" href="{{ url_for('member_home',panel='notifications') }}" aria-label="Notifications{% if unread_count %}, {{ unread_count }} unread{% endif %}">{{ icon('bell',20) }}{% if unread_count %}<span>{{ unread_count }}</span>{% endif %}</a>
+      <a class="nav-account" href="{{ url_for('member_home') }}"><span class="nav-account-prefix">My </span>workspace</a>
+    {% elif staff %}<a class="nav-account" href="{{ url_for('admin_dashboard') }}">Staff workspace</a>
+    {% else %}<a class="nav-account" href="{{ url_for('sign_in') }}">Sign in</a>{% endif %}
+    <a class="button button-primary nav-report" href="{{ url_for('new_item') }}">{{ icon('plus',17) }} <span>Report<span class="wide-label"> item</span></span></a>
+  </div>
+</div></header>
+{% if demo_mode %}<div class="demo-banner"><div class="container">Demonstration mode. Reports, claims, and inventory entries are fictional.</div></div>{% endif %}
+<main id="main" tabindex="-1">
+  {% with messages=get_flashed_messages(with_categories=true) %}{% if messages %}<div class="container flash-stack" role="status">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer"><div class="container footer-top">
+  <div><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">{{ icon('pin',20) }}</span><span>FindIt <strong>SDSU</strong></span></a><p>Independent campus lost &amp; found project.</p></div>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="{{ url_for('campus_locations') }}">Campus locations</a><a href="{{ url_for('track_claim') }}">Track with a legacy code</a>
+    <a href="{{ url_for('about') }}">About the team</a><a href="{{ url_for('resources') }}">Course project archive</a>
+    <a href="{{ url_for('blog') }}">Team blog</a><a href="{{ url_for('admin_dashboard') }}">Staff access</a>
+  </nav>
+</div><div class="container footer-bottom">Built independently by students. Campus office listings point to published SDSU procedures.</div></footer>
+</body></html>
