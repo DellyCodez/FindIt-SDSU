@@ -1,6 +1,18 @@
 {% extends 'base.html' %}
-{% block title %}Report moderation — FindIt SDSU{% endblock %}
+{% block title %}Report moderation | FindIt SDSU{% endblock %}
 {% block content %}
-<section class="page-intro admin-intro"><div class="container"><div><p class="eyebrow">Private administration</p><h1>Report moderation.</h1><p>Hide inappropriate reports from public pages without deleting their history.</p></div><form method="post" action="{{ url_for('presenter_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" type="submit">Sign out</button></form></div></section>
-<div class="container review-content"><nav class="admin-tabs" aria-label="Admin sections"><a href="{{ url_for('review_claims') }}">Claims</a><a class="active" href="{{ url_for('moderation_items') }}">Report moderation</a></nav><div class="claim-list">{% for item in items %}<article class="claim-card moderation-card"><div class="claim-top"><div><p class="eyebrow">Report #{{ item.id }} · {{ item.kind }} · {{ item.category }}</p><h2>{{ item.title }}</h2><p>{{ item.location }} · {{ item.report_date }} · {{ item.status }}</p></div><span class="status-pill {{ 'pending' if item.visibility == 'Hidden' else 'open' }}">{{ item.visibility }}</span></div><p>{{ item.description }}</p><form method="post" action="{{ url_for('moderation_action', item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button {{ 'button-primary' if item.visibility == 'Hidden' else 'button-outline' }} button-small" type="submit" name="visibility" value="{{ 'Visible' if item.visibility == 'Hidden' else 'Hidden' }}">{{ 'Restore public report' if item.visibility == 'Hidden' else 'Hide from public pages' }}</button></form></article>{% endfor %}</div></div>
+<section class="page-intro"><div class="container"><h1>Report moderation</h1><p>Control which reports and photos appear on the public board.</p></div></section>
+<div class="container admin-content">
+  {% include '_admin_nav.html' %}
+  <form class="date-controls" method="get"><label>Visibility<select name="visibility">{% for state in ['', 'Visible', 'Hidden'] %}<option value="{{ state }}" {% if state == visibility %}selected{% endif %}>{{ state or 'All reports' }}</option>{% endfor %}</select></label><button class="button button-outline" type="submit">Filter reports</button></form>
+  {% for item in items %}
+  <article class="claim-card">
+    <header class="claim-top"><div><p>Report #{{ item.id }} · {{ item.kind }} · {{ item.category }}</p><h2>{% if item.visibility == 'Visible' %}<a href="{{ url_for('item_detail', item_id=item.id) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h2></div><span class="status-pill {{ 'pending' if item.visibility == 'Hidden' else 'open' }}">{{ item.visibility }}</span></header>
+    <p>{{ item.location }} · {{ item.report_date|readable_date }} · {{ item.status }}</p>
+    <p>{{ item.description }}</p>
+    <form method="post" action="{{ url_for('moderation_action', item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" name="visibility" value="{{ 'Visible' if item.visibility == 'Hidden' else 'Hidden' }}">{{ 'Restore public report' if item.visibility == 'Hidden' else 'Hide from public pages' }}</button></form>
+  </article>
+  {% else %}<div class="empty-state"><h2>No reports in this view</h2></div>{% endfor %}
+  {% include '_pagination.html' %}
+</div>
 {% endblock %}

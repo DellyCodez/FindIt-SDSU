@@ -10,6 +10,7 @@ import pytest
 
 from app import create_app
 from app.init_db import initialize_database
+from app.legacy_test_fixture import remove_phase_two
 from app.storage import SQLiteStore, connect
 
 
@@ -87,7 +88,7 @@ def test_photo_relationship_constraints_and_repeatable_setup(tmp_path):
     store, _, _ = setup(tmp_path)
     initialize_database(store.path)
     with closing(connect(store.path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         with pytest.raises(sqlite3.IntegrityError):
@@ -112,6 +113,7 @@ def test_v4_upgrade_preserves_uploaded_photos_and_claims(tmp_path):
     before_photos = store.list_photos(item["id"])
     with closing(connect(store.path)) as connection:
         before_claims = [tuple(row) for row in connection.execute("SELECT * FROM claims ORDER BY id")]
+        remove_phase_two(connection)
         connection.execute("ALTER TABLE items DROP COLUMN contact_email")
         connection.execute("ALTER TABLE items DROP COLUMN distinguishing_features")
         connection.execute("PRAGMA user_version = 4")

@@ -11,6 +11,7 @@ from werkzeug.security import generate_password_hash
 
 from app import create_app
 from app.init_db import initialize_database
+from app.legacy_test_fixture import remove_phase_two
 from app.matching import possible_matches, same_model
 from app.storage import SQLiteStore, connect
 
@@ -51,6 +52,7 @@ def test_published_v4_layout_migrates_without_losing_photos_or_claims(tmp_path):
                                                    explanation="A hidden scratch is under the black lid."))
     photo = store.list_photos(created["id"])[0]
     with closing(connect(path)) as connection:
+        remove_phase_two(connection)
         connection.execute("ALTER TABLE items ADD COLUMN primary_color TEXT")
         connection.execute("UPDATE items SET primary_color = color WHERE id = ?", (created["id"],))
         connection.execute("ALTER TABLE items DROP COLUMN color")
@@ -70,7 +72,7 @@ def test_published_v4_layout_migrates_without_losing_photos_or_claims(tmp_path):
     assert (upgraded.upload_dir / upgraded.get_photo(photo["id"])["file_name"]).is_file()
     assert upgraded.list_claims()[0]["id"] == claim["id"]
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {table: [tuple(row) for row in connection.execute(f"SELECT * FROM {table} ORDER BY id")]
                 for table in before} == before
@@ -222,12 +224,13 @@ def test_version_six_migration_preserves_reports_and_claims(tmp_path):
     with closing(connect(path)) as connection:
         before = {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                   for table in ("users", "categories", "locations", "items", "item_photos", "claims")}
+        remove_phase_two(connection)
         connection.execute("DROP TABLE submission_attempts")
         connection.execute("PRAGMA user_version = 6")
     initialize_database(path)
     initialize_database(path)
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
         assert {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                 for table in before} == before
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -279,13 +282,14 @@ def test_version_seven_migration_preserves_claims_and_visibility_defaults(tmp_pa
                                          explanation="A tiny painted star is underneath."))
     with closing(connect(path)) as connection:
         before = [tuple(row) for row in connection.execute("SELECT * FROM claims")]
+        remove_phase_two(connection)
         connection.execute("DROP INDEX idx_items_visibility_date")
         connection.execute("ALTER TABLE items DROP COLUMN visibility")
         connection.execute("PRAGMA user_version = 7")
     initialize_database(path)
     initialize_database(path)
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
         assert [tuple(row) for row in connection.execute("SELECT * FROM claims")] == before
         assert connection.execute("SELECT visibility FROM items WHERE id = ?", (item["id"],)).fetchone()[0] == "Visible"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

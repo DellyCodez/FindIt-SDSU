@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 from app import create_app
 from app.init_db import initialize_database
+from app.legacy_test_fixture import remove_phase_two
 from app.matching import possible_matches, words
 from app.storage import SQLiteStore, connect
 
@@ -151,6 +152,7 @@ def test_existing_database_upgrades_without_losing_records(tmp_path):
         tables = ("users", "categories", "locations", "items", "claims")
         before = {table: [tuple(row) for row in connection.execute(
             f"SELECT * FROM {table} ORDER BY id")] for table in tables}
+        remove_phase_two(connection)
         connection.execute("DROP TABLE item_photos")
         connection.execute("DROP INDEX idx_items_match_candidates")
         connection.execute("DROP INDEX idx_items_match_type")
@@ -168,7 +170,7 @@ def test_existing_database_upgrades_without_losing_records(tmp_path):
     with closing(connect(path)) as connection:
         assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(
             f"SELECT * FROM {table} ORDER BY id")] for table in tables} == before
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 9
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         indexes = {row[1] for row in connection.execute("PRAGMA index_list(items)")}
         assert "idx_items_match_candidates" in indexes

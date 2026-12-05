@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 import os
 from pathlib import Path
+import re
 import sqlite3
 import time
 from uuid import uuid4
@@ -11,6 +12,7 @@ from uuid import uuid4
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE = PROJECT_ROOT / "instance" / "findit.sqlite3"
 DEMO_REPORTER_EMAIL = "reporter@example.test"
+SCHEMA_VERSION = 9
 
 
 def database_path():
@@ -32,7 +34,7 @@ class SQLiteStore:
         if not self.path.is_file():
             raise RuntimeError(f"Database missing at {self.path}. Run: python -m app.init_db")
         with self.connection() as connection:
-            if connection.execute("PRAGMA user_version").fetchone()[0] != 8:
+            if connection.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
                 raise RuntimeError("Database schema version is unknown. Run the documented setup.")
 
     @contextmanager
@@ -84,13 +86,18 @@ class SQLiteStore:
         LEFT JOIN item_photos AS cover ON cover.item_id = i.id AND cover.position = 1
     """
 
-    def list_items(self, filters=None):
+    def list_items(self, filters=None, *, limit=None, offset=0):
         filters = filters or {}
         conditions, values = ["i.visibility = 'Visible'"], []
-        query = filters.get("q", "").strip()
+        query = filters.get("q", "")[:120].strip()
+        terms = re.findall(r"[^\W_]+", query, re.UNICODE)[:12]
+        sql = self.ITEM_SELECT
         if query:
-            conditions.append("instr(lower(i.title || ' ' || i.description || ' ' || coalesce(i.distinguishing_features, '') || ' ' || l.name || ' ' || coalesce(i.brand, '') || ' ' || coalesce(i.model, '')), lower(?)) > 0")
-            values.append(query)
+            if not terms:
+                return []
+            sql += " JOIN report_search ON report_search.rowid = i.id"
+            conditions.append("report_search MATCH ?")
+            values.append(" AND ".join(f'"{term}"*' for term in terms))
         for key, column in (("kind", "i.kind"), ("category", "c.name"), ("location", "l.name")):
             if filters.get(key):
                 conditions.append(f"{column} = ?")
@@ -98,17 +105,21 @@ class SQLiteStore:
         if filters.get("status") in ("Open", "Returned"):
             conditions.append("i.status = ?")
             values.append(filters["status"])
-        sql = self.ITEM_SELECT
-        if conditions:
-            sql += " WHERE " + " AND ".join(conditions)
+        for key, operator in (("from", ">="), ("to", "<=")):
+            if filters.get(key):
+                conditions.append(f"i.report_date {operator} ?")
+                values.append(filters[key])
+        sql += " WHERE " + " AND ".join(conditions)
         sort = filters.get("sort", "newest")
         if sort == "oldest":
             sql += " ORDER BY i.report_date ASC, i.id ASC"
         elif sort == "relevance" and query:
-            sql += " ORDER BY CASE WHEN instr(lower(i.title), lower(?)) > 0 THEN 0 ELSE 1 END, i.report_date DESC, i.id DESC"
-            values.append(query)
+            sql += " ORDER BY bm25(report_search, 10, 1, 2, 3, 4, 4, 2, 2, 2), i.report_date DESC, i.id DESC"
         else:
             sql += " ORDER BY i.report_date DESC, i.id DESC"
+        if limit is not None:
+            sql += " LIMIT ? OFFSET ?"
+            values.extend((limit, offset))
         with self.connection() as connection:
             return [dict(row) for row in connection.execute(sql, values)]
 
@@ -148,7 +159,7 @@ class SQLiteStore:
             """, (photo_id,)).fetchone()
             return dict(row) if row else None
 
-    def create_item(self, data, photos=None):
+    def create_item(self, data, photos=None, *, fingerprint=None):
         photos = photos or []
         if len(photos) > 3:
             raise ValueError("An item can have at most three photos")
@@ -156,6 +167,14 @@ class SQLiteStore:
         with self.connection() as connection:
             try:
                 connection.execute("BEGIN IMMEDIATE")
+                if fingerprint:
+                    now = int(time.time())
+                    connection.execute("DELETE FROM report_deduplication WHERE created_at < ?", (now - 900,))
+                    existing = connection.execute(
+                        "SELECT item_id FROM report_deduplication WHERE digest = ?", (fingerprint,)).fetchone()
+                    if existing:
+                        connection.rollback()
+                        return None
                 cursor = connection.execute("""
                     INSERT INTO items
                         (reporter_id, category_id, location_id, title, description, kind,
@@ -188,15 +207,19 @@ class SQLiteStore:
                             VALUES (?, ?, ?, ?, ?, ?, ?)
                         """, (cursor.lastrowid, file_name, position, photo["mime_type"],
                               photo["width"], photo["height"], photo["byte_count"]))
+                if fingerprint:
+                    connection.execute("INSERT INTO report_deduplication VALUES (?, ?, ?)",
+                                       (fingerprint, cursor.lastrowid, now))
+                item = connection.execute(self.ITEM_SELECT + " WHERE i.id = ?", (cursor.lastrowid,)).fetchone()
                 connection.commit()
             except Exception:
                 connection.rollback()
                 for path in written:
                     path.unlink(missing_ok=True)
                 raise
-        return self.get_item(cursor.lastrowid)
+        return dict(item)
 
-    def submit_claim(self, item_id, data):
+    def submit_claim(self, item_id, data, *, receipt_digest=None):
         with self.connection() as connection:
             try:
                 connection.execute("BEGIN IMMEDIATE")
@@ -224,13 +247,27 @@ class SQLiteStore:
                     INSERT INTO claims(item_id, claimant_id, explanation)
                     VALUES (?, ?, ?)
                 """, (item_id, claimant_id, data["explanation"]))
+                if receipt_digest:
+                    connection.execute("INSERT INTO claim_receipts VALUES (?, ?)",
+                                       (cursor.lastrowid, receipt_digest))
                 connection.commit()
             except Exception:
                 connection.rollback()
                 raise
         return {"id": cursor.lastrowid}
 
-    def list_claims(self):
+    def get_claim_receipt(self, digest):
+        with self.connection() as connection:
+            row = connection.execute("""
+                SELECT cl.item_id, cl.status, cl.created_at, i.visibility,
+                       CASE WHEN i.visibility = 'Visible' THEN i.title END AS title
+                FROM claim_receipts AS r
+                JOIN claims AS cl ON cl.id = r.claim_id
+                JOIN items AS i ON i.id = cl.item_id WHERE r.digest = ?
+            """, (digest,)).fetchone()
+            return dict(row) if row else None
+
+    def list_claims(self, status=None, limit=-1, offset=0):
         with self.connection() as connection:
             rows = connection.execute("""
                 SELECT cl.id, cl.item_id, cl.explanation, cl.status, cl.created_at,
@@ -242,12 +279,12 @@ class SQLiteStore:
                 JOIN users AS u ON u.id = cl.claimant_id
                 JOIN items AS i ON i.id = cl.item_id
                 LEFT JOIN item_photos AS cover ON cover.item_id = i.id AND cover.position = 1
-                ORDER BY cl.id DESC
-            """).fetchall()
+                """ + (" WHERE cl.status = ?" if status else "") + " ORDER BY cl.id DESC LIMIT ? OFFSET ?",
+                ((status,) if status else ()) + (limit, offset)).fetchall()
         return [dict(**{key: row[key] for key in row.keys() if key != "item_title"},
                      item={"title": row["item_title"]}) for row in rows]
 
-    def list_moderation_items(self):
+    def list_moderation_items(self, visibility=None, limit=-1, offset=0):
         with self.connection() as connection:
             return [dict(row) for row in connection.execute("""
                 SELECT i.id, i.title, i.kind, i.status, i.visibility, i.report_date,
@@ -255,8 +292,8 @@ class SQLiteStore:
                 FROM items AS i
                 JOIN categories AS c ON c.id = i.category_id
                 JOIN locations AS l ON l.id = i.location_id
-                ORDER BY i.id DESC
-            """)]
+                """ + (" WHERE i.visibility = ?" if visibility else "") + " ORDER BY i.id DESC LIMIT ? OFFSET ?",
+                ((visibility,) if visibility else ()) + (limit, offset))]
 
     def set_item_visibility(self, item_id, visibility):
         if visibility not in ("Visible", "Hidden"):
@@ -275,12 +312,12 @@ class SQLiteStore:
             try:
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute("""
-                    SELECT cl.status, i.kind, i.status AS item_status
+                    SELECT cl.status, i.kind, i.status AS item_status, i.visibility
                     FROM claims AS cl JOIN items AS i ON i.id = cl.item_id
                     WHERE cl.id = ?
                 """, (claim_id,)).fetchone()
                 if row is None or row["status"] != "Pending" or (action == "approve" and
-                    (row["kind"] != "Found" or row["item_status"] != "Open")):
+                    (row["kind"] != "Found" or row["item_status"] != "Open" or row["visibility"] != "Visible")):
                     connection.rollback()
                     return False
                 connection.execute(

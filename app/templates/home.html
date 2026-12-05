@@ -1,27 +1,36 @@
 {% extends 'base.html' %}
-{% block title %}FindIt SDSU — Lost something? Let's find it.{% endblock %}
+{% from '_icons.html' import icon %}
+{% block title %}Campus Lost &amp; Found | FindIt SDSU{% endblock %}
 {% block content %}
-<section class="hero">
-  <div class="container hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow"><span class="eyebrow-line"></span> The campus lost &amp; found, together</p>
-      <h1>Lost something?<br><em>Let's find it.</em></h1>
-      <p class="hero-lede">Search reports around campus or post what you lost or found. The right details can make the connection.</p>
-      <form class="hero-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search lost and found reports">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m15.5 15.5 5 5"></path></svg>
-        <label class="sr-only" for="hero-q">What are you looking for?</label><input id="hero-q" name="q" type="search" placeholder="Try ‘water bottle’ or ‘backpack’">
-        <button type="submit">Find an item <span aria-hidden="true">→</span></button>
-      </form>
-      <div class="hero-actions"><a class="button button-primary" href="{{ url_for('items') }}">Browse all items <span aria-hidden="true">→</span></a><a class="button button-outline" href="{{ url_for('new_item') }}">Report an item <span aria-hidden="true">↗</span></a></div>
-    </div>
-    <div class="hero-visual" role="img" aria-label="Illustrated campus walkway with palms and warm sunlight"><div class="hero-visual-note"><span class="note-icon" aria-hidden="true">⌕</span><div><strong>One place to look.</strong><span>Every clue has a place here.</span></div></div></div>
+<section class="container front-desk">
+  <div class="front-copy">
+    <h1>Campus lost<br>&amp; found<span>.</span></h1>
+    <p>Left something behind at SDSU? Search reports from across campus, or post what you lost or found.</p>
+    <form class="report-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search reports">
+      {{ icon('search') }}
+      <label class="sr-only" for="hero-q">Search reports</label>
+      <input id="hero-q" name="q" type="search" maxlength="120" placeholder="Try “black earbuds”">
+      <button class="button button-primary" type="submit">Search {{ icon('arrow', 17) }}</button>
+    </form>
+    <div class="front-links"><a href="{{ url_for('items', kind='Found', status='Open') }}">Browse found items {{ icon('up-right', 15) }}</a><a href="{{ url_for('track_claim') }}">Track a claim {{ icon('up-right', 15) }}</a></div>
   </div>
+  <figure class="front-image">
+    <img src="{{ url_for('static', filename='images/bottle.webp') }}" width="687" height="572" alt="Illustration of a red water bottle left on a campus bench" fetchpriority="high">
+    <figcaption><div><small>Example report</small><strong>Red water bottle</strong></div><span>{{ icon('pin', 16) }} Library</span></figcaption>
+  </figure>
 </section>
-<section class="quick-paths" aria-label="Browse by report type"><div class="container quick-grid">
-  <a href="{{ url_for('items', kind='Found') }}"><span class="quick-icon lost-icon" aria-hidden="true">↗</span><span><strong>Looking for something?</strong><small>Browse items people have found</small></span><span aria-hidden="true">→</span></a>
-  <a href="{{ url_for('items', kind='Lost') }}"><span class="quick-icon found-icon" aria-hidden="true">✳</span><span><strong>Found something?</strong><small>See what others are missing</small></span><span aria-hidden="true">→</span></a>
-</div></section>
-<section class="container recent-section"><div class="section-heading"><div><p class="eyebrow">The latest leads</p><h2>Recently reported</h2><p class="section-caption">A closer look might be all it takes.</p></div><a class="text-link" href="{{ url_for('items') }}">Browse all items <span aria-hidden="true">↗</span></a></div><div class="cards-grid">{% for item in items %}{% include '_card.html' %}{% endfor %}</div></section>
-<section class="home-how" id="how-it-works"><div class="container home-how-grid"><div><p class="eyebrow">How it works</p><h2>From a report<br>to a real lead.</h2><p>Tell us what you know. We compare lost and found reports by item type, place, date, and distinctive details, then show possible connections.</p><a class="text-link" href="{{ url_for('product') }}">See how FindIt works <span aria-hidden="true">↗</span></a></div><div class="how-steps"><div><span>01</span><div><h3>Search what is here</h3><p>Filter by item, category, or campus location.</p></div></div><div><span>02</span><div><h3>Share the details</h3><p>Post a lost or found report with photos and useful clues.</p></div></div><div><span>03</span><div><h3>Follow a possible match</h3><p>Compare reports, then submit a private claim if a found item looks like yours.</p></div></div></div></div></section>
-<section class="home-cta"><div class="container"><div><p class="eyebrow">Help the right person find it</p><h2>Every return starts with a report.</h2></div><a class="button button-light" href="{{ url_for('new_item') }}">Report an item <span aria-hidden="true">↗</span></a></div></section>
+<div class="intake-strip"><div class="container intake-links">
+  <a href="{{ url_for('new_item', kind='Lost') }}">{{ icon('search', 24) }} <span><strong>I lost something</strong><small>Post details someone can recognize.</small></span> {{ icon('arrow') }}</a>
+  <a href="{{ url_for('new_item', kind='Found') }}">{{ icon('plus', 24) }} <span><strong>I found something</strong><small>Give the owner a place to look.</small></span> {{ icon('arrow') }}</a>
+</div></div>
+<section class="container recent-section" aria-labelledby="recent-heading">
+  <div class="section-heading"><h2 id="recent-heading">Recently reported</h2><a class="text-link" href="{{ url_for('items') }}">Browse all reports {{ icon('up-right', 16) }}</a></div>
+  {% if items %}<div class="cards-grid">{% for item in items %}{% include '_card.html' %}{% endfor %}</div>
+  {% else %}<div class="empty-state"><p>Open reports will appear here as they’re posted.</p><a class="text-link" href="{{ url_for('new_item') }}">Post a report {{ icon('arrow', 16) }}</a></div>{% endif %}
+</section>
+<section class="recovery-band"><div class="container recovery-grid"><h2>How a return works</h2><ol>
+  <li><strong>Search the board.</strong> Try an item name, a location, or a detail you remember.</li>
+  <li><strong>Compare possible matches.</strong> Open a report to see which clues it shares with other reports.</li>
+  <li><strong>Make a private claim.</strong> Share proof of ownership with the review team and save your tracking code.</li>
+</ol></div></section>
 {% endblock %}
