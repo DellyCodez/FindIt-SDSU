@@ -1,120 +1,69 @@
 # FindIt SDSU
 
-**A searchable campus lost-and-found application with explainable matches and a private claim-review workflow.**
+A campus lost-and-found board for SDSU students, staff, and visitors. Search public reports, compare related items, and track private claims. FindIt is an independent CS 514 database project.
 
-[Live website](https://finditsdsu.pythonanywhere.com/) · [Project overview](https://finditsdsu.pythonanywhere.com/about) · [Technical report](https://finditsdsu.pythonanywhere.com/static/docs/phase1-technical-report.pdf) · [Independent database QA](https://github.com/DellyCodez/FindIt-SDSU/tree/test/database-tests)
+![FindIt SDSU Phase 2 home page with fictional sample data](app/static/project/phase2/home.webp)
 
-FindIt SDSU brings lost and found reports together in a structured database rather than leaving details scattered among group chats and posts. Students can search shared reports, compare possible matches, and submit private identifying information for administrative review. This is an independent CS 514 student prototype, not an official San Diego State University service.
+## Run the application
 
-
-![FindIt SDSU browse-and-search interface](app/static/project/about-browse.webp)
-
-## Features
-
-- **Item reporting:** Public lost/found report forms capture category, campus location, date, descriptive attributes, and up to three photos.
-- **Search and discovery:** Browse available reports and filter by keywords, kind, category, and location.
-- **Possible Matches:** A deterministic, explainable matching process compares eligible lost/found records using public attributes and time windows.
-- **Private claims:** Claim evidence and contact information are kept out of public item listings.
-- **Protected review:** An authenticated administrator reviews ownership claims, approves or rejects submissions, and can hide or restore item listings.
-- **Reliable persistence:** Submitted items, claims, and metadata are stored in SQLite; processed photos are stored separately as WebP files.
-
-## Tech stack
-
-| Component | Implementation |
-| --- | --- |
-| Web frontend | HTML, CSS, JavaScript, Jinja |
-| Application server | Python 3.12 and Flask |
-| Database | SQLite, migration scripts, indexes, constraints, triggers |
-| Image pipeline | Pillow (validation, orientation, WebP conversion) |
-| Deployment | PythonAnywhere with WSGI |
-| Tests | pytest, browser checks, independent GitHub Actions QA |
-
-## Database design
-
-The implemented relational schema has **seven tables**: `users`, `items`, `categories`, `locations`, `item_photos`, `claims`, and `submission_attempts`.
-
-Foreign keys associate each report with its reporter, category, and location, while photos and claims reference their items. Supporting constraints and indexes preserve data integrity and make common queries efficient. A partial unique index permits at most one approved claim per item. Claim approval uses a transaction and triggers to mark the item returned and reject competing pending claims.
-
-Possible-match queries select eligible opposite-type reports in a bounded date window. Application logic then ranks candidates from compatible public details. Suggestions are leads to investigate, not automatic ownership decisions.
-
-Read [the detailed database documentation](docs/database.md), [schema](database/schema.sql), and [evaluation notes](docs/database-evaluation.md).
-
-## Local setup
-
-**Prerequisites:** Python 3.12 and a terminal. Use fictional data for local or public demonstrations.
-
-### macOS / Linux
+Use Python 3.12 with SQLite FTS5. The Phase 2 development branch is `phase-2-final`, based on the runnable Phase 1 branch `work/unified-site`. An extracted Phase 2 source archive can be run directly.
 
 ```bash
-git clone https://github.com/DellyCodez/FindIt-SDSU.git
-cd FindIt-SDSU
-git switch work/unified-site
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m app.init_db
 .venv/bin/python run.py
 ```
 
-### Windows PowerShell
+On Windows, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\python.exe` for the subsequent commands. Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/) and visit [Project resources](http://127.0.0.1:5000/resources) for the final course deliverables.
 
-```powershell
-git clone https://github.com/DellyCodez/FindIt-SDSU.git
-cd FindIt-SDSU
-git switch work/unified-site
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m app.init_db
-.venv\Scripts\python.exe run.py
-```
+By default initialization creates six fictional starter listings in a new database. Use `python -m app.init_db --no-demo` for a fresh empty board. When upgrading a database, the initializer captures an SQLite backup before changing the schema and preserves existing rows. The local app includes an open reviewer view at `/admin` when no presenter hash is configured. For authentication and production setup, use the [deployment guide](docs/pythonanywhere.md) and [environment reference](.env.example).
 
-Open **http://127.0.0.1:5000/**.
+## What Phase 2 adds
 
-The initializer creates `instance/findit.sqlite3` if needed, seeds fictional starter reports only when there are no items, and applies supported migrations without discarding existing submissions. Use `FINDIT_DB_PATH` to choose another SQLite database location. Processed images live in `instance/uploads/` unless configured otherwise; back up the database and uploads together.
+- Public search uses indexed keyword prefixes, relevance sorting, report date and status filters, and 12-result pages.
+- Lost and found submission paths preselect the report type. Upload previews support removal, and validation re-encodes approved images as WebP.
+- Item pages compare the location, date, and reasons behind suggested matches.
+- New claims receive a private tracking code. Claimants can check a decision from another browser without creating an account.
+- The restricted admin area provides report and claim counts, return rate, category and location summaries, and a moderation activity log.
+- Migration 009 adds FTS5, claim receipts, analytics views, and audit triggers while retaining Phase 1 records and upload paths.
 
-**Deployment:** Public configuration requires a secret key and password hash for protected administrative access. Configuration values, local databases, and uploaded files must not be committed. Follow [PythonAnywhere setup](docs/pythonanywhere.md) for the actual deployment boundaries and environment variables. The public report/claim flows still require moderation and are intended for demonstration, not campus-wide operation.
-
-## Run tests and reproduce the database evaluation
+## Verification
 
 ```bash
-.venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pytest -q
-.venv/bin/python -m database.evaluate
+.venv/bin/python -m database.benchmark_phase2
 ```
 
-The test suite covers validation, reports and photos, persistence and migrations, matching, private claims, administrative review, and database integrity. The evaluation script uses synthetic records in a separate temporary database; its results are not measured production accuracy. Independent QA and workflow history are available on the [database-testing branch](https://github.com/DellyCodez/FindIt-SDSU/tree/test/database-tests).
+The suite includes the Phase 1 application tests and independent database QA from the existing test branch. The benchmark generates 12,000 fictional reports in a temporary database and emits the plans and warm median timings. See the [recorded run](docs/phase2-benchmark.json) and [database guide](docs/database.md) for scope and interpretation.
 
-## Product walkthrough
+For browser verification, use installed Microsoft Edge or pass a different Chromium channel.
 
-1. Open the [live browse page](https://finditsdsu.pythonanywhere.com/items) and search or filter the fictional reports.
-2. Report a lost or found item and include distinguishing information to help identify possible matches.
-3. Inspect an item's public details and any suggested matches.
-4. Submit a private claim for a found item with identifying evidence.
-5. An authorized reviewer checks submitted evidence and can approve or reject it. An approved item becomes Returned.
-
-The public experience does not currently include verified student accounts, email notifications, automated ownership verification, or SDSU identity integration.
-
-## Project structure
-
-```text
-app/                  Flask routes, templates, styles, matching and photo logic
-database/             Schema, incremental migrations and evaluation utility
-deployment/           PythonAnywhere WSGI and private setup helpers
-docs/                 Database design, deployment and verification notes
-app/test_*.py         Application and database integration checks
-requirements*.txt     Runtime and testing dependencies
-run.py                Local Flask entry point
+```bash
+.venv/bin/python -m pip install playwright
+.venv/bin/python -m tools.verify_browser --channel msedge
 ```
 
-## Team
+The browser script starts a separate temporary database, creates fictional reports, submits and tracks a claim from a second browser context, approves it as a reviewer, and checks four widths. Use `--screenshots app/static/project/phase2` to regenerate the sanitized screenshots.
 
-| Contributor | Responsibility |
+To rebuild the PDF from its editable HTML, run `python -m tools.render_report` with Playwright and Microsoft Edge installed.
+
+## Repository guide
+
+| Path | Contents |
 | --- | --- |
-| **Alexander Hills** | Flask application, database integration, website design/integration, and deployment |
-| **Andy Thai** | Database model, ER diagram, SQL verification, and independent tests |
-| **Samuel Shadi** | Technical documentation and presentation |
+| `app/` | Flask routes, SQLite store, views, frontend assets, and tests |
+| `database/` | Base schema, ordered migrations, and synthetic benchmarks |
+| `deployment/` | PythonAnywhere WSGI entry point and private configuration setup |
+| `docs/` | Final technical report source, ER model, runbook, rubric, and evidence |
+| `tools/` | Browser verification and deliverable generators |
 
-## Status and next steps
+## Course deliverables
 
-The Phase 1 prototype has a deployed reporting, browsing, matching and claim-review workflow. Future improvements include verified student accounts, notifications, stronger moderation workflows, media storage improvements, and operational monitoring.
+- [Technical report PDF](app/static/docs/phase2-technical-report.pdf) and [editable report source](docs/phase2-technical-report.html)
+- [Final presentation](app/static/docs/phase2-presentation.pptx) and [demo guide](docs/phase2-demo.md)
+- [Rubric and individual submission requirements](docs/phase2-submission.md)
+- [Contribution evidence and AI disclosure](docs/phase2-contributions.md)
+- [PythonAnywhere deployment and rollback](docs/pythonanywhere.md)
 
-**FindIt SDSU is an independently developed classroom prototype, not an official SDSU service.**
+The repository attributes Alexander Hills to application, database integration, interface, and deployment work, Andy Thai to database design and independent QA, and Samuel Shadi to technical documentation and presentation responsibilities. Codex assisted with Phase 2 implementation, tests, verification, and course materials. See the contribution record for commit evidence and the pending team review.

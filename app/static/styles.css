@@ -65,6 +65,7 @@ button { cursor: pointer; }
 }
 .button-primary { color: #fff; background: var(--red); }
 .button-primary:hover { background: var(--red-dark); }
+.button:disabled { opacity: .72; cursor: wait; }
 .button-outline { border-color: var(--line-strong); background: var(--white); }
 .button-outline:hover { border-color: var(--red); color: var(--red); }
 .button-small { min-height: 40px; padding: 8px 13px; font-size: .86rem; }
@@ -339,8 +340,11 @@ meter::-moz-meter-bar { background: var(--red); }
   .metrics { grid-template-columns: repeat(2, 1fr); }
   .analytics-grid { grid-template-columns: 1fr; gap: 0; }
 }
+@media (max-width: 440px) {
+  .form-row { grid-template-columns: 1fr; gap: 0; }
+}
 @media (max-width: 370px) {
-  .form-row, .matches-grid { grid-template-columns: 1fr; gap: 0; }
+  .matches-grid { grid-template-columns: 1fr; }
   .matches-grid { gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

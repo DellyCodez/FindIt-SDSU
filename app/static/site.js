@@ -103,3 +103,21 @@ if (copyButton && navigator.clipboard) {
     }
   });
 }
+
+document.querySelectorAll('form[data-pending-label]').forEach((form) => {
+  const button = form.querySelector('button[type="submit"]');
+  const announcement = form.querySelector('[data-submit-status]');
+  if (!button || !announcement) return;
+  form.addEventListener('submit', (event) => {
+    if (button.disabled) {
+      event.preventDefault();
+      return;
+    }
+    button.disabled = true;
+    announcement.textContent = form.dataset.pendingLabel;
+  });
+  window.addEventListener('pageshow', () => {
+    button.disabled = false;
+    announcement.textContent = '';
+  });
+});

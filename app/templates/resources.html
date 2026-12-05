@@ -10,7 +10,8 @@
     {% endfor %}
   </ul></div></section>
   <section class="editorial-piece"><h2>Submission materials</h2><div><ul class="resource-list">
-    {% for href, label, detail in [('https://github.com/DellyCodez/FindIt-SDSU/tree/phase-2-final', 'Phase 2 source code', 'Application, migrations, tests, and setup'), (url_for('static', filename='docs/phase2-technical-report.pdf'), 'Technical report', 'PDF with design, queries, tests, screenshots, and user guide'), (url_for('static', filename='docs/phase2-presentation.pptx'), 'Final presentation', 'PowerPoint with speaking notes for the team'), (url_for('contributions'), 'Team contribution summary', 'Repository evidence and AI disclosure')] %}
+    {% if source_archive %}<li><a href="{{ url_for('static', filename='docs/findit-sdsu-phase2-source.zip') }}" download><span><strong>Download Phase 2 source</strong><small>Application, migrations, tests, and setup</small></span>{{ icon('arrow', 17) }}</a></li>{% endif %}
+    {% for href, label, detail in [('https://github.com/DellyCodez/FindIt-SDSU', 'GitHub repository', 'Project history and team commits'), (url_for('static', filename='docs/phase2-technical-report.pdf'), 'Technical report', 'PDF with design, queries, tests, screenshots, and user guide'), (url_for('static', filename='docs/phase2-presentation.pptx'), 'Final presentation', 'PowerPoint with speaking notes for the team'), (url_for('contributions'), 'Team contribution summary', 'Repository evidence and AI disclosure')] %}
     <li><a href="{{ href }}"><span><strong>{{ label }}</strong><small>{{ detail }}</small></span>{{ icon('up-right', 17) }}</a></li>
     {% endfor %}
   </ul></div></section>

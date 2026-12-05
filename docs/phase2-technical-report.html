@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><title>FindIt SDSU | Phase 2 technical report</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:DM Sans;src:url('../app/static/fonts/DMSans-Variable.ttf');font-weight:100 1000}
+@font-face{font-family:DM Serif;src:url('../app/static/fonts/DMSerifDisplay-Regular.ttf')}
+:root{--ink:#201c19;--red:#831024;--paper:#f8f6f2;--line:#d9d1c5;--muted:#605851}
+*{box-sizing:border-box}
+body{margin:0;background:#e8e2d8;color:var(--ink);font:11pt/1.46 'DM Sans',Arial,sans-serif}
+.page{position:relative;width:min(8.5in,100%);min-height:11in;margin:16px auto;background:var(--paper);padding:.58in .67in .72in;break-after:page}
+.page:last-child{break-after:auto}
+header,footer{display:flex;justify-content:space-between;gap:14px;font-size:8.4pt;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:8px}
+header span:first-child{font-weight:800;color:var(--red);letter-spacing:.09em}
+footer{position:absolute;bottom:.29in;left:.67in;right:.67in;border:0;border-top:1px solid var(--line);padding:7px 0 0}
+h1,h2{font-family:'DM Serif',Georgia,serif;font-weight:400;line-height:1.04;letter-spacing:-.02em}
+h1{margin:24px 0 15px;font-size:33pt}
+h2{margin:15px 0 5px;font-size:16pt}
+p{margin:0 0 8px}
+ul{padding-left:20px;margin:5px 0 12px}
+li{margin-bottom:5px}
+table{width:100%;border-collapse:collapse;margin:9px 0 12px;font-size:9.2pt;line-height:1.32}
+th,td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+thead{background:var(--ink);color:#fff}
+tbody th{color:var(--red);min-width:100px}
+pre,code{font:9.2pt Consolas,monospace}
+pre{padding:11px 13px;background:#ece7de;white-space:pre-wrap;line-height:1.36;margin:6px 0 9px}
+img{max-width:100%;display:block}
+figure{margin:13px 0}
+figure img{width:100%;border:1px solid var(--line)}
+figcaption{font-size:8.6pt;color:var(--muted);margin-top:5px}
+a{color:var(--red)}
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:23px 0}
+.flow div{padding:12px 9px;border-block:2px solid var(--red);background:#ece7de}
+.flow span{display:block;color:var(--muted);font-size:9pt}
+.guide-split{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;align-items:start}
+.guide-split figure{margin:0}
+.guide-split h2:first-child{margin-top:0}
+.cover{background:var(--ink);color:white;border-top:12px solid #a6192e}
+.cover header,.cover footer{color:#e8dccd;border-color:#5e554d}
+.cover header span:first-child{color:#ffd0d7}
+.cover h1{font-size:60pt;margin:31px 0 9px}
+.cover .subtitle{font-size:19pt;color:#e8dccd}
+.cover .cover-photo{width:100%;height:3.65in;object-fit:cover;object-position:center 49%;margin:27px 0 3px}
+.cover small{color:#e8dccd}
+.cover .credits{font-size:12pt;margin-top:19px}
+.refs{font-size:9.1pt}
+@page{size:Letter;margin:0}
+@media print{body{background:var(--paper);print-color-adjust:exact;-webkit-print-color-adjust:exact}.page{width:8.5in;height:11in;margin:0}}
+@media screen and (max-width:660px){.page{padding:28px 20px 55px;min-height:0}.page footer{left:20px;right:20px;bottom:16px}.guide-split{grid-template-columns:1fr}.guide-split figure img{max-width:300px}.cover h1{font-size:43pt}}
+</style></head><body>
+<article class="page cover"><header><span>SAN DIEGO STATE UNIVERSITY</span><span>CS 514 · Database Theory and Implementation</span></header>
+<h1>FindIt SDSU</h1><p class="subtitle">Phase 2 technical report</p><p>A database product for campus lost and found</p>
+<img class="cover-photo" src="../app/static/images/bottle.webp" alt="Illustration of a red bottle left on a bench"><small>Fictional item illustration from the FindIt project.</small>
+<p class="credits"><strong>Alexander Hills · Andy Thai · Samuel Shadi</strong><br>Final Database Product Project · December 2026</p>
+<footer><span>Independent student project</span><span>01 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>01 / Product</span></header><h1>What FindIt does</h1><h2>Executive summary</h2><p>FindIt SDSU gives students, staff, and campus visitors a shared place to report and search for lost belongings. A finder can publish recognizable clues. A claimant can submit a detail known to the owner, then check the decision using a private receipt code. The same SQLite database supports search, explainable matches, review, and administration.</p>
+<h2>Problem and objectives</h2><p>Lost property can move between campus buildings and desks. A student might remember what an item looks like but have no shared index of what others found. Public posts can also reveal contact information that belongs with the review team. The project aims to make reports searchable, preserve ownership evidence privately, and enforce one consistent return decision even when reviewers act concurrently.</p>
+<h2>Phase 1 and Phase 2</h2><table><thead><tr><th>Workflow</th><th>Phase 1</th><th>Phase 2</th></tr></thead><tbody>
+<tr><th scope="row">Search</th><td>Substring search and basic criteria</td><td>Indexed token prefixes, weighted relevance, date/status filters, bounded page sizes</td></tr>
+<tr><th scope="row">Reporting</th><td>Shared form, image uploads, structured clues</td><td>Lost and found entry points, keyboard-ready photo controls, upload previews, recent duplicate detection</td></tr>
+<tr><th scope="row">Matching</th><td>Candidate filtering and scored explanations</td><td>Side-by-side campus location and date comparison</td></tr>
+<tr><th scope="row">Claims</th><td>Private submission and administrative decision</td><td>Private code for cross-browser tracking, hidden-report protections, audited decisions</td></tr>
+<tr><th scope="row">Administration</th><td>Claim review and visibility controls</td><td>Analytics with date filters and paged review queues</td></tr>
+</tbody></table>
+<h2>Scope</h2><p>The product covers guest reporting, comparison, claim tracking, and reviewer workflows. The review team confirms the real-world pickup. Student identity verification, automated notifications, and owner editing are future work.</p><footer><span>CS 514 · Final Database Product</span><span>02 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>02 / Architecture</span></header><h1>System and data flow</h1><p>Flask routes serve server-rendered Jinja pages. Shared CSS provides tokens and responsive layouts. A small JavaScript module narrows item-type choices, previews uploads, switches gallery photos, and copies the claim code. Public search, filters, forms, and tracking submit through standard HTML.</p>
+<div class="flow"><div><strong>Browser</strong><span>HTML, CSS, JavaScript</span></div><div><strong>Flask + Jinja</strong><span>Validation, CSRF, sessions</span></div><div><strong>SQLite + WebP</strong><span>Rows, search, private files</span></div></div>
+<h2>Deployment</h2><p>PythonAnywhere loads the Flask WSGI entry point using Python 3.12. Virtualenv dependencies come from the requirements file. The web host serves committed static assets under <code>/static/</code>. Uploaded photos live outside that map and are served through a Flask route that checks report visibility. The deploy runbook describes configuration, backup, migration, reload, and rollback.</p>
+<h2>Storage and concurrency</h2><p>SQLite stores report, claim, and photo metadata in one database. Pillow re-encodes valid uploads to bounded WebP files with randomized file names. The report transaction rolls back and removes written files if a file or row write fails. Database backups use SQLite’s backup API to include committed WAL contents. Store the database and uploads together for restoration.</p>
+<h2>Analytics dates and denominators</h2><p>Report statistics use the date the item was lost or found and include hidden rows in administrative totals. Claim statistics use UTC submission dates and count current status. The activity list uses UTC decision timestamps. Return rate is the number of Returned found reports divided by all found reports in the selected report-date cohort. No found reports produces an unavailable rate.</p><figure><img style="max-height:235px;object-fit:contain;background:#fffefa" src="../app/static/project/phase2/analytics.webp" alt="Actual analytics screen with totals, return rate, and category counts for the fictional demo"><figcaption>Figure 1. Administrative analytics from the local verification run with fictional data.</figcaption></figure><footer><span>CS 514 · Final Database Product</span><span>03 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>03 / ER model</span></header><h1>The relational model</h1><p>Version 9 extends the existing relations for tracking, duplicate handling, and auditing. Views join or project existing data for analytics and search. The FTS5 postings are derived from public fields.</p>
+<figure><img src="../app/static/project/phase2/er-diagram.svg" alt="Entity relationship diagram showing the ten logical tables and their foreign keys"><figcaption>Figure 2. Implemented logical schema. Every report references one user, category, and location. Each claim references one item and one user. A receipt is optional for older claims.</figcaption></figure>
+<h2>Cardinalities and lifecycles</h2><ul><li>An item has zero to three photo metadata rows. Identity is also unique by item and photo position.</li><li>A found item can have multiple claims. A partial unique index limits approvals to one per item.</li><li>Audit events always reference the item and can reference a claim. Deleting a permitted claim can clear that optional link.</li><li>Submission attempts use an action, a keyed actor digest, and a timestamp. They have no user foreign key.</li></ul><footer><span>CS 514 · Final Database Product</span><span>04 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>04 / Normalization</span></header><h1>Keys, constraints, and views</h1><table><thead><tr><th>Relation</th><th>Important dependencies and constraints</th></tr></thead><tbody>
+<tr><th scope="row">users</th><td>Unique case-insensitive email identifies a contact row. The shared guest reporter is a seeded system identity. Users have no account credentials.</td></tr>
+<tr><th scope="row">categories, locations</th><td>Each row has a primary key and a unique controlled name.</td></tr>
+<tr><th scope="row">items</th><td>Required reporter, category, and location foreign keys. Kind, recovery status, and visibility are constrained. Only Found reports can become Returned.</td></tr>
+<tr><th scope="row">item_photos</th><td>Unique filename and item/position pair. The item foreign key cascades on deletion. Position and dimensions are bounded.</td></tr>
+<tr><th scope="row">claims</th><td>Required item and claimant foreign keys. Evidence length and the status domain are checked. IDs of the subject and claimant are immutable.</td></tr>
+<tr><th scope="row">claim_receipts</th><td>The claim primary key is also a foreign key. The digest is unique and 64 characters.</td></tr>
+<tr><th scope="row">report_deduplication</th><td>A keyed digest references the existing item for a 15-minute resubmission window.</td></tr>
+<tr><th scope="row">moderation_events</th><td>Append-only in the application. Item foreign key is required. Claim foreign key is optional.</td></tr>
+<tr><th scope="row">submission_attempts</th><td>Indexed action, keyed actor digest, and time support throttling across workers.</td></tr>
+</tbody></table>
+<h2>Normal forms and derived data</h2><p>1NF. Reports store atomic attributes. Images use separate rows. 2NF. Photo dimensions depend on the full item/position candidate key. 3NF. Category and location names are stored with their own keys, and claimant contact lives with the user record.</p>
+<p>Two deliberate redundancies support read performance. Recovery status is stored on the item and maintained by claim triggers. FTS5 stores derived postings for public attributes. The external-content <code>report_search_content</code> view allows an index rebuild, and <code>report_dimensions</code> exposes joined report dimensions for administration.</p><footer><span>CS 514 · Final Database Product</span><span>05 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>05 / Database programming</span></header><h1>Queries and transactions</h1><h2>Aggregate category activity</h2><pre>SELECT category, COUNT(*) AS reports
+FROM report_dimensions
+WHERE report_date BETWEEN ? AND ?
+GROUP BY category
+HAVING COUNT(*) &gt; 0
+ORDER BY reports DESC, category
+LIMIT 7</pre>
+<h2>Search joins and subqueries</h2><p>The search query joins FTS row IDs to items, then joins category, location, and the optional cover photo. Users’ public search words are tokenized and bound as a MATCH parameter. Parameterized category and location fields resolve to foreign keys with scalar subqueries during report insertion.</p>
+<pre>SELECT i.id, i.title
+FROM report_search
+JOIN items AS i ON i.id = report_search.rowid
+WHERE report_search MATCH ? AND i.visibility = 'Visible'
+ORDER BY bm25(report_search, 10, 1, 2, 3, 4, 4, 2, 2, 2),
+         i.report_date DESC, i.id DESC
+LIMIT ? OFFSET ?</pre>
+<h2>Write paths</h2><p><strong>INSERT</strong> adds report, photos, or claim and receipt rows. <strong>UPDATE</strong> records a reviewer’s decision or report visibility. <strong>DELETE</strong> removes expired rate-limit and deduplication rows. Normal moderation hides reports so their history remains available.</p>
+<p>Claim approval acquires a write reservation with <code>BEGIN IMMEDIATE</code>. It rechecks Pending state and whether the found item is open and visible. The unique approval index and database triggers guard the write. On approval the item becomes Returned, competing pending claims become Rejected, and the audit triggers record each transition. The application commits those changes together.</p><footer><span>CS 514 · Final Database Product</span><span>06 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>06 / Performance</span></header><h1>Measured query performance</h1><p>The benchmark creates 12,000 fictional reports in a temporary SQLite 3.49.1 database, runs ANALYZE, and verifies identical ID-page results for each comparison. The numbers below are local warm medians of 40 executions per query.</p>
+<table><thead><tr><th>Query</th><th>Phase 1 path</th><th>Phase 2 path</th><th>Before</th><th>After</th></tr></thead><tbody>
+<tr><th scope="row">Selective keyword</th><td>Visibility/date index and text scan</td><td>FTS5 postings, rowid lookup, date sort</td><td>11.0495 ms</td><td>0.2105 ms</td></tr>
+<tr><th scope="row">Found + Open + date</th><td>Visibility/date index plus filtering</td><td>Covering visibility/type/status/date index</td><td>0.0852 ms</td><td>0.0719 ms</td></tr>
+</tbody></table>
+<h2>EXPLAIN QUERY PLAN excerpts</h2><pre>Before keyword: SEARCH i USING INDEX idx_items_visibility_date
+After keyword:  SCAN report_search VIRTUAL TABLE INDEX 0:M9
+                SEARCH i USING INTEGER PRIMARY KEY (rowid=?)
+                USE TEMP B-TREE FOR ORDER BY
+
+After browse:   SEARCH i USING COVERING INDEX
+                idx_items_browse_kind_status_date</pre>
+<p>FTS5 narrows the candidate set for a selective term. A common term still increases work, and ranking or date ordering can require sorting. Browsing fetches at most 13 rows to display a page of 12 and determine whether to show Next. Large offsets cost more than early pages. The benchmark measures query execution and excludes HTTP, rendering, and upload time.</p>
+<h2>Reproduce</h2><pre>python -m database.benchmark_phase2
+python -m pytest -q</pre><p>The repository includes the raw JSON output. Production data and uploads are outside the benchmark path.</p><footer><span>CS 514 · Final Database Product</span><span>07 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>07 / Privacy and matches</span></header><h1>Personal data and candidate scoring</h1><h2>Security and privacy</h2><ul>
+<li>Public SQL projections omit claims, reporter email, and contact rows. Public fields reject common email addresses and phone numbers. Upload metadata is stripped by re-encoding. People are asked to keep sensitive details out of public text and photos.</li>
+<li>Claims receive a cryptographically random 32-byte code. The database stores its SHA-256 digest. The tracker takes the code in a POST body and uses a signed session for follow-up visits. Tracked views show status and a visible item title. Claim evidence and contacts remain in the protected review queue.</li>
+<li>Public mode requires an environment secret and scrypt password hash. Cookies use HttpOnly, SameSite=Lax, and Secure on HTTPS. All POST operations require CSRF tokens. Rate limits use keyed address digests. Claim and administration responses use no-store and no-referrer.</li>
+<li>Jinja escapes submitted text, user data is bound as SQL parameters, and response headers constrain resource loading and framing. Pillow checks file type, bytes, and pixel limits before producing WebP.</li></ul>
+<h2>How possible matches are found</h2><p>SQLite selects visible, open reports of the opposite kind and same category within a bounded date window. A lost report considers found reports from two days earlier to 45 days later. The reverse window applies when starting from a found report. The candidate query is capped at 300 rows.</p>
+<p>Python rejects incompatible known attributes, then scores category, type, location, date proximity, shared title and description tokens, brand, model, and color. A result needs at least 55 points. Reports are ordered by score and ID. The display shows up to three suggestions, caps the displayed score at 100, and lists matching clues for the reader.</p>
+<p>The score describes similarity between records. A reviewer checks proof of ownership independently. Hidden reports are excluded from browsing, matches, photo delivery, and new claims.</p><footer><span>CS 514 · Final Database Product</span><span>08 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>08 / Verification</span></header><h1>Verified local workflows</h1><p>The Phase 1 baseline passed 24 tests. The Phase 2 suite passed <strong>36 tests</strong>, including six independent database QA tests from the existing test branch. Coverage includes reporting, uploads, matching, claim state, legacy upgrades, constraint checks, concurrent review, and analytics.</p>
+<p>A Playwright run in Microsoft Edge used a disposable SQLite database. It created a lost report and a found report with a photo, matched them, applied search filters, tracked a claim from a second browser context, and approved it through the reviewer interface. The run checked skip-link focus and overflow at 320, 390, 768, and 1280 px.</p>
+<figure><img src="../app/static/project/phase2/browse.webp" alt="Real application browse view showing keyword and structured filters on fictional reports"><figcaption>Figure 3. Phase 2 browse screen, captured from the running local app. Items and their descriptions in the verification database are fictional.</figcaption></figure>
+<h2>Deployment verification</h2><p>Release checks ran locally. The PythonAnywhere runbook defines how to verify backups, FTS5 availability, schema integrity, reviewer access, and public downloads during an authorized deployment.</p><footer><span>CS 514 · Final Database Product</span><span>09 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>09 / User guide</span></header><h1>Search, report, and recover</h1><div class="guide-split"><div>
+<h2>Search</h2><p>Open Browse. Use an item name, brand, or campus location as keywords. Add date, status, or type filters. Open the listing to compare related reports.</p>
+<h2>Report</h2><p>Choose Lost or Found and describe the item. Provide a date, approximate location, category, and item type. Add up to three optional photos. Review public details before submitting.</p>
+<h2>Track a claim</h2><p>On an open Found report, submit a private identifying detail. Save the receipt code and enter it on Track claim to read the decision. The code is the only way to recover tracking in a new browser.</p>
+<h2>Review a return</h2><p>In Administration → Claims, check the proof and confirm the handoff before approving. Use Reports to hide or restore a listing. Analytics summarizes the resulting states.</p></div>
+<figure><img src="../app/static/project/phase2/tracking-mobile.webp" alt="Actual mobile receipt tracker showing a fictional claim as Pending without revealing its code"><figcaption>Figure 4. Mobile claim tracker, captured after access in a second browser context.</figcaption></figure></div><footer><span>CS 514 · Final Database Product</span><span>10 / 11</span></footer></article>
+<article class="page"><header><span>FINDIT SDSU</span><span>10 / Team and closure</span></header><h1>Contributions and next steps</h1><h2>Repository evidence</h2><table><thead><tr><th>Member</th><th>Documented role and evidence</th></tr></thead><tbody>
+<tr><th scope="row">Alexander Hills</th><td>Application integration, UI, deployment, and public moderation. See commits <code>09d31e2</code> and <code>18096ae</code>.</td></tr>
+<tr><th scope="row">Andy Thai</th><td>Database design and ER/SQL responsibilities. Independent database QA and CI are evidenced in commit <code>9e70758</code>.</td></tr>
+<tr><th scope="row">Samuel Shadi</th><td>Documentation and presentation preparation. Setup and evidence documentation appear in <code>6fc352e</code> and <code>4bbafe1</code>.</td></tr></tbody></table>
+<h2>AI assistance</h2><p>Codex assisted with implementation, SQL migration and benchmark code, verification, layout, the technical report, and presentation. The project extends previously implemented team work and preserves original commit authors. Each member should record the AI-assisted pieces they review, modify, or extend. Blog drafts require individual authorship review.</p>
+<h2>Limits and future improvements</h2><p>Guest reports use a shared identity and have no owner dashboard or account verification. Only claims created in Phase 2 receive tracking codes. The prototype uses manual review and pickup coordination, one administrative credential, and a SQLite write lock. A campus pilot could establish custody and pickup policies before adding verified accounts or notifications.</p>
+<h2>Conclusion and references</h2><p>FindIt connects public reports and private claims with enforceable relational state transitions. Phase 2 adds searchable projections, receipts, and analytics while preserving the deployed schema’s existing records.</p>
+<ul class="refs"><li>CS 514, <em>Final Database Product Project</em>, pages 2–6.</li><li><a href="https://github.com/DellyCodez/FindIt-SDSU">FindIt SDSU repository and commit history</a>.</li><li><a href="https://www.sqlite.org/fts5.html">SQLite FTS5 documentation</a> and <a href="https://www.sqlite.org/eqp.html">EXPLAIN QUERY PLAN</a>.</li><li><a href="https://flask.palletsprojects.com/">Flask documentation</a>. The source archive includes the database and deployment guides.</li></ul><footer><span>CS 514 · Final Database Product</span><span>11 / 11</span></footer></article>
+</body></html>

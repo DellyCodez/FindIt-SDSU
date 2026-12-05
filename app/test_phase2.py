@@ -143,6 +143,7 @@ def test_admin_analytics_requires_login_and_sets_privacy_headers(store, monkeypa
     origin = "https://finditsdsu.pythonanywhere.com"
     response = client.get("/admin", base_url=origin)
     assert response.status_code == 302
+    assert client.head("/admin", base_url=origin).status_code == 302
     assert "no-store" in response.headers["Cache-Control"]
     client.get(response.location, base_url=origin)
     with client.session_transaction(base_url=origin) as session:

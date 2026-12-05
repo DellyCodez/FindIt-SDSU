@@ -4,10 +4,11 @@ from datetime import UTC, date, datetime, timedelta
 import hmac
 import json
 import os
+from pathlib import Path
 import re
 import secrets
 
-from flask import Flask, abort, flash, redirect, render_template, request, send_file, session, url_for
+from flask import Flask, abort, flash, make_response, redirect, render_template, request, send_file, session, url_for
 from werkzeug.exceptions import SecurityError
 from werkzeug.security import check_password_hash
 
@@ -72,7 +73,10 @@ def create_app(store=None):
             404: ("Page not found", "The address may have changed or the report may no longer be public."),
             405: ("Action unavailable", "Open the page again to continue."),
         }[error.code]
-        return render_template("error.html", heading=heading, message=message), error.code
+        response = make_response(render_template("error.html", heading=heading, message=message), error.code)
+        if error.code == 405 and error.valid_methods:
+            response.headers["Allow"] = ", ".join(error.valid_methods)
+        return response
 
     @app.errorhandler(SecurityError)
     def invalid_host(_error):
@@ -90,16 +94,17 @@ def create_app(store=None):
 
     @app.template_filter("readable_date")
     def readable_date(value):
-        reported = date.fromisoformat(value)
+        try:
+            reported = date.fromisoformat(value)
+        except ValueError:
+            return value
         return f"{reported:%b} {reported.day}, {reported.year}"
 
     @app.context_processor
     def shared_template_data():
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_urlsafe(24)
-        return {"categories": app.config["STORE"].list_categories(),
-                "locations": app.config["STORE"].list_locations(),
-                "item_type_choices": ITEM_TYPE_CHOICES,
+        return {"item_type_choices": ITEM_TYPE_CHOICES,
                 "item_type_categories": ITEM_TYPE_CATEGORIES, "colors": COLORS,
                 "csrf_token": session["csrf_token"], "today": date.today().isoformat(),
                 "presenter_auth_enabled": app.config["PRESENTER_AUTH_ENABLED"],
@@ -110,7 +115,7 @@ def create_app(store=None):
         if (app.config["PRESENTER_AUTH_ENABLED"] and request.endpoint in
                 ADMIN_ENDPOINTS and
                 not session.get("presenter")):
-            if request.method == "GET":
+            if request.method in ("GET", "HEAD"):
                 return redirect(url_for("presenter_login", next=request.path))
             abort(403)
         token = session.get("csrf_token")
@@ -206,7 +211,8 @@ def create_app(store=None):
 
     @app.get("/resources")
     def resources():
-        return render_template("resources.html")
+        archive = Path(app.static_folder) / "docs" / "findit-sdsu-phase2-source.zip"
+        return render_template("resources.html", source_archive=archive.is_file())
 
     @app.get("/contributions")
     def contributions():
@@ -235,6 +241,7 @@ def create_app(store=None):
         args = {key: value for key, value in filters.items() if value}
         results = [] if date_error else store().list_items(filters, limit=PAGE_SIZE + 1, offset=(page - 1) * PAGE_SIZE)
         return render_template("items.html", items=results[:PAGE_SIZE], filters=filters, page=page,
+                               categories=store().list_categories(), locations=store().list_locations(),
                                next_url=url_for("items", page=page + 1, **args) if len(results) > PAGE_SIZE else None,
                                previous_url=url_for("items", page=page - 1, **args) if page > 1 else None,
                                date_error=date_error)
@@ -245,6 +252,7 @@ def create_app(store=None):
         values = {"kind": kind} if kind in ("Lost", "Found") else {}
         errors = {}
         photos = []
+        choices = dict(categories=store().list_categories(), locations=store().list_locations())
         if request.method == "POST":
             values = {key: request.form.get(key, "").strip() for key in
                       ("kind", "title", "description", "category", "location",
@@ -268,7 +276,7 @@ def create_app(store=None):
             if values["contact_email"] and (not 5 <= len(values["contact_email"]) <= 120 or
                                             not EMAIL.fullmatch(values["contact_email"])):
                 errors["contact_email"] = "Enter a valid email address or leave this blank."
-            if values["category"] not in store().list_categories():
+            if values["category"] not in choices["categories"]:
                 errors["category"] = "Choose a category."
             if values["item_type"] not in ITEM_TYPES.get(values["category"], ()):
                 errors["item_type"] = "Choose an item type that fits the category."
@@ -278,7 +286,7 @@ def create_app(store=None):
                 errors["model"] = "Use 80 characters or fewer for the model."
             if values["color"] and values["color"] not in COLORS:
                 errors["color"] = "Choose a primary color from the list."
-            if values["location"] not in store().list_locations():
+            if values["location"] not in choices["locations"]:
                 errors["location"] = "Choose a location."
             try:
                 report_date = date.fromisoformat(values["report_date"])
@@ -300,13 +308,13 @@ def create_app(store=None):
                 except OSError:
                     app.logger.exception("Report photos could not be saved")
                     errors["photos"] = "Photos could not be saved. Please try again."
-                    return render_template("report.html", values=values, errors=errors), 503
+                    return render_template("report.html", values=values, errors=errors, **choices), 503
                 if item is None:
                     errors["duplicate"] = "This report was already submitted from this browser. Check the latest reports before submitting again."
-                    return render_template("report.html", values=values, errors=errors), 409
+                    return render_template("report.html", values=values, errors=errors, **choices), 409
                 session["report_receipt_item_id"] = item["id"]
                 return redirect(url_for("item_detail", item_id=item["id"]))
-        return render_template("report.html", values=values, errors=errors)
+        return render_template("report.html", values=values, errors=errors, **choices)
 
     @app.get("/items/<int:item_id>")
     def item_detail(item_id):

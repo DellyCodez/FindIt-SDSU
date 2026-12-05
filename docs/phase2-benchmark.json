@@ -1,0 +1,30 @@
+{
+  "rows": 12000,
+  "repeats": 40,
+  "sqlite": "3.49.1",
+  "search": {
+    "before_ms": 11.0495,
+    "after_ms": 0.2105,
+    "result_count": 13,
+    "before_plan": [
+      "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
+      "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)"
+    ],
+    "after_plan": [
+      "SCAN report_search VIRTUAL TABLE INDEX 0:M9",
+      "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+      "USE TEMP B-TREE FOR ORDER BY"
+    ]
+  },
+  "browse": {
+    "before_ms": 0.0852,
+    "after_ms": 0.0719,
+    "result_count": 13,
+    "before_plan": [
+      "SEARCH i USING INDEX idx_items_visibility_date (visibility=? AND report_date>?)"
+    ],
+    "after_plan": [
+      "SEARCH i USING COVERING INDEX idx_items_browse_kind_status_date (visibility=? AND kind=? AND status=? AND report_date>?)"
+    ]
+  }
+}
