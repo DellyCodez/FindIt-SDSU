@@ -1,10 +1,10 @@
-# PythonAnywhere Phase 2 runbook
+# Deploy FindIt 2.0 on PythonAnywhere
 
-Target Python 3.12, the `finditsdsu` PythonAnywhere account, and HTTPS. Publishing the development branch requires a GitHub account with write access. No deployment credentials are needed for the local demo.
+The app requires Python 3.12, SQLite with FTS5, HTTPS, and a persistent secret. Keep the database, photos, and settings outside the checkout and the static mapping. Deploy only after the target branch is available for the account to fetch.
 
-## Preflight
+## Preflight and backup
 
-Use a PythonAnywhere Bash console. Back up the private SQLite database and uploads during a maintenance window with writers stopped. Select Disable in the Web tab if the existing application is active. Retain the current WSGI configuration and Git commit for rollback.
+Stop writers during migration. For an existing deployment, disable the web app in the Web tab and save the current WSGI configuration, checkout commit, database, and uploads. Use SQLite’s backup API to capture committed WAL state.
 
 ```bash
 set -euo pipefail
@@ -14,31 +14,30 @@ test -z "$(git status --porcelain)"
 db=/home/finditsdsu/private/findit.sqlite3
 uploads=/home/finditsdsu/private/uploads
 py=/home/finditsdsu/.virtualenvs/findit/bin/python
-backup="/home/finditsdsu/private/backups/phase2-$(date -u +%Y%m%dT%H%M%SZ)"
+backup="/home/finditsdsu/private/backups/findit-2-$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$backup"
 git rev-parse HEAD > "$backup/previous-commit.txt"
 cp /var/www/finditsdsu_pythonanywhere_com_wsgi.py "$backup/wsgi.py"
 "$py" - "$db" "$backup/findit.sqlite3" <<'PY'
 from contextlib import closing
+from pathlib import Path
 import sqlite3
 import sys
-from pathlib import Path
 
-source, destination = sys.argv[1:]
-with closing(sqlite3.connect(Path(source).as_uri() + "?mode=ro", uri=True)) as live:
-    live.execute("CREATE VIRTUAL TABLE temp.phase2_fts_preflight USING fts5(sample)")
-    with closing(sqlite3.connect(destination)) as saved:
-        live.backup(saved)
-        assert saved.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-        assert saved.execute("PRAGMA foreign_key_check").fetchone() is None
+with closing(sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)) as source:
+    source.execute("CREATE VIRTUAL TABLE temp.preflight USING fts5(value)")
+    with closing(sqlite3.connect(sys.argv[2])) as target:
+        source.backup(target)
+        assert target.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+        assert not target.execute("PRAGMA foreign_key_check").fetchall()
 PY
 if [ -d "$uploads" ]; then cp -a "$uploads" "$backup/uploads"; fi
-printf 'Rollback backup: %s\n' "$backup"
+printf 'Backup saved in %s\n' "$backup"
 ```
 
-Open the printed path and confirm the database and uploads are present before upgrading. For a fresh installation, create a Python 3.12 virtualenv and private upload directory, set them to mode 700 as appropriate, and run `python deployment/create_private_settings.py` from the checkout. That helper writes the scrypt password hash and Flask secret outside Git. Initialize fresh production databases with `--no-demo`.
+For a fresh installation, create the private directory and a Python 3.12 virtualenv. Use the production-only secret setup helper in `deployment/create_private_settings.py` or set a generated `SECRET_KEY` in a mode-600 private settings JSON file. `PRESENTER_PASSWORD_HASH` is optional for legacy access.
 
-## Install and migrate
+## Migrate and configure staff
 
 ```bash
 git fetch origin phase-2-final
@@ -49,32 +48,32 @@ FINDIT_DB_PATH="$db" "$py" -m app.init_db --no-demo
 FINDIT_DB_PATH="$db" FINDIT_UPLOAD_DIR="$uploads" "$py" - <<'PY'
 from app.storage import SCHEMA_VERSION, SQLiteStore
 
-store = SQLiteStore()
-with store.connection() as db:
+with SQLiteStore().connection() as db:
     assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
-    assert db.execute("PRAGMA foreign_key_check").fetchone() is None
-    db.execute("INSERT INTO report_search(report_search, rank) VALUES ('integrity-check', 1)")
+    assert not db.execute("PRAGMA foreign_key_check").fetchall()
+    db.execute("INSERT INTO report_search(report_search,rank) VALUES ('integrity-check',1)")
 PY
 cp deployment/pythonanywhere_wsgi.py /var/www/finditsdsu_pythonanywhere_com_wsgi.py
 ```
 
-The initializer writes its own pre-migration SQLite backup alongside the existing database. Keep the separate backup above because it also preserves uploads and the previous release metadata.
+If no named staff account exists, run `FINDIT_DB_PATH="$db" "$py" -m tools.create_staff "Staff Name" staff-address` with the authorized reviewer's actual address. It prompts privately for the password and refuses to reassign an existing email. The migration deliberately leaves legacy contacts and guest reports unowned by newly created accounts. It also preserves historical Returned statuses without creating new handover events.
 
 ## Reload and verify
 
-In the Web tab, use `/home/finditsdsu/FindIt-SDSU` for source and working directory, `/home/finditsdsu/.virtualenvs/findit` for virtualenv, and map `/static/` to the checkout's `app/static`. Keep private uploads outside that mapping. Enable HTTPS enforcement. Reload the site.
+Set the source and working directory to `/home/finditsdsu/FindIt-SDSU`, the virtualenv to `/home/finditsdsu/.virtualenvs/findit`, and the `/static/` mapping to the checkout’s `app/static`. Turn on HTTPS enforcement. Verify that demo mode is off. Re-enable and reload the site.
 
 ```bash
 base=https://finditsdsu.pythonanywhere.com
-for path in / /items /claims/track /resources /static/docs/phase2-technical-report.pdf /static/docs/phase2-presentation.pptx; do
+for path in / /items /locations /sign-in /resources /claims/track; do
   curl --fail --silent --show-error --output /dev/null "$base$path"
 done
+curl --silent --show-error --head "$base/account"
 curl --silent --show-error --head "$base/admin"
 ```
 
-Verify the last request redirects to sign-in. Test report, upload, match, claim receipt, tracking, review, and moderation with fictional data in an isolated staging database. Use read-only checks on production unless separately authorized to write demo data there.
+The last two requests should redirect an anonymous visitor to sign-in. As an authorized user, verify staff enumeration and the new analytics against the intended production data. Run report, receipt, claim, and handover write tests in an isolated staging database. Leave real department participation unpublished until the operating arrangement has been confirmed.
 
-## Roll back
+## Rollback
 
-Stop writers again. Save the failed release database and uploads in a separate timestamped backup before rollback, particularly if the site accepted new records. Return the Git checkout to the recorded commit, restore the matching WSGI file, and restore the preflight database **and** corresponding uploads together. If new live records exist, reconcile those records before directing traffic to the older data. Reload and repeat the read-only smoke checks. Keep private settings, archives, and production data outside Git.
+Stop writes. Take a separate backup of the failed release database and uploads before restoring the previous version. Match the previous checkout commit, WSGI configuration, database schema, and upload set from the preflight backup. Reconcile any live records created after migration before routing traffic to the restored release.

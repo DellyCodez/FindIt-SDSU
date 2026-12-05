@@ -1,36 +1,31 @@
 # FindIt SDSU database design
 
-The final database uses SQLite with foreign keys enabled per connection. `database/schema.sql` defines the Phase 1 base. The initializer applies ordered migrations through [version 9](../database/migrations/009_phase_two.sql) to build the current schema. It takes a verified SQLite backup of an existing database before changing its version and checks referential integrity before commit.
-
-![Phase 2 ER diagram](../app/static/project/phase2/er-diagram.svg)
+The application uses SQLite 3 with FTS5 and foreign keys enabled on each connection. `database/schema.sql` defines the original tables. [Migration 010](../database/migrations/010_recovery_workspace.sql) extends schema version 9 without rebuilding or reassigning existing records. The initializer uses a SQLite-native backup before modifying an older database and checks foreign keys before commit.
 
 ## Logical relations
 
-| Relation | Keys and dependencies | Role |
-| --- | --- | --- |
-| `users` | PK `id`, unique case-insensitive `email` | Contact records for claimants and a shared reporter identity for guest reports. This table has no credentials. |
-| `categories`, `locations` | PK `id`, unique `name` in each table | Controlled labels referenced by reports. |
-| `items` | PK `id`, FKs `reporter_id`, `category_id`, `location_id` | Report facts, public visibility, recovery status, and optional private contact. |
-| `item_photos` | PK `id`, FK `item_id`, unique `file_name` and `(item_id, position)` | One metadata row per WebP. An item has zero to three photos. |
-| `claims` | PK `id`, FKs `item_id`, `claimant_id` | Private ownership evidence and review state. A found report may have many claims and at most one approved claim. |
-| `claim_receipts` | PK/FK `claim_id`, unique `digest` | Zero or one SHA-256 digest per claim. Older claims are preserved without creating fictitious receipts. |
-| `report_deduplication` | PK `digest`, FK `item_id` | Short-lived keyed fingerprint and link for duplicate submissions from one browser session. |
-| `moderation_events` | PK `id`, FK `item_id`, nullable FK `claim_id` | Visibility and claim decisions with UTC timestamps. |
-| `submission_attempts` | PK `id`, keyed actor digest, action and timestamp | Rate limit windows across workers. Historical windows are pruned during writes. |
+| Area | Tables and relationships |
+| --- | --- |
+| Core reports | `items` references a legacy reporter identity, category, and location. New records reference one `accounts` row. Each item can have up to three `item_photos` rows. Metadata is stored in SQLite and WebP bytes stay outside the public static directory. |
+| Identity | `users` preserves legacy contact records. `accounts` owns credentials and role. Its case-insensitive email key never joins a historical report or claim to a member. Provision a staff account from a trusted shell. |
+| Claims | `claims` references the found report, legacy contact, optional authenticated owner, and optional lost report. `claim_events` stores evidence requests, replies, state changes, and their timestamps. `claim_receipts` preserves legacy guest receipt digests. |
+| Recovery | `recoveries` has one row per recovered item and at most one row per collecting claim. It records a handover or a lost report resolved by its own account. |
+| Inventory | `inventory` references one found report and a current custody location. The stable reference is derived from its report ID. `inventory_events` records receipt, transfer, custody updates, collection, and archival. |
+| Follow-up | `saved_items` uses the account/item composite key. `saved_searches` stores canonical filtered criteria, unique per account. `notifications` uses unique account/event keys, optional referenced records, and read timestamps. |
+| Operations | `moderation_events` preserves earlier administrative history. `report_deduplication` and `submission_attempts` keep bounded duplicate and rate-limit windows. |
 
-Each report stores atomic columns and has a separate set of photo rows (1NF). Attributes of each row depend on its complete candidate key, including photo dimensions identified by the complete item/position pair (2NF). Category and location labels and claimant contact identity reside with their own keys (3NF rationale). The FTS5 projection duplicates searchable tokens for performance and can be rebuilt. Return status is persisted for fast browsing and maintained with claim transition triggers. Report contact is a per-report private field for the guest workflow.
+## Lifecycle and transactions
 
-## Views, indexes, and triggers
+The legacy `claims.status` value records the historical decision at migration time. The current workflow reads `claims.stage`. A new claim moves through Submitted, In review, optional Information requested, Awaiting collection, and Collected. Rejection or withdrawal ends an eligible claim. A reviewer can release an uncollected reservation. An earlier Approved claim becomes Legacy returned and has no synthetic recovery event.
 
-- `report_dimensions` joins reports to category and location for aggregation. The dashboard uses GROUP BY, HAVING, count, and date parameters.
-- `report_search_content` exposes the public search columns. External-content FTS5 indexes those columns, including category and location labels. Triggers maintain postings on item insert, search-field update, and delete. Label renames rebuild the index. Search also checks current visibility and references the canonical row.
-- `idx_items_browse_kind_status_date` supports combined type, status and date browsing. The Phase 1 visibility/date index remains useful for unfiltered browsing. SQL LIMIT/OFFSET returns 13 rows at a time to display up to 12 with a next-page indicator.
-- `one_approved_claim_per_item` is a partial unique index. A claim starts Pending on an open, visible found report. An approved claim changes the item to Returned and rejects other pending claims inside the same transaction.
-- Claim and visibility changes append audit events. Competing claims rejected by the approval trigger also create rejection events. Moderation audit records begin with Phase 2.
-- The application uses bound parameters for data values. The store uses only fixed columns and operators for dynamic SQL clauses.
+A staff action acquires an SQLite write reservation with `BEGIN IMMEDIATE`. Approval changes the claim stage and stores private collection instructions. Partial unique indexes reserve at most one claim per found report and one per linked lost report. Collection inserts a recovery record, completes the claim, updates the found report and any linked lost report, closes competing claims, logs custody activity, and commits together. Database triggers prevent incompatible stage transitions, returned items without a recorded handover, and reopening collected items. An owner can independently resolve an eligible lost report. Competing writes that lose the reservation or collection race do not create a second return.
 
-## Reproducible evidence
+Legacy visibility and report constraints still apply. Archive one collected inventory entry at a time. Hiding a report removes it from public search, matches, and photo delivery. Associated claimants can still track their own claim.
 
-`python -m database.benchmark_phase2` creates a temporary database with 12,000 fictional reports. It compares equivalent ID-page outputs for one selective keyword and a type/status/date browse. The [recorded JSON](phase2-benchmark.json) contains real `EXPLAIN QUERY PLAN` output and warm medians over 40 measurements per query. The tests verify legacy migration, foreign keys, search maintenance, claim concurrency and privacy, and accurate analytics. The [technical report](phase2-technical-report.html) explains the matching algorithm and operating limits.
+## Search and analytics
 
-Phase 1 evaluation material remains available in [database-evaluation.md](database-evaluation.md).
+FTS5 builds from the external-content `report_search_content` view. Postings follow report CRUD through triggers and stay separate from credentials, private proof, collection instructions, and inventory storage fields. Search parses supported location phrases, today/yesterday and selected synonyms, then uses a parameterized MATCH expression, filters, counts, and bounded pages. The same query builder evaluates saved-search notifications for inserted or edited reports. Match notifications use the current deterministic heuristic and deduplicate by report pair and recipient.
+
+`report_2_status` joins the reporting dimensions to canonical claim and report states. Dashboard counts and charts use date filters, grouped SQL and snapshot reads. A confirmed handover rate divides eligible found reports with a recovery event by all found reports in that report-date cohort. Claim totals use the submission date and current stage. Inventory receipts and recovery activity use their recorded dates. Average time to handover uses calendar dates for reports marked exact. Historical Returned reports are retained but excluded from handover numerators.
+
+The [Phase 2 query benchmark](phase2-benchmark.json) is a historical measurement. Run `python -m database.benchmark_phase2` for a new disposable synthetic run and `python -m database.evaluate` to check candidate index plans and claim integrity.

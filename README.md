@@ -1,69 +1,73 @@
 # FindIt SDSU
 
-A campus lost-and-found board for SDSU students, staff, and visitors. Search public reports, compare related items, and track private claims. FindIt is an independent CS 514 database project.
+A campus lost-and-found web app for San Diego State University. Browse public reports, check published campus contacts, and use an account to follow a report or claim. FindIt is an independent student project. Campus offices listed in the directory have no confirmed FindIt participation.
 
-![FindIt SDSU Phase 2 home page with fictional sample data](app/static/project/phase2/home.webp)
+![FindIt 2.0 desktop home with fictional demonstration records](docs/screenshots/home-desktop.webp)
 
-## Run the application
+## What works
 
-Use Python 3.12 with SQLite FTS5. The Phase 2 development branch is `phase-2-final`, based on the runnable Phase 1 branch `work/unified-site`. An extracted Phase 2 source archive can be run directly.
+| Public board | Member workspace | Staff workspace |
+| --- | --- | --- |
+| Lost and found tabs, grid/list, result counts and pagination | Register, sign in and out, update display name | Review queues, private side-by-side evidence and claim history |
+| Keyword prefixes, selected synonyms and location/date phrases | Post and edit eligible reports, replace photos, close or independently recover a lost item | Request information, reserve an approved item, and confirm a separate physical handover |
+| Brand, color, campus building, date and status filters | Compare reports, bookmark items, save searches, and receive in-app alerts | Record receipt and transfers, search holdings, print a staff-only QR label, archive collected inventory |
+| Published SDSU office directory and sensitive-property guidance | Track claims, send private replies, or withdraw eligible claims | Date-filtered analytics, moderation, and role directory |
+
+## Set up locally
+
+Use Python 3.12 with SQLite FTS5. On Windows, replace `.venv/bin/python` below with `.\.venv\Scripts\python.exe`.
 
 ```bash
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
-.venv/bin/python -m app.init_db
+.venv/bin/python -m app.init_db --no-demo
 .venv/bin/python run.py
 ```
 
-On Windows, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\python.exe` for the subsequent commands. Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/) and visit [Project resources](http://127.0.0.1:5000/resources) for the final course deliverables.
+Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/). Create a standard member via the site. Provision a separate trusted staff login from the command line. The command prompts for a password without echoing it.
 
-By default initialization creates six fictional starter listings in a new database. Use `python -m app.init_db --no-demo` for a fresh empty board. When upgrading a database, the initializer captures an SQLite backup before changing the schema and preserves existing rows. The local app includes an open reviewer view at `/admin` when no presenter hash is configured. For authentication and production setup, use the [deployment guide](docs/pythonanywhere.md) and [environment reference](.env.example).
+```bash
+.venv/bin/python -m tools.create_staff "Local Reviewer" reviewer@example.test
+```
 
-## What Phase 2 adds
+A legacy presenter password hash remains supported for existing installations. Configure public mode and persistent secrets through the [PythonAnywhere runbook](docs/pythonanywhere.md).
 
-- Public search uses indexed keyword prefixes, relevance sorting, report date and status filters, and 12-result pages.
-- Lost and found submission paths preselect the report type. Upload previews support removal, and validation re-encodes approved images as WebP.
-- Item pages compare the location, date, and reasons behind suggested matches.
-- New claims receive a private tracking code. Claimants can check a decision from another browser without creating an account.
-- The restricted admin area provides report and claim counts, return rate, category and location summaries, and a moderation activity log.
-- Migration 009 adds FTS5, claim receipts, analytics views, and audit triggers while retaining Phase 1 records and upload paths.
+## Fictional demonstration
 
-## Verification
+Use a fresh database path for each demonstration seed. The CLI prints the three demo emails and a generated password for that disposable database.
+
+```bash
+.venv/bin/python -m tools.demo_overhaul --database instance/findit-2-demo.sqlite3
+FINDIT_DB_PATH=instance/findit-2-demo.sqlite3 FINDIT_DEMO=1 .venv/bin/python run.py
+```
+
+PowerShell startup:
+
+```powershell
+$env:FINDIT_DB_PATH = 'instance/findit-2-demo.sqlite3'
+$env:FINDIT_DEMO = '1'
+.\.venv\Scripts\python.exe run.py
+```
+
+Sign in as the demo student to see an open loss with a possible match, saved searches, notifications, and claims in several stages. Sign in as demo staff to inspect inventory, review a claim, and distinguish approval from collection. The demo uses fictional images and data and is blocked from public mode.
+
+## Verify
 
 ```bash
 .venv/bin/python -m pytest -q
 .venv/bin/python -m database.benchmark_phase2
-```
-
-The suite includes the Phase 1 application tests and independent database QA from the existing test branch. The benchmark generates 12,000 fictional reports in a temporary database and emits the plans and warm median timings. See the [recorded run](docs/phase2-benchmark.json) and [database guide](docs/database.md) for scope and interpretation.
-
-For browser verification, use installed Microsoft Edge or pass a different Chromium channel.
-
-```bash
 .venv/bin/python -m pip install playwright
-.venv/bin/python -m tools.verify_browser --channel msedge
+.venv/bin/python -m tools.verify_browser --channel msedge --screenshots build/overhaul-review
 ```
 
-The browser script starts a separate temporary database, creates fictional reports, submits and tracks a claim from a second browser context, approves it as a reviewer, and checks four widths. Use `--screenshots app/static/project/phase2` to regenerate the sanitized screenshots.
+The browser script uses a disposable database. It exercises registration, two different report owners, image preview, comparison, a private claim and reply, receipt and transfer, approval, and confirmed collection. The responsive matrix includes 1440, 1024, and 390 px and selected 320 px checks. See [database design](docs/database.md) for migration and privacy details.
 
-To rebuild the PDF from its editable HTML, run `python -m tools.render_report` with Playwright and Microsoft Edge installed.
+## Release notes
 
-## Repository guide
+- Reports and claims that predate login retain their original contact records. A matching email does not grant account ownership. Older claims with a legacy receipt code remain trackable.
+- Earlier Returned records remain visible as historical outcomes. Confirmed-handover statistics count only version 10 recovery events.
+- Saved searches use supported deterministic keywords and filters. Alerts are in-app and created when qualifying reports are posted or edited.
+- Pilot work still needs campus onboarding, a custody and retention policy, and official approval before institutional use.
+- The original course pages and deliverables remain available through the project archive in the footer.
 
-| Path | Contents |
-| --- | --- |
-| `app/` | Flask routes, SQLite store, views, frontend assets, and tests |
-| `database/` | Base schema, ordered migrations, and synthetic benchmarks |
-| `deployment/` | PythonAnywhere WSGI entry point and private configuration setup |
-| `docs/` | Final technical report source, ER model, runbook, rubric, and evidence |
-| `tools/` | Browser verification and deliverable generators |
-
-## Course deliverables
-
-- [Technical report PDF](app/static/docs/phase2-technical-report.pdf) and [editable report source](docs/phase2-technical-report.html)
-- [Final presentation](app/static/docs/phase2-presentation.pptx) and [demo guide](docs/phase2-demo.md)
-- [Rubric and individual submission requirements](docs/phase2-submission.md)
-- [Contribution evidence and AI disclosure](docs/phase2-contributions.md)
-- [PythonAnywhere deployment and rollback](docs/pythonanywhere.md)
-
-The repository attributes Alexander Hills to application, database integration, interface, and deployment work, Andy Thai to database design and independent QA, and Samuel Shadi to technical documentation and presentation responsibilities. Codex assisted with Phase 2 implementation, tests, verification, and course materials. See the contribution record for commit evidence and the pending team review.
+The existing project roles and historic academic materials are preserved in [team contributions](docs/phase2-contributions.md). Technical review and UI reference notes are in [product design](docs/DESIGN.md).
