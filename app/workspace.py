@@ -10,6 +10,7 @@ CLAIM_STAGES = ("Submitted", "In review", "Information requested", "Awaiting col
                 "Collected", "Rejected", "Withdrawn", "Legacy returned")
 WAITING = CLAIM_STAGES[:3]
 OPEN_CLAIM = WAITING + ("Awaiting collection",)
+OPEN_CLAIM_LIMIT = 3  # open claims one account may hold at once in a single category
 VERIFICATIONS = ("Described hidden details correctly", "Paired or unlocked with their own device",
                  "Showed an earlier photo of it", "Serial number or receipt matched")
 # Questions anyone can answer about their own things without looking anything up.
@@ -273,6 +274,33 @@ def competing_claims(store, claim):
             LEFT JOIN items lost ON lost.id=c.lost_item_id
             WHERE c.item_id=? AND c.id<>? AND c.stage NOT IN ('Rejected','Withdrawn')
             ORDER BY c.id""", (claim["item_id"], claim["id"])).fetchall()
+
+
+def claim_history(store, claim_id):
+    """Everything else this claimant has claimed, so staff can spot someone claiming every lookalike item.
+    History only informs the reviewer. It never rejects a claim by itself."""
+    open_stages = ",".join("?" * len(OPEN_CLAIM))
+    with store.connection() as db:
+        row = db.execute(f"""SELECT count(o.id) AS total,
+                coalesce(sum(o.stage='Rejected'),0) AS rejected,
+                coalesce(sum(o.stage='Collected'),0) AS collected,
+                coalesce(sum(o.stage IN ({open_stages})),0) AS open,
+                coalesce(sum(o.stage IN ({open_stages}) AND oi.category_id=ci.category_id),0) AS same_category,
+                cat.name AS category
+            FROM claims c JOIN items ci ON ci.id=c.item_id JOIN categories cat ON cat.id=ci.category_id
+            LEFT JOIN claims o ON o.id<>c.id AND (o.account_id=c.account_id
+                 OR (c.account_id IS NULL AND o.account_id IS NULL AND o.claimant_id=c.claimant_id))
+            LEFT JOIN items oi ON oi.id=o.item_id
+            WHERE c.id=? GROUP BY c.id""", OPEN_CLAIM + OPEN_CLAIM + (claim_id,)).fetchone()
+    history = dict(row) if row else dict(total=0, rejected=0, collected=0, open=0, same_category=0, category="")
+    flags = []
+    if history["same_category"] >= 2:
+        flags.append(f"Has {history['same_category']} other open claims on {history['category']} items. "
+                     "Check they aren't claiming every lookalike.")
+    if history["rejected"] >= 2:
+        flags.append(f"{history['rejected']} earlier claims were rejected.")
+    history["flags"] = flags
+    return history
 
 
 def save_item(store, account_id, item_id, save):

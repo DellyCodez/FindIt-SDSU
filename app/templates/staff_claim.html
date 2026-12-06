@@ -20,7 +20,9 @@
   {% if record.storage %}<p>Stored at {{ record.stored_at }} · {{ record.storage }}</p>{% endif %}
   <p><a href="{{ url_for('inventory_item',item_id=claim.item_id) }}">Open inventory record</a></p>
 </section><section>
-  <h2>Ownership evidence</h2><p><strong>{{ owner.name }}</strong><br>{{ owner.email }}</p>{% if not answers_only %}<p class="wrapped-note">{{ claim.explanation }}</p>{% endif %}
+  <h2>Ownership evidence</h2><p><strong>{{ owner.name }}</strong><br>{{ owner.email }}</p>
+  <div class="claim-history{{ ' is-flagged' if history.flags }}"><p>{% if history.total %}Other claims by this person: {{ history.total }} · {{ history.open }} open · {{ history.rejected }} rejected · {{ history.collected }} collected{% else %}First claim by this person{% endif %}</p>{% for flag in history.flags %}<p><strong>{{ flag }}</strong></p>{% endfor %}</div>
+  {% if not answers_only %}<p class="wrapped-note">{{ claim.explanation }}</p>{% endif %}
   {% if evidence %}<dl class="evidence-list">{% for row in evidence %}<div><dt>{{ row.kind }}</dt><dd>{{ row.detail }}</dd></div>{% endfor %}</dl>{% endif %}
   {% if photos %}<div class="evidence-photos">{% for photo in photos %}<a href="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}"><img src="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}" alt="Earlier photo from the claimant" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
   {% if lost %}<h3>Linked loss</h3><p>{{ lost.title }} · {{ lost.report_date|readable_date }}</p><p>{{ lost.description }}</p>
@@ -50,6 +52,7 @@
   {% else %}<p class="field-hint">Approve only the claim the evidence supports. Submission order and match scores never decide ownership. The others are rejected when the item is collected.</p>{% endif %}
   <div class="rival-grid">{% for rival in rivals %}<article>
     <p class="record-meta">Claim #{{ rival.id }} · {{ rival.stage }}{% if rival.verification %} · Check {{ (rival.verification.outcome or 'arranged')|lower }}{% endif %}</p><h3>{{ rival.name }}</h3>
+    <div class="claim-history{{ ' is-flagged' if rival.history.flags }}"><p>{% if rival.history.total %}Other claims: {{ rival.history.total }} · {{ rival.history.open }} open · {{ rival.history.rejected }} rejected{% else %}First claim by this person{% endif %}</p>{% for flag in rival.history.flags %}<p><strong>{{ flag }}</strong></p>{% endfor %}</div>
     {% if rival.answers %}<p class="answer-score {{ 'is-strong' if rival.score == asked else 'is-weak' if rival.score == 0 else '' }}">{{ rival.score }} of {{ asked }} answers match</p>
     <ul class="rival-answers">{% for row in rival.answers %}<li class="{{ 'matches' if row.shared else 'differs' }}"><span>{{ row.question }}</span>{{ row.given or 'No answer' }}</li>{% endfor %}</ul>{% endif %}
     {% if rival.explanation != answers_only_text %}<p class="wrapped-note">{{ rival.explanation }}</p>{% endif %}

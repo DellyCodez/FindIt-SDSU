@@ -320,6 +320,7 @@ def register_portal(app, store):
             rival["evidence"] = workspace.claim_evidence(store(), rival["id"])
             rival["photos"] = workspace.claim_photos(store(), rival["id"])
             rival["verification"] = workspace.verification(store(), rival["id"])
+            rival["history"] = workspace.claim_history(store(), rival["id"])
         evidence = workspace.claim_evidence(store(), claim_id)
         photos = workspace.claim_photos(store(), claim_id)
         found = dict(found)
@@ -344,6 +345,7 @@ def register_portal(app, store):
                                compatible=compatible, contradictory=contradictory, missing=missing,
                                candidates=candidates, claimed_reports=claimed_reports,
                                check=workspace.verification(store(), claim_id),
+                               history=workspace.claim_history(store(), claim_id),
                                dispute=workspace.open_dispute(store(), claim["item_id"]),
                                past_disputes=workspace.dispute_history(store(), claim["item_id"]))
 

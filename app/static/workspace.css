@@ -336,3 +336,9 @@ summary { cursor: pointer; font-weight: 720; }
  .evidence-grid { grid-template-columns: 1fr; }
  .evidence-list div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Claimant history on the ownership review page. Informs staff, never decides. */
+.claim-history { margin: 6px 0 10px; font-size: .88rem; color: var(--muted); }
+.claim-history p { margin: 0; }
+.claim-history.is-flagged { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--amber-light); color: var(--ink); }
+.claim-history.is-flagged p + p { margin-top: 4px; }

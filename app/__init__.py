@@ -515,10 +515,15 @@ def create_app(store=None):
                 if claim and not claim.get("error"):
                     flash("Claim submitted. Track review and collection from your workspace.", "success")
                     return redirect(url_for("member_claim", claim_id=claim["id"]), code=303)
-                errors["explanation"] = ("You have already answered the questions for this item. Each person gets one try. "
-                                         "Use the messages on your earlier claim if something needs correcting."
-                                         if claim and claim.get("error") == "answered" else
-                                         "This item is no longer available, or you already have an active claim.")
+                reason = claim.get("error") if claim else None
+                errors["explanation"] = (
+                    "You have already answered the questions for this item. Each person gets one try. "
+                    "Use the messages on your earlier claim if something needs correcting."
+                    if reason == "answered" else
+                    f"You already have {workspace.OPEN_CLAIM_LIMIT} open claims on {item['category']} items. "
+                    "Wait for a decision on those, or withdraw one you're unsure about, before claiming another."
+                    if reason == "limit" else
+                    "This item is no longer available, or you already have an active claim.")
             if values["explanation"] == workspace.ANSWERS_ONLY:
                 values["explanation"] = ""
         return render_template("claim.html", item=item, values=values, errors=errors, questions=questions,

@@ -10,7 +10,7 @@ from uuid import uuid4
 
 from .matching import possible_matches
 from .search import fts_expression
-from .workspace import claim_event, change_claim, eligible_report
+from .workspace import OPEN_CLAIM_LIMIT, claim_event, change_claim, eligible_report
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -358,6 +358,15 @@ class SQLiteStore:
                                                (item_id, account_id)).fetchone():
                     connection.rollback()
                     return {"error": "answered"}
+                # Someone claiming every lookalike pair of AirPods is fishing. Cap open claims per category.
+                if account_id and connection.execute(
+                    """SELECT count(*) FROM claims c JOIN items i ON i.id=c.item_id
+                       WHERE c.account_id=? AND c.stage IN ('Submitted','In review','Information requested','Awaiting collection')
+                         AND i.category_id=(SELECT category_id FROM items WHERE id=?)""",
+                    (account_id, item_id),
+                ).fetchone()[0] >= OPEN_CLAIM_LIMIT:
+                    connection.rollback()
+                    return {"error": "limit"}
                 cursor = connection.execute("""
                     INSERT INTO claims(item_id, claimant_id, explanation, account_id, lost_item_id)
                     VALUES (?, ?, ?, ?, ?)

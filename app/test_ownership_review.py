@@ -285,3 +285,33 @@ def test_demo_covers_every_ownership_scenario_without_leaking_private_evidence(t
                      [f"/items/{seeds[key]}" for key in ("airpods", "airpods_2", "bag_x", "bag_y", "laptop_1", "laptop_2")])
     assert private and not any(note.encode() in pages for note in private)
     assert b"Ends in Q6LR" not in pages and b"Initials JT" not in pages
+
+
+def test_one_account_cannot_claim_every_lookalike_item(setup):
+    """Claim fishing: a cap on open claims per category, and the history staff see on review."""
+    app, store = setup
+    fisher, staff = user(app, store, "fisher"), user(app, store, "staff", staff=True)
+    pods = [store.create_item(sample(**PODS), account_id=own_id(staff)) for _ in range(4)]
+    bottle = store.create_item(sample(), account_id=own_id(staff))
+    why = dict(explanation="Mine has a small scratch near the hinge of the case.")
+    ids = [claim(fisher, item["id"], **why) for item in pods[:3]]
+    refused = post(fisher, f"/items/{pods[3]['id']}/claim", **why)
+    assert refused.status_code == 200 and b"open claims on Electronics items" in refused.data
+    with store.connection() as db:
+        assert db.execute("SELECT count(*) FROM claims WHERE item_id=?", (pods[3]["id"],)).fetchone()[0] == 0
+    claim(fisher, bottle["id"], **why)  # other categories are unaffected
+    review = staff.get(f"/admin/claims/{ids[0]}").data
+    assert b"Other claims by this person: 3" in review and b"Has 2 other open claims on Electronics items" in review
+    # History informs the reviewer; it never rejects anyone by itself.
+    assert all(stage(store, claim_id) == "Submitted" for claim_id in ids)
+    for claim_id in ids[:2]:
+        change_claim(store, claim_id, "reject", "Description does not fit this pair.", own_id(staff))
+    claim(fisher, pods[3]["id"], **why)  # rejected claims free the slot
+    review = staff.get(f"/admin/claims/{ids[2]}").data
+    assert b"2 earlier claims were rejected." in review
+
+
+def test_a_first_time_claimant_shows_a_clean_history(pods):
+    app, store, s = pods
+    claim_a = claim(s["a"], s["pair_1"]["id"], "Padres sticker", "Loose hinge")
+    assert b"First claim by this person" in s["staff"].get(f"/admin/claims/{claim_a}").data
