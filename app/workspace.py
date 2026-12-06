@@ -1,4 +1,4 @@
-"""Database operations for authenticated students and custodial recovery workflows."""
+"""Database code for student accounts, claims, staff review and inventory."""
 from contextlib import contextmanager
 import json
 import sqlite3
@@ -61,17 +61,6 @@ def account(store, *, account_id=None, email=None):
                          ("id = ?" if account_id is not None else "email = ?"),
                          (account_id if account_id is not None else email,)).fetchone()
     return dict(row) if row else None
-
-
-def account_counts(store, owner):
-    with store.connection() as db:
-        reports = dict(db.execute("""SELECT kind, count(*) FROM items WHERE account_id = ?
-                      AND resolution IS NULL AND status='Open' GROUP BY kind""", (owner,)))
-        pending = db.execute("""SELECT count(*) FROM claims WHERE account_id=? AND stage IN
-                             ('Submitted','In review','Information requested','Awaiting collection')""", (owner,)).fetchone()[0]
-        recovered = db.execute("""SELECT count(*) FROM claims WHERE account_id=? AND stage='Collected'""", (owner,)).fetchone()[0]
-        recovered += db.execute("""SELECT count(*) FROM recoveries WHERE actor_id=? AND method='Independent'""", (owner,)).fetchone()[0]
-    return reports.get("Lost", 0), reports.get("Found", 0), pending, recovered
 
 
 def report_for_owner(store, item_id, owner):
@@ -566,16 +555,6 @@ def other_claims_exist(store, claim):
         return bool(db.execute("""SELECT 1 FROM claims WHERE item_id=? AND id<>?
             AND stage IN ('Submitted','In review','Information requested','Awaiting collection')""",
             (claim["item_id"], claim["id"])).fetchone())
-
-
-def unread_for_staff(store, account_id):
-    """Claim ids with claimant messages newer than this staff member last read."""
-    with store.connection() as db:
-        return {row[0] for row in db.execute("""SELECT m.claim_id FROM claim_messages m JOIN claims c ON c.id=m.claim_id
-            LEFT JOIN claim_reads r ON r.claim_id=m.claim_id AND r.account_id=?
-            WHERE m.author_id=c.account_id AND m.id > coalesce(r.last_message_id,0)
-              AND c.stage IN ('Submitted','In review','Information requested','Awaiting collection')
-            GROUP BY m.claim_id""", (account_id,))}
 
 
 def unread_for_member(store, account_id):

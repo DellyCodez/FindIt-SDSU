@@ -1,4 +1,4 @@
-"""Convert committed browser captures and sample art to PowerPoint-safe JPEGs."""
+"""Turn our screenshots and sample pictures into JPEGs that work in PowerPoint."""
 
 from PIL import Image
 

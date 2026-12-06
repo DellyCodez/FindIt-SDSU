@@ -1,4 +1,4 @@
-"""Translate supported campus phrases into filters and build safe FTS terms."""
+"""Turns things like "in the library yesterday" into filters and builds safe search terms."""
 from datetime import timedelta
 import re
 

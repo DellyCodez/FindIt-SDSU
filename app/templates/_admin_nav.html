@@ -1,8 +1,0 @@
-<nav class="admin-tabs" aria-label="Administration">
-  {% for endpoint, label in [('admin_dashboard', 'Analytics'), ('review_claims','Claims'), ('moderation_items','Reports')] %}
-  <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
-  {% endfor %}
-  {% if presenter_authenticated %}
-  <form method="post" action="{{ url_for('presenter_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" type="submit">Sign out</button></form>
-  {% endif %}
-</nav>

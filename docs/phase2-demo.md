@@ -1,4 +1,4 @@
-# Eight-minute demonstration and presentation
+# Our 8-minute presentation and demo
 
 | Speaker | Slides | Time |
 | --- | --- | --- |
@@ -7,18 +7,19 @@
 | Samuel Shadi | 9–12, demonstration, verification, contributions, and close | 2:40 |
 | All three | Questions | 2:00 |
 
-## Set up the demo
+## Before the demo
 
-Run the local application in a fresh demo database using the README. The demo uses fictional data and the existing sample images. Open the homepage, the public board, and `/admin` in separate tabs. Use a fresh browser context for the tracker. Rehearse local mode even when a working release is deployed.
+Make a fresh demo database and run the site with it (the README has the commands). It's all fake data. Sign out before you start, and have the demo password from the setup command handy. Practice it locally even if the live site is working.
 
-Create two reports named “Red Sierra bottle (lost)” and “Red Sierra bottle (found).” Use Drinkware, Water Bottle, Library, today’s date, Sierra, Red, and “Turquoise crescent sticker.” A report can use the existing sample bottle WebP as a fictional image. Use `example.test` addresses for contact and claims.
+## Live demo (about 75 seconds)
 
-## Live sequence (about 75 seconds)
+1. Signed out, open **Browse** and click an item. Point out that private details and contact info never show up publicly.
+2. Sign in as `student@example.test`, open **My claims**, and click **Black wireless earbuds**. Staff asked a question, and the student answers it right on that page.
+3. Sign out and use **Staff sign in** in the footer with `staff@example.test`.
+4. Under **Claims > Needs a decision**, open the **Black Sierra bottle**. Two people claimed the same plain black bottle. One matches 0 of 2 answers, the other matches 2 of 2. The site points that out, but staff still make the call.
+5. Open the **White AirPods Pro** claim. Show the photo comparison (click 2x and move over a photo) and the Find My check at the desk.
+6. Under **Ready for pickup**, open the **Burgundy cap**, pick how they proved it, tick the box and click **Confirm handover**.
 
-1. Browse for “Sierra bottle” and filter to Found and Open.
-2. Open the lost report in a second tab. Point out its possible match and the shared location, date, brand, color, and sticker.
-3. Open the found report and submit a fictional claim with a detail reserved for ownership review. Copy the code without projecting the full value.
-4. Open Track claim in a second browser context. Show Pending. In the reviewer tab, approve the claim after confirming the fictional handoff.
-5. Refresh the tracker to show Approved. Return to the found report to show Returned. If time permits, show the updated return rate in Analytics.
+Step 6 really closes that claim. The **Silver MacBook Air** is a second pickup you can use for another run. After that, make a new demo database.
 
-If the network or a browser tab fails, use the application screenshots in the slide deck and technical PDF. Explain which steps you rehearsed and which you are illustrating.
+If the browser or Wi-Fi breaks, use the screenshots in the slides and the technical PDF and say which steps you're showing from pictures.

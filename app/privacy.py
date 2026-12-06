@@ -1,4 +1,4 @@
-"""Basic public-text guard for contact details accidentally pasted into reports."""
+"""Catches emails or phone numbers that people accidentally type into public fields."""
 
 import re
 

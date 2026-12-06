@@ -6,7 +6,7 @@ import pytest
 
 from app.matching import answer_overlap, possible_matches, shared_clues
 from app.test_overhaul import claim_id_at, own_id, post, sample, setup, user  # noqa: F401
-from app.workspace import CHECK_QUESTIONS, change_claim, item_checks, notifications, save_item_checks
+from app.workspace import CHECK_QUESTIONS, item_checks, notifications, save_item_checks
 from tools.demo_overhaul import populate
 
 PODS = dict(title="White AirPods Pro", description="White AirPods Pro in their case.", category="Electronics",

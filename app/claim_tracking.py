@@ -1,4 +1,4 @@
-"""Private, copyable claim receipts carried in form bodies and signed sessions."""
+"""Private claim codes that guests can copy and use to check on a claim."""
 
 from hashlib import sha256
 import re

@@ -1,4 +1,4 @@
-"""Compare Phase 1 search and Phase 2 indexes on isolated fictional data."""
+"""Compare Phase 1 search with our Phase 2 indexes on fake data."""
 
 import json
 import sqlite3

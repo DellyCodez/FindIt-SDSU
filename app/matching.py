@@ -1,4 +1,4 @@
-"""Deterministic suggestions using only public lost and found report fields."""
+"""Possible-match suggestions. Only uses public report fields, and never decides who owns something."""
 
 from datetime import date
 import re

@@ -1,4 +1,4 @@
-"""Seed a separate FindIt demonstration database with fictional recovery scenarios."""
+"""Build a separate demo database full of fake lost-and-found cases."""
 import argparse
 from datetime import timedelta
 from io import BytesIO
@@ -12,7 +12,7 @@ from app.photo_uploads import prepare_photos
 from app.storage import PROJECT_ROOT, SQLiteStore
 from app.workspace import (CHECK_QUESTIONS, arrange_verification, change_claim, create_account, item_checks,
                            keep_in_review, mark_disputed, record_inventory, record_verification, save_item_checks,
-                           save_search, send_claim_message)
+                           save_search)
 from werkzeug.datastructures import FileStorage
 
 

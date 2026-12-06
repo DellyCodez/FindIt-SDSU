@@ -17,7 +17,7 @@ These references identify work visible in Git history. Earlier application commi
 
 ## Where Claude assisted (interface polish pass)
 
-A second assistant, Claude (Anthropic), was used for a final polish pass on the `phase-2-polish` branch. The team chose what to keep. Each item below lists the files involved so reviewers can check it.
+We also used a second assistant, Claude (Anthropic), for a polish pass on the `phase-2-polish` branch. We decided what to keep. Each item lists the files involved so anyone can check it.
 
 - Moved every colour into one token file (`app/static/tokens.css`) and migrated the four stylesheets onto it. This removed conflicting overrides left by earlier redesigns and made a dark theme possible. The theme follows the device setting and has a toggle in the header (`app/static/theme-init.js`, `site.js`).
 - Added small interaction details: card and button feedback, a page entrance that respects reduced-motion settings, and a "/" shortcut that focuses search.
@@ -30,6 +30,11 @@ A second assistant, Claude (Anthropic), was used for a final polish pass on the 
 - Changed the home page headline to "Lost something on campus?".
 - Removed the earlier **Inside the database** page. Its ER diagram, queries and integrity examples moved into the technical report.
 - Rewrote the technical report and the about, contributions, blog and product pages in plainer language, and added `app/test_site_shell.py` (CSP and favicon checks).
+
+- Added a limit of three open claims per account in the same category, and showed staff each claimant's past claims so people can't fish for every lookalike (`app/workspace.py`, `app/storage.py`, `staff_claim.html`).
+- Added side-by-side photo comparison for staff, where zooming or moving over one photo moves the other too (`staff_claim.html`, `app/static/site.js`, `app/portal.py`).
+- Made the claim, claim status and staff review screens simpler for people who aren't technical: one next step at the top of each page, plain button labels, and optional extras folded away (`claim.html`, `claim_status.html`, `staff_claim.html`, `review.html`, `_staff_nav.html`).
+- Cleaned up the repository: removed functions, a template, CSS rules and images that nothing used, and rewrote the README and notes in plainer language.
 
 ## Team review
 

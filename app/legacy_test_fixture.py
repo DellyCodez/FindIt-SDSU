@@ -1,4 +1,4 @@
-"""Remove Phase 2 objects before simulating a legacy database layout."""
+"""Turn a test database back into the old Phase 1 layout so we can test upgrading it."""
 
 def remove_phase_two(connection):
     """Simulate the legacy table layout on an isolated test fixture."""

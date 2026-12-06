@@ -1,4 +1,4 @@
-"""Read consistent administrative summaries from the current recovery records."""
+"""Numbers for the staff Overview page, read from the recovery records."""
 from .workspace import CLAIM_STAGES
 
 

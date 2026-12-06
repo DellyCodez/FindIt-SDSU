@@ -1,4 +1,4 @@
-"""Small fictional starter set for a fresh local SQLite database."""
+"""A few fake reports so a brand-new database isn't empty."""
 
 from datetime import timedelta
 

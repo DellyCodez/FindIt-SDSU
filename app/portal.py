@@ -1,4 +1,4 @@
-"""Routes for member workspaces, campus contacts and custodial inventory."""
+"""Routes for student accounts, the staff workspace, the campus directory and inventory."""
 import json
 import re
 from io import BytesIO

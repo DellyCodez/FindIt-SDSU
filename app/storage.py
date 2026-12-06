@@ -1,4 +1,4 @@
-"""Small SQLite data layer matching the existing Flask page interface."""
+"""Our SQLite layer: everything the public pages read and write."""
 
 from contextlib import contextmanager
 import os

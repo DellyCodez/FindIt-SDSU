@@ -1,31 +1,37 @@
-# FindIt SDSU product interface
+# Design notes
 
-FindIt is a campus search board with two private workspaces. Students arrive with an item and approximate location in mind. Staff arrive with a queue, a custody record, or a person ready to collect an item. Start each surface with its next action and keep supporting campus guidance close to that action.
+These are our notes on how the site looks and why.
 
-- The campus board pairs a neutral off-white surface and near-black ink with SDSU scarlet (`#a6192e`) actions. The FindIt mark is a scarlet luggage tag with a check mark cut out of it. Newsreader leads editorial headings and DM Sans carries navigation and forms. The homepage uses an illustrative still life. Demo reports use original, generated WebP photos with soft light and quiet surfaces. Item galleries preserve the frame of the original upload.
-- Browse combines a compact search and building selector with a category rail that scrolls horizontally on phones. Result cards distinguish a confirmed FindIt receipt from a finder-reported drop-off. Comparison separates the photo pair, evidence and reported attributes. On phones the evidence follows the photos before the table.
-- The student workspace starts with recent active reports and shows photo previews, actual matches and the claim that needs attention. Staff use a charcoal operations sidebar, a searchable claim queue, current custody previews and date-filtered analytics. Staff tables stack on narrow screens so the action stays available with its record.
-- The reporting flow guides people through item, location, photos and review. Without JavaScript the sections remain available in one form. The review summary shows public fields and the new photo count. Server-side validation still governs all submissions.
-- Amber identifies requests and reservations. Green identifies completed recovery. Text conveys each status in addition to color.
-- Guest reporting and claim entry go through sign-in. Published office listings stay independent of FindIt’s confirmed inventory. Original course materials stay in the footer archive.
-- The campus directory starts with the Student Union for everyday property, University Police for sensitive items and the Card Office for Red IDs. Love Library is a separate building-specific route. Report forms retain existing campus locations and supported custody offices.
+## The basic idea
 
-## Tokens and themes
+Two kinds of people use FindIt. Students show up because they lost something (or found something) and want to deal with it fast. Staff show up with a pile of claims and items on a shelf. So every page tries to put the one thing you probably want to do next at the top, and hides the rest until you need it.
 
-- `app/static/tokens.css` is the only place colours are defined. Every other stylesheet uses `var(--token)`. The one exception is the scarlet brand mark in the footer.
-- Each token has light and dark values. Dark mode follows `prefers-color-scheme` unless the header toggle sets `data-theme` on `<html>`. The choice is saved in `localStorage` and restored by `theme-init.js` before first paint.
-- The footer, staff rail and code samples sit on `--dark-surface` in both themes. In dark mode scarlet lightens to `#ee6b7c` so text stays above 4.5:1 contrast.
-- Motion lasts 140 to 450 ms on a single ease-out curve (`--ease-out`). Every entrance and hover effect turns off under `prefers-reduced-motion`.
-- The Content Security Policy is `default-src 'self'`, so pages ship no inline scripts and no CDN assets.
+- **Colors and fonts:** off-white background, near-black text, and SDSU scarlet (`#a6192e`) for buttons. Headings use Newsreader and everything else uses DM Sans. The logo is a scarlet luggage tag with a check mark cut out of it.
+- **Photos:** the demo items use made-up photos we generated. Item pages keep the original shape of whatever photo someone uploads.
+- **Browse:** a search box, a building picker, and a row of categories that scrolls sideways on phones. Cards say whether an item is actually at a desk or the finder only says they dropped it off.
+- **Reporting:** the report form goes item, place, photos, then a review step. It still works as one long form without JavaScript, and the server checks everything again anyway.
+- **Claims:** the claim form only asks the owner questions up front. Extra proof (serial number, receipt, older photo) is optional and folded away so it doesn't scare anyone off.
+- **Staff pages:** a dark sidebar on the left. Each claim page starts with one box that asks "Is this item theirs?" with three buttons: Approve, Ask a question, Reject. Anything less common is under "More options". We did this so staff who aren't techy can use it without training.
+- **Status colors:** amber means waiting on something, green means it got returned. We always show the word too, not just the color.
+- **Campus directory:** points people to the Student Union for normal stuff, University Police for wallets and the Card Office for Red IDs.
 
-## Research decisions
+## Colors, dark mode and motion
 
-[Apple](https://www.apple.com/) informed the homepage's emphasis on recognizable objects and a clear first action. [Airbnb](https://www.airbnb.com/) informed category-led discovery and image-first results. [Linear](https://linear.app/) and [shadcn blocks](https://ui.shadcn.com/blocks) informed the staff rail, table density and spacing between operational sections.
+- All colors are in `app/static/tokens.css`. The other stylesheets only use `var(--something)`, except the scarlet logo in the footer.
+- Every color has a light and dark version. Dark mode follows your device unless you click the moon/sun button, which saves your choice in `localStorage`. `theme-init.js` applies it before the page draws so it doesn't flash.
+- In dark mode the scarlet gets lighter (`#ee6b7c`) so text on it is still readable (4.5:1 contrast).
+- Animations are short (140 to 450 ms) and all of them turn off if your device has reduced motion turned on.
+- Our Content Security Policy is `default-src 'self'`, so there are no inline scripts and nothing loads from a CDN.
 
-[Boomerang](https://thanksboomerang.com/boomerang/) informed side-by-side review, evidence questions, custody locations, QR labels, and the separate pickup action. Its public product page was accessible. Direct screenshot files returned HTTP 403 when fetched separately.
+## Sites we looked at
 
-[Laika Campus](https://laikacampus.com/) illustrated separate student browse and staff intake. Its public screenshots showed how showing less sensitive detail can preserve ownership evidence. The product uses private finder notes and keeps document guidance near uploads.
+We looked at a bunch of real lost-and-found products and other sites before designing ours:
 
-[iLost](https://ilost.co/) and [FoundIt](https://founditproject.com/browse) supported a search-first homepage and campus-specific filters. [NotLost](https://notlost.com/) informed physical inventory and photo intake. [FindBack](https://findback-official.vercel.app/) screenshots reinforced straightforward mobile sign-in and a readable claim history.
+- [Apple](https://www.apple.com/) for showing objects big and having one clear first button, and [Airbnb](https://www.airbnb.com/) for browsing by category with photos first.
+- [Linear](https://linear.app/) and [shadcn blocks](https://ui.shadcn.com/blocks) for the staff sidebar and tables.
+- [Boomerang](https://thanksboomerang.com/boomerang/) for comparing claims side by side, owner questions, QR labels and keeping pickup as its own step.
+- [Laika Campus](https://laikacampus.com/) for splitting the student side from staff intake, and for hiding details that only the owner would know.
+- [iLost](https://ilost.co/), [FoundIt](https://founditproject.com/browse), [NotLost](https://notlost.com/) and [FindBack](https://findback-official.vercel.app/) for search-first home pages, campus filters, photo intake and a simple claim history.
+- The [Texas State lost and found](https://www.police.txst.edu/programs-and-services/lost-and-found.html), which links to official campus procedures. We did the same with [SDSU Police](https://police.sdsu.edu/divisions-operations/property-evidence-unit), the [Library](https://libinfo.sdsu.edu/faq/354069), the [Card Office](https://sdsucard.sdsu.edu/lost), [Key Issue](https://police.sdsu.edu/divisions-operations/access-control-key-issue) and [Viejas Arena](https://as.sdsu.edu/viejas_arena/guide?sub=1).
 
-The [Texas State example](https://www.police.txst.edu/programs-and-services/lost-and-found.html) shows a public portal alongside official key and property procedures. FindIt links to published [SDSU Police](https://police.sdsu.edu/divisions-operations/property-evidence-unit), [Library](https://libinfo.sdsu.edu/faq/354069), [Card Office](https://sdsucard.sdsu.edu/lost), [Key Issue](https://police.sdsu.edu/divisions-operations/access-control-key-issue), and [Viejas Arena](https://as.sdsu.edu/viejas_arena/guide?sub=1) guidance. Competitor screenshots are research references and are not shipped as application assets.
+We only used these for ideas. None of their screenshots or assets are in the app.

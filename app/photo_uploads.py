@@ -1,4 +1,4 @@
-"""Validate and re-encode optional report photos before storing them locally."""
+"""Check uploaded photos and re-save them as WebP before we store them."""
 
 from io import BytesIO
 from pathlib import Path

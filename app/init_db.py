@@ -1,4 +1,4 @@
-"""Initialize the local database without deleting existing reports or claims."""
+"""Set up the database. Never deletes existing reports or claims."""
 
 import argparse
 from contextlib import closing

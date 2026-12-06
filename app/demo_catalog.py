@@ -1,4 +1,4 @@
-"""Illustrated fictional reports shared by the starter board and full demo."""
+"""Fake reports with pictures, used by both the starter board and the full demo."""
 
 from datetime import timedelta
 

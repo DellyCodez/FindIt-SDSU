@@ -1,4 +1,4 @@
-"""Published SDSU contacts. Directory entries do not imply FindIt participation."""
+"""Official SDSU lost-and-found contacts. Being listed here doesn't mean an office uses FindIt."""
 
 from datetime import datetime
 from zoneinfo import ZoneInfo

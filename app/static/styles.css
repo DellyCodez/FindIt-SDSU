@@ -262,10 +262,6 @@ fieldset.form-field { padding: 0; border: 0; }
 .tracking-result h2 { margin-block: 8px; }
 .tracking-result p { margin-bottom: 8px; }
 .track-form { margin-top: 19px; }
-.admin-tabs { display: flex; flex-wrap: wrap; gap: 18px; border-bottom: 1px solid var(--line); align-items: center; margin-bottom: 20px; }
-.admin-tabs a { padding-block: 11px; font-weight: 720; text-decoration: none; border-bottom: 2px solid transparent; }
-.admin-tabs a[aria-current="page"] { color: var(--red-dark); border-bottom-color: var(--red); }
-.admin-tabs form { margin: 0 0 4px auto; }
 .date-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 17px; }
 .date-controls .text-link { align-self: center; }
 

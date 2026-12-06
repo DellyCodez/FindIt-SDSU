@@ -1,4 +1,4 @@
-"""Interactively create private PythonAnywhere settings outside the repository."""
+"""Asks you for the PythonAnywhere settings and saves them outside the repo."""
 
 from getpass import getpass
 import json

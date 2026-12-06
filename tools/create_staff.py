@@ -1,4 +1,4 @@
-"""Provision a staff login from a trusted local shell."""
+"""Make a staff login. Run this on your own machine or the server shell."""
 import argparse
 from getpass import getpass
 

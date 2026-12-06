@@ -1,4 +1,4 @@
-"""Exercise FindIt in Edge or Chrome with isolated fictional data and capture key screens."""
+"""Click through FindIt in Edge or Chrome on fake data and take screenshots."""
 import argparse
 import os
 from pathlib import Path
