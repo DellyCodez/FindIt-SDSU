@@ -1,17 +1,19 @@
-"""Small fictional starter set for a fresh local SQLite database."""
+"""A few fake reports so a brand-new database isn't empty."""
 
-from datetime import date, timedelta
+from datetime import timedelta
+
+from .campus import campus_date
 
 
 CATEGORIES = ("Electronics", "Bags", "Drinkware", "Keys", "Clothing", "Accessories", "Other")
 LOCATIONS = (
     "Library", "Student Union", "Engineering Building", "West Commons",
-    "Arts and Letters", "Campus Green", "Other",
+    "Arts and Letters", "Campus Green", "Other", "Aztec Recreation Center", "Viejas Arena", "Residence Halls", "Aztec Shops", "Parking Structures",
 )
 
 
 def demo_items():
-    today = date.today()
+    today = campus_date()
     examples = [
         ("Lost", "Red water bottle", "Matte red bottle with a black loop lid.", "Drinkware", "Library", 0, "bottle"),
         ("Found", "Black wireless earbuds", "Black earbuds in a matching charging case.", "Electronics", "Student Union", 1, "earbuds"),

@@ -1,0 +1,44 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon, logo %}
+{% from '_item_image.html' import item_image %}{% block title %}{{ panels[panel] }} | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container work-layout member-layout">
+  <aside class="side-rail"><h2>{{ logo(22) }} My workspace</h2><nav aria-label="My workspace">{% for key,label in panels.items() %}<a {% if panel==key %}aria-current="page"{% endif %} href="{{ url_for('member_home',panel=key) }}">{{ label }}{% if key=='notifications' and unread_count %}<span>{{ unread_count }}</span>{% endif %}</a>{% endfor %}</nav>
+    {% if staff %}<a class="text-link" href="{{ url_for('admin_dashboard') }}">Staff workspace</a>{% endif %}
+    <form method="post" action="{{ url_for('sign_out') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" type="submit">Sign out</button></form>
+  </aside>
+  <section class="work-content"><header class="work-heading"><div><h1>{{ panels[panel] }}</h1>{% if panel=='overview' %}<p>{{ member.name }} · Reports, matches and claims</p>{% endif %}</div>{% if panel in ['overview','reports'] %}<a class="button button-primary" href="{{ url_for('new_item') }}">{{ icon('plus',16) }} New report</a>{% endif %}</header>
+    {% if panel=='overview' %}
+      {% include '_student_overview.html' %}
+    {% elif panel=='reports' %}
+      <div class="work-list">{% for item in reports %}<article class="work-row workspace-record"><div class="record-image">{% if item.visibility=='Visible' %}{{ item_image(item) }}{% else %}{{ icon('box',21) }}{% endif %}</div><div class="record-summary"><p class="record-meta">{{ item.kind }} · Report #{{ item.id }} · {{ item.recovery_status }}</p>
+      <h2>{% if item.visibility=='Visible' %}<a href="{{ url_for('item_detail',item_id=item.id) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h2><p>{{ item.location }}{% if item.visibility=='Hidden' %} · Hidden by a reviewer{% endif %}</p></div>
+      {% if item.recovery_status=='Open' and item.visibility=='Visible' and not item.in_inventory %}<div class="row-actions"><a class="button button-outline button-small" href="{{ url_for('edit_report',edit_id=item.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('close_member_report',item_id=item.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" type="submit" name="action" value="close">Close report</button>{% if item.kind=='Lost' %}<button class="button button-outline button-small" type="submit" name="action" value="recover">I found it</button>{% endif %}</form></div>{% endif %}</article>
+      {% else %}<div class="empty-state"><h2>No reports yet</h2><p>Your lost and found reports will appear here.</p></div>{% endfor %}</div>
+    {% elif panel=='matches' %}
+      <div class="work-list">{% for report,match in matches %}<article class="work-row"><div><p class="record-meta">Your report · {{ report.title }}</p><h2>{{ match.item.title }}</h2><p>{{ match.reasons[:3]|join(' · ') }}</p></div><a class="button button-outline button-small" href="{{ url_for('compare_reports',left_id=report.id,right_id=match.item.id) }}">Compare reports</a></article>
+      {% else %}<div class="empty-state"><h2>No close matches yet</h2><p>Check the date, category, and description on your reports.</p><a href="{{ url_for('member_home',panel='reports') }}">Go to my reports</a></div>{% endfor %}</div>
+    {% elif panel=='claims' %}
+      <div class="work-list">{% for claim in claims %}<article class="work-row"><div><span class="stage stage-{{ claim.stage|lower|replace(' ','-') }}">{{ claim.stage }}</span><h2>{{ claim.title or 'Claim #'~claim.id }}</h2><p>Submitted {{ claim.created_at }}{% if claim.id in unread %} · <span class="badge-note">New message</span>{% endif %}</p></div><a class="button button-outline button-small" href="{{ url_for('member_claim',claim_id=claim.id) }}">Track claim</a></article>
+      {% else %}<div class="empty-state"><h2>No claims yet</h2><p>Open a found report to make a private claim.</p><a href="{{ url_for('items',kind='Found',status='Open') }}">Browse found items</a></div>{% endfor %}</div>
+    {% elif panel=='saved' %}
+      {% set saved_ids=saved|map(attribute='id')|list %}
+      {% if saved %}<div class="market-grid work-cards">{% for item in saved %}{% include '_card.html' %}{% endfor %}</div>{% else %}<div class="empty-state"><h2>No saved items</h2><p>Use the bookmark on a listing to keep it here.</p><a href="{{ url_for('items') }}">Browse reports</a></div>{% endif %}
+      <h2 class="work-subtitle">Saved searches</h2>
+      {% for id,filters in saved_queries %}<article class="work-row"><div><h3><a href="{{ url_for('items',**filters) }}">{{ filters.q or 'Filtered reports' }}</a></h3><p>{% for key,value in filters.items() if key!='q' %}{{ value }}{% if not loop.last %} · {% endif %}{% endfor %}</p></div><form method="post" action="{{ url_for('remove_search',search_id=id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small">Remove search</button></form></article>
+      {% else %}<p>Save criteria from Browse to get alerts for matching reports.</p>{% endfor %}
+    {% elif panel=='notifications' %}
+      {% if notices %}<form method="post" action="{{ url_for('read_notice') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button name="all" value="yes" class="button button-outline button-small">Mark all as read</button></form>{% endif %}
+      {% for entry in notices %}<article class="work-row {{ 'unread' if not entry.read_at else '' }}"><div><p class="record-meta">{{ entry.kind }} · {{ entry.created_at }}{% if not entry.read_at %} · Unread{% endif %}</p><h2>{{ entry.message }}</h2>{% if entry.claim_id %}<a href="{{ url_for('member_claim',claim_id=entry.claim_id) }}">Open claim</a>{% elif entry.related_item_id %}<a href="{{ url_for('compare_reports',left_id=entry.item_id,right_id=entry.related_item_id) }}">Compare reports</a>{% else %}<a href="{{ url_for('item_detail',item_id=entry.item_id) }}">Open report</a>{% endif %}</div>
+      {% if not entry.read_at %}<form method="post" action="{{ url_for('read_notice') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" name="id" value="{{ entry.id }}">Mark as read</button></form>{% endif %}</article>
+      {% else %}<div class="empty-state"><h2>No notifications yet</h2><p>Claim updates and possible matches will appear here.</p></div>{% endfor %}
+    {% elif panel=='settings' %}
+      <form method="post" class="work-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% if error %}<p class="error-summary" role="alert">{{ error }}</p>{% endif %}
+      <div class="form-field"><label for="name">Full name</label><input id="name" name="name" value="{{ member.name }}" maxlength="80" required></div>
+      <div class="form-field"><label for="email">Sign-in email</label><input id="email" value="{{ member.email }}" readonly></div>
+      <button class="button button-primary" type="submit">Save changes</button></form>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

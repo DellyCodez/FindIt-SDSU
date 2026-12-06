@@ -1,4 +1,4 @@
-"""Small controlled vocabulary for new reports and legacy type inference."""
+"""The list of item types, and guessing a type for older reports that didn't have one."""
 
 import re
 

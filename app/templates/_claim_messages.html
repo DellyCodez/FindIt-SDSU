@@ -1,0 +1,11 @@
+<section class="claim-messages" id="messages" aria-labelledby="messages-title">
+  <h2 id="messages-title">Messages</h2>
+  {% if messages %}<ol class="message-thread">{% for entry in messages %}
+    <li class="{{ 'from-staff' if entry.role=='staff' else 'from-claimant' }}"><p class="message-meta"><strong>{{ 'Review team' if entry.role=='staff' else entry.name }}</strong>{% if entry.kind and entry.kind != 'Message' %} <span class="message-kind">{{ entry.kind }}</span>{% endif %}{% if unread_after is defined and entry.id > unread_after and entry.role=='staff' %} <span class="message-kind is-new">New</span>{% endif %} <small>{{ entry.created_at }}</small></p><p class="wrapped-note">{{ entry.body }}</p></li>
+  {% endfor %}</ol>
+  {% else %}<p class="field-hint">{{ empty_note }}</p>{% endif %}
+  {% if open_claim %}<form method="post" action="{{ action }}" class="message-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="message-body">{{ label }}</label><textarea id="message-body" name="body" rows="3" maxlength="600" required></textarea>
+    <button class="button button-outline button-small" type="submit">Send message</button>
+  </form>{% endif %}
+</section>

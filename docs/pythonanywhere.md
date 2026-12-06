@@ -1,153 +1,79 @@
-# PythonAnywhere deployment — FindIt SDSU
+# Deploy FindIt 2.0 on PythonAnywhere
 
-This guide targets the `finditsdsu` account, Python 3.12, and
-`https://finditsdsu.pythonanywhere.com`. The site is an independent CS 514
-prototype, not an official SDSU service. Anyone can browse, report, and claim.
-Only the admin claim-review area requires the presenter password. Use fictional
-data until moderation and operational privacy controls are established.
+The app requires Python 3.12, SQLite with FTS5, HTTPS, and a persistent secret. Keep the database, photos, and settings outside the checkout and the static mapping. Deploy only after the target branch is available for the account to fetch.
 
-## 1. Install the unified branch
+## Preflight and backup
 
-In a PythonAnywhere **Bash console**, run these commands for a fresh checkout:
-
-```bash
-cd /home/finditsdsu
-git clone --branch work/unified-site https://github.com/DellyCodez/FindIt-SDSU.git FindIt-SDSU
-python3.12 -m venv /home/finditsdsu/.virtualenvs/findit
-/home/finditsdsu/.virtualenvs/findit/bin/python -m pip install --upgrade pip
-/home/finditsdsu/.virtualenvs/findit/bin/python -m pip install -r /home/finditsdsu/FindIt-SDSU/requirements.txt
-mkdir -p /home/finditsdsu/private/uploads
-chmod 700 /home/finditsdsu/private /home/finditsdsu/private/uploads
-```
-
-If `/home/finditsdsu/FindIt-SDSU` already contains this repository, use these
-commands in place of `git clone`:
-
-```bash
-cd /home/finditsdsu/FindIt-SDSU
-git fetch origin work/unified-site
-git switch work/unified-site || git switch --track origin/work/unified-site
-git pull --ff-only origin work/unified-site
-```
-
-The pull command deliberately refuses a non-fast-forward update. Back up the
-private database and uploads before any later update.
-
-## 2. Create private secrets and initialize SQLite
-
-Run the interactive setup command. It asks for a **unique password of at least
-16 characters** without echoing it, generates a random Flask secret, hashes the
-password with scrypt, and writes both to a file outside the Git checkout with
-mode 600. It refuses to overwrite an existing file.
-
-```bash
-cd /home/finditsdsu/FindIt-SDSU
-/home/finditsdsu/.virtualenvs/findit/bin/python deployment/create_private_settings.py
-export FINDIT_DB_PATH=/home/finditsdsu/private/findit.sqlite3
-/home/finditsdsu/.virtualenvs/findit/bin/python -m app.init_db
-```
-
-`app.init_db` migrates existing version 1–7 databases in place to version 8,
-including the alternate published v4 photo/color column names. It does not
-reset reports or claims. Keep the database and `private/uploads/` together in
-backups. Do **not** put the private settings, database, or uploads in Git.
-
-If a private database already exists, use the SQLite backup procedure in
-**Updating later** below before running `app.init_db`.
-
-## 3. Configure the Web tab
-
-In PythonAnywhere, create or edit the web app for
-`finditsdsu.pythonanywhere.com`. Set:
-
-| Web tab field | Value |
-| --- | --- |
-| Source code | `/home/finditsdsu/FindIt-SDSU` |
-| Working directory | `/home/finditsdsu/FindIt-SDSU` |
-| Virtualenv | `/home/finditsdsu/.virtualenvs/findit` |
-| Static files URL | `/static/` |
-| Static files directory | `/home/finditsdsu/FindIt-SDSU/app/static` |
-
-Copy the tested WSGI entrypoint into the exact Web tab WSGI file:
-
-```bash
-cp /home/finditsdsu/FindIt-SDSU/deployment/pythonanywhere_wsgi.py /var/www/finditsdsu_pythonanywhere_com_wsgi.py
-```
-
-The WSGI entrypoint loads secrets from
-`/home/finditsdsu/.config/findit/settings.json`, sets the production host,
-database, and upload directory environment variables, imports the Flask app,
-and leaves debug mode disabled. Flask refuses to start in public mode without
-both secrets. PythonAnywhere writes application exceptions to its Web tab error
-log; check that log if a reload fails.
-
-Click **Reload** in the Web tab. Visit the HTTPS URL and verify the home,
-About, How It Works, Journal, Resources, Browse, and item detail pages. Post one
-fictional report with a photo and submit a fictional claim as a signed-out visitor.
-Opening `/admin/claims` must redirect to `/admin/login`; sign in there to review
-the claim. Check `/admin/items` to hide and restore a fictional report. Confirm
-the database and uploaded photos remain after another reload.
-
-## Updating later
-
-In a PythonAnywhere Bash console, back up the private data **before** the pull
-or migration. These commands keep the backup outside Git and stop if the branch
-cannot advance cleanly:
+Stop writers during migration. For an existing deployment, disable the web app in the Web tab and save the current WSGI configuration, checkout commit, database, and uploads. Use SQLite’s backup API to capture committed WAL state.
 
 ```bash
 set -euo pipefail
+umask 077
 cd /home/finditsdsu/FindIt-SDSU
-test "$(git branch --show-current)" = work/unified-site
 test -z "$(git status --porcelain)"
-stamp=$(date -u +%Y%m%d-%H%M%S)
-export FINDIT_BACKUP_DIR=/home/finditsdsu/private/backups/$stamp
-mkdir -p "$FINDIT_BACKUP_DIR"
-git rev-parse HEAD > "$FINDIT_BACKUP_DIR/commit"
-/home/finditsdsu/.virtualenvs/findit/bin/python - <<'PY'
-import os, sqlite3
-source = sqlite3.connect('/home/finditsdsu/private/findit.sqlite3')
-target = sqlite3.connect(os.path.join(os.environ['FINDIT_BACKUP_DIR'], 'findit.sqlite3'))
-with target:
-    source.backup(target)
-target.close()
-source.close()
+db=/home/finditsdsu/private/findit.sqlite3
+uploads=/home/finditsdsu/private/uploads
+py=/home/finditsdsu/.virtualenvs/findit/bin/python
+backup="/home/finditsdsu/private/backups/findit-2-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$backup"
+git rev-parse HEAD > "$backup/previous-commit.txt"
+cp /var/www/finditsdsu_pythonanywhere_com_wsgi.py "$backup/wsgi.py"
+"$py" - "$db" "$backup/findit.sqlite3" <<'PY'
+from contextlib import closing
+from pathlib import Path
+import sqlite3
+import sys
+
+with closing(sqlite3.connect(Path(sys.argv[1]).as_uri() + "?mode=ro", uri=True)) as source:
+    source.execute("CREATE VIRTUAL TABLE temp.preflight USING fts5(value)")
+    with closing(sqlite3.connect(sys.argv[2])) as target:
+        source.backup(target)
+        assert target.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+        assert not target.execute("PRAGMA foreign_key_check").fetchall()
 PY
-cp -a /home/finditsdsu/private/uploads "$FINDIT_BACKUP_DIR/uploads"
-git fetch origin work/unified-site
-git merge --ff-only FETCH_HEAD
-/home/finditsdsu/.virtualenvs/findit/bin/python -m pip install -r requirements.txt
-export FINDIT_DB_PATH=/home/finditsdsu/private/findit.sqlite3
-/home/finditsdsu/.virtualenvs/findit/bin/python -m app.init_db
+if [ -d "$uploads" ]; then cp -a "$uploads" "$backup/uploads"; fi
+printf 'Backup saved in %s\n' "$backup"
+```
+
+For a fresh installation, create the private directory and a Python 3.12 virtualenv. Use the production-only secret setup helper in `deployment/create_private_settings.py` or set a generated `SECRET_KEY` in a mode-600 private settings JSON file. `PRESENTER_PASSWORD_HASH` is optional for legacy access.
+
+## Migrate and configure staff
+
+```bash
+git fetch origin phase-2-final
+git switch phase-2-final || git switch --track -c phase-2-final origin/phase-2-final
+git merge --ff-only origin/phase-2-final
+"$py" -m pip install -r requirements.txt
+FINDIT_DB_PATH="$db" "$py" -m app.init_db --no-demo
+FINDIT_DB_PATH="$db" FINDIT_UPLOAD_DIR="$uploads" "$py" - <<'PY'
+from app.storage import SCHEMA_VERSION, SQLiteStore
+
+with SQLiteStore().connection() as db:
+    assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+    assert not db.execute("PRAGMA foreign_key_check").fetchall()
+    db.execute("INSERT INTO report_search(report_search,rank) VALUES ('integrity-check',1)")
+PY
 cp deployment/pythonanywhere_wsgi.py /var/www/finditsdsu_pythonanywhere_com_wsgi.py
 ```
 
-Click **Reload** in PythonAnywhere's Web tab and run the signed-out and admin
-checks above. Never run the development server on a public interface. The
-existing GitHub Pages project website on `main` stays unchanged.
+If no named staff account exists, run `FINDIT_DB_PATH="$db" "$py" -m tools.create_staff "Staff Name" staff-address` with the authorized reviewer's actual address. It prompts privately for the password and refuses to reassign an existing email. The migration deliberately leaves legacy contacts and guest reports unowned by newly created accounts. It also preserves historical Returned statuses without creating new handover events.
 
-If the reload fails, open the Web tab **Error log** or run
-`tail -n 100 /var/log/finditsdsu.pythonanywhere.com.error.log` in a Bash console.
-Keep the backup path printed in your console session. To recover from a failed
-migration, stop the web app in the Web tab and run the following in the **same
-console** with `$FINDIT_BACKUP_DIR` still set:
+## Reload and verify
+
+Set the source and working directory to `/home/finditsdsu/FindIt-SDSU`, the virtualenv to `/home/finditsdsu/.virtualenvs/findit`, and the `/static/` mapping to the checkout’s `app/static`. Turn on HTTPS enforcement. Verify that demo mode is off. Re-enable and reload the site.
 
 ```bash
-cd /home/finditsdsu/FindIt-SDSU
-cp "$FINDIT_BACKUP_DIR/findit.sqlite3" /home/finditsdsu/private/findit.sqlite3
-cp -a "$FINDIT_BACKUP_DIR/uploads/." /home/finditsdsu/private/uploads/
-git switch --detach "$(cat "$FINDIT_BACKUP_DIR/commit")"
+base=https://finditsdsu.pythonanywhere.com
+for path in / /items /locations /sign-in /resources /claims/track; do
+  curl --fail --silent --show-error --output /dev/null "$base$path"
+done
+curl --silent --show-error --head "$base/account"
+curl --silent --show-error --head "$base/admin"
 ```
 
-Reload the web app after restoring. This does not change remote history; switch
-back to `work/unified-site` after the issue is fixed. Do not restore a backup
-over a running app that might still be accepting submissions.
+The last two requests should redirect an anonymous visitor to sign-in. As an authorized user, verify staff enumeration and the new analytics against the intended production data. Run report, receipt, claim, and handover write tests in an isolated staging database. Leave real department participation unpublished until the operating arrangement has been confirmed.
 
-## Current limits
+## Rollback
 
-The single admin password protects claim review; it is not student account
-management. Public forms have CSRF, upload validation, a honeypot, and shared
-SQLite rate limits. There is no prepublication approval queue, ownership verification,
-or email delivery. Public reports appear immediately; administrators can hide
-inappropriate content after submission. Real student use needs active moderation
-and a privacy review. Protect the private settings,
-database, backups, and uploads with filesystem permissions and access policy.
+Stop writes. Take a separate backup of the failed release database and uploads before restoring the previous version. Match the previous checkout commit, WSGI configuration, database schema, and upload set from the preflight backup. Reconcile any live records created after migration before routing traffic to the restored release.

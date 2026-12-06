@@ -7,8 +7,11 @@ import sqlite3
 import pytest
 
 from app import create_app
+from app.campus import campus_date
 from app.init_db import initialize_database
 from app.storage import SQLiteStore, connect
+from app.test_support import signed_in
+from app.workspace import change_claim
 
 
 def client_and_store(tmp_path):
@@ -16,7 +19,7 @@ def client_and_store(tmp_path):
     store = SQLiteStore(path)
     app = create_app(store)
     app.config.update(TESTING=True)
-    return app.test_client(), store, path
+    return signed_in(app.test_client(), store, staff=True), store, path
 
 
 def token(client):
@@ -47,6 +50,18 @@ def test_pages_and_filters(tmp_path):
 # ==============================================================================
 
 # Security: verifies reporter email redaction from public pages, private claim details only for reviewers, and CSRF protection.
+def test_technical_report_is_linked_and_served_as_pdf(tmp_path):
+    client, _, _ = client_and_store(tmp_path)
+    report_path = "/static/docs/phase1-technical-report.pdf"
+    resources = client.get("/resources")
+    assert resources.status_code == 200
+    assert resources.data.count(f'href="{report_path}"'.encode()) == 1
+    response = client.get(report_path)
+    assert response.status_code == 200
+    assert response.mimetype == "application/pdf"
+    assert response.data.startswith(b"%PDF-")
+
+
 def test_report_claim_review_journey_and_privacy(tmp_path):
     client, store, path = client_and_store(tmp_path)
     csrf = token(client)
@@ -54,7 +69,7 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
     assert len(store.list_items()) == 6
     report = dict(csrf_token=csrf, kind="Found", title="Striped umbrella",
                   description="Navy and cream stripes with a wooden handle.",
-                  category="Other", item_type="Other", location="Library", report_date=date.today().isoformat(),
+                  category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
                   contact_email="private-reporter@example.test")
     response = client.post("/items/new", data=report, follow_redirects=True)
     assert response.status_code == 200
@@ -64,20 +79,22 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
     item_id = store.list_items({"q": "umbrella"})[0]["id"]
     assert b"private-reporter@example.test" not in client.get(f"/items/{item_id}").data
     assert b"private-reporter@example.test" not in client.get("/items?q=umbrella").data
-    claim = dict(csrf_token=csrf, name="Demo Student", contact="demo@example.test",
-                 explanation="The handle has a tiny star etched near the base.")
-    assert client.post(f"/items/{item_id}/claim", data=claim, follow_redirects=True).status_code == 200
-    assert client.post(f"/items/{item_id}/claim", data=claim).status_code == 409
-    other_claim = {**claim, "name": "Second Fictional Student", "contact": "second@example.test"}
-    assert client.post(f"/items/{item_id}/claim", data=other_claim, follow_redirects=True).status_code == 200
+    claimant = signed_in(create_app(store).test_client(),store,email="claimant@example.test")
+    claim = dict(csrf_token=token(claimant), explanation="The handle has a tiny star etched near the base.")
+    response = claimant.post(f"/items/{item_id}/claim", data=claim, follow_redirects=True)
+    assert response.status_code == 200
+    assert b"already have an active claim" in claimant.post(f"/items/{item_id}/claim", data=claim).data
+    competing = signed_in(create_app(store).test_client(),store,email="competitor@example.test")
+    assert competing.post(f"/items/{item_id}/claim",data={**claim,"csrf_token":token(competing)}).status_code == 303
     assert b"tiny star" not in client.get(f"/items/{item_id}").data
-    assert b"tiny star" in client.get("/review/claims").data
-    assert b"private-reporter@example.test" in client.get("/review/claims").data
-    assert client.post("/review/claims/1", data={"csrf_token": csrf, "action": "approve"}, follow_redirects=True).status_code == 200
+    detail = client.get("/admin/claims/1").data
+    assert b"tiny star" in detail and b"private-reporter@example.test" in detail
+    assert client.post("/review/claims/1",data={"csrf_token":csrf,"action":"approve","message":"Collect at the demo desk."}).status_code == 303
+    assert store.get_item(item_id)["recovery_status"] == "Awaiting collection"
+    assert store.get_item(item_id)["status"] == "Open"
+    assert client.post("/review/claims/1",data={"csrf_token":csrf,"action":"collect","handover":"yes","verification":"Described hidden details correctly"}).status_code == 303
     assert store.get_item(item_id)["status"] == "Returned"
-    assert [claim["status"] for claim in store.list_claims()] == ["Rejected", "Approved"]
-    assert client.post("/review/claims/2", data={"csrf_token": csrf, "action": "approve"}).status_code == 302
-    assert store.get_item(item_id)["status"] == "Returned"
+    assert [claim["status"] for claim in store.list_claims()] == ["Rejected","Collected"]
     assert client.get(f"/items/{item_id}/claim").status_code == 404
     # A new app/store instance reads the same reports and review decisions.
     restarted = SQLiteStore(path)
@@ -105,12 +122,12 @@ def test_bad_input_and_csrf_rejected(tmp_path):
     assert len(store.list_items()) == 6
     exposed_contact = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Fictional item", description="Call 619-555-0123 to find this item.",
-        category="Other", item_type="Other", location="Library", report_date=date.today().isoformat()))
+        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat()))
     assert b"Keep email addresses and phone numbers out of public details" in exposed_contact.data
     assert len(store.list_items()) == 6
     compact_date = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Invalid date format", description="This fictional report has a compact date.",
-        category="Other", location="Library", report_date=date.today().strftime("%Y%m%d")))
+        category="Other", location="Library", report_date=campus_date().strftime("%Y%m%d")))
     assert compact_date.status_code == 200
     assert b"Choose a valid date" in compact_date.data
     assert len(store.list_items()) == 6
@@ -132,7 +149,7 @@ def test_lost_report_and_rejected_claim_survive_restart(tmp_path):
     response = client.post("/items/new", data=dict(
         csrf_token=csrf, kind="Lost", title="Purple pencil pouch",
         description="Small canvas pouch with a silver zipper.",
-        category="Other", item_type="Other", location="Library", report_date=date.today().isoformat(),
+        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
     ), follow_redirects=True)
     assert response.status_code == 200
     lost_id = store.list_items({"q": "pencil pouch"})[0]["id"]
@@ -143,11 +160,11 @@ def test_lost_report_and_rejected_claim_survive_restart(tmp_path):
     assert client.post("/items/2/claim", data=dict(
         csrf_token=csrf, name="Fictional Student", contact="student@example.test",
         explanation="There is a white scratch on the inside of the case.",
-    )).status_code == 302
+    )).status_code == 303
     claim_id = store.list_claims()[0]["id"]
     assert client.post(f"/review/claims/{claim_id}", data={
         "csrf_token": csrf, "action": "reject",
-    }).status_code == 302
+    }).status_code == 303
     restarted = SQLiteStore(path)
     assert restarted.get_item(lost_id)["title"] == "Purple pencil pouch"
     assert restarted.get_item(2)["status"] == "Open"
@@ -203,27 +220,21 @@ def test_database_constraints_and_repeatable_setup(tmp_path):
                 VALUES (1, 1, 1, 'Invalid item', 'This report has an invalid date.',
                         'Found', '2026-02-30')
             """)
-    csrf = token(client)
-    claim = dict(csrf_token=csrf, name="Demo Student", contact="demo@example.test",
-                 explanation="A small silver mark is inside the case.")
-    client.post("/items/2/claim", data=claim)
-    client.post("/items/2/claim", data={**claim, "name": "Second Student", "contact": "second@example.test"})
+    store.submit_claim(2,dict(name="Demo Student",contact="demo@example.test",
+                              explanation="A small silver mark is inside the case."))
+    store.submit_claim(2,dict(name="Second Student",contact="second@example.test",
+                              explanation="A small star is scratched inside the case."))
+    assert store.review_claim(1,"approve")
+    assert not store.review_claim(2,"approve")
+    assert change_claim(store, 1, "collect", "Described hidden details correctly")
     with closing(connect(path)) as connection:
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("UPDATE items SET kind = 'Lost' WHERE id = 2")
-        connection.execute("UPDATE claims SET status = 'Approved' WHERE id = 1")
         assert connection.execute("SELECT status FROM items WHERE id = 2").fetchone()[0] == "Returned"
-        assert connection.execute("SELECT status FROM claims WHERE id = 2").fetchone()[0] == "Rejected"
-        with pytest.raises(sqlite3.IntegrityError):
-            connection.execute("UPDATE claims SET status = 'Approved' WHERE id = 2")
-        with pytest.raises(sqlite3.IntegrityError):
-            connection.execute("UPDATE claims SET item_id = 4 WHERE id = 1")
-        with pytest.raises(sqlite3.IntegrityError):
-            connection.execute("DELETE FROM claims WHERE id = 1")
-        with pytest.raises(sqlite3.IntegrityError):
-            connection.execute("UPDATE items SET status = 'Open' WHERE id = 2")
-        with pytest.raises(sqlite3.IntegrityError):
-            connection.execute("""
-                INSERT INTO claims(item_id, claimant_id, explanation)
-                VALUES (2, 1, 'A returned item cannot be claimed.')
-            """)
+        assert connection.execute("SELECT stage FROM claims WHERE id = 2").fetchone()[0] == "Rejected"
+        for sql in ("UPDATE claims SET item_id = 4 WHERE id = 1",
+                    "DELETE FROM claims WHERE id = 1",
+                    "UPDATE items SET status = 'Open' WHERE id = 2",
+                    "INSERT INTO claims(item_id, claimant_id, explanation) VALUES (2,1,'A returned item cannot be claimed.')"):
+            with pytest.raises(sqlite3.IntegrityError):
+                connection.execute(sql)

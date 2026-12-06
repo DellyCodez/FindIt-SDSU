@@ -1,7 +1,6 @@
 """Actual image upload, processing, gallery, and migration checks."""
 
 from contextlib import closing
-from datetime import date
 from io import BytesIO
 import sqlite3
 
@@ -9,7 +8,10 @@ from PIL import Image
 import pytest
 
 from app import create_app
+from app.campus import campus_date
 from app.init_db import initialize_database
+from app.legacy_test_fixture import remove_phase_two
+from app.test_support import signed_in
 from app.storage import SQLiteStore, connect
 
 
@@ -23,14 +25,14 @@ def picture(format="PNG", color="red"):
 def form(csrf, files):
     return dict(csrf_token=csrf, kind="Found", title="Fictional red bottle",
                 description="A red bottle with a small crescent sticker.",
-                category="Drinkware", item_type="Water Bottle", location="Library", report_date=date.today().isoformat(),
+                category="Drinkware", item_type="Water Bottle", location="Library", report_date=campus_date().isoformat(),
                 photos=files)
 
 
 def setup(tmp_path):
     path = initialize_database(tmp_path / "demo.sqlite3")
     store = SQLiteStore(path)
-    client = create_app(store).test_client()
+    client = signed_in(create_app(store).test_client(), store)
     client.get("/")
     with client.session_transaction() as session:
         csrf = session["csrf_token"]
@@ -117,7 +119,7 @@ def test_photo_relationship_constraints_and_repeatable_setup(tmp_path):
     store, _, _ = setup(tmp_path)
     initialize_database(store.path)
     with closing(connect(store.path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         with pytest.raises(sqlite3.IntegrityError):
@@ -147,6 +149,7 @@ def test_v4_upgrade_preserves_uploaded_photos_and_claims(tmp_path):
     before_photos = store.list_photos(item["id"])
     with closing(connect(store.path)) as connection:
         before_claims = [tuple(row) for row in connection.execute("SELECT * FROM claims ORDER BY id")]
+        remove_phase_two(connection)
         connection.execute("ALTER TABLE items DROP COLUMN contact_email")
         connection.execute("ALTER TABLE items DROP COLUMN distinguishing_features")
         connection.execute("PRAGMA user_version = 4")
@@ -155,7 +158,7 @@ def test_v4_upgrade_preserves_uploaded_photos_and_claims(tmp_path):
     assert upgraded.list_photos(item["id"]) == before_photos
     assert (upgraded.upload_dir / upgraded.get_photo(before_photos[0]["id"])["file_name"]).is_file()
     with closing(connect(store.path)) as connection:
-        assert [tuple(row) for row in connection.execute("SELECT * FROM claims ORDER BY id")] == before_claims
+        assert [tuple(row)[:6] for row in connection.execute("SELECT * FROM claims ORDER BY id")] == [row[:6] for row in before_claims]
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     initialize_database(store.path)
     assert len(upgraded.list_photos(item["id"])) == 1

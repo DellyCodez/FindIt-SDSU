@@ -1,0 +1,2 @@
+# Keep the published release archive out of subsequent source archives.
+app/static/docs/findit-sdsu-phase2-source.zip export-ignore

@@ -1,43 +1,68 @@
-<!doctype html>
-<html lang="en">
+{% from '_icons.html' import icon, logo %}
+<!doctype html><html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#faf7f2">
-  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f5f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141312" media="(prefers-color-scheme: dark)">
+  <script src="{{ url_for('static',filename='theme-init.js') }}"></script>
+  <link rel="icon" href="{{ url_for('static',filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='styles.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='workspace.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='product.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='editorial.css') }}">
+  {% block head %}{% endblock %}
+  <script defer src="{{ url_for('static',filename='site.js') }}"></script>
   <title>{% block title %}FindIt SDSU{% endblock %}</title>
-  <meta name="description" content="Search lost and found reports near SDSU, report an item, and follow possible matches.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-  <script defer src="{{ url_for('static', filename='site.js') }}"></script>
+  <meta name="description" content="Search for lost property, report an item, and find SDSU campus desks.">
 </head>
-<body>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
-    <div class="container nav-wrap">
-      <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home"><span class="pin-mark" aria-hidden="true"><span></span></span><span>FindIt <strong>SDSU</strong></span></a>
-      <nav class="main-nav" id="main-nav" aria-label="Main navigation">
-        <a href="{{ url_for('home') }}" {% if request.endpoint == 'home' %}aria-current="page"{% endif %}>Home</a>
-        <a href="{{ url_for('items') }}" {% if request.endpoint == 'items' %}aria-current="page"{% endif %}>Browse Items</a>
-        <a href="{{ url_for('product') }}" {% if request.endpoint == 'product' %}aria-current="page"{% endif %}>How It Works</a>
-        <a href="{{ url_for('about') }}" {% if request.endpoint == 'about' %}aria-current="page"{% endif %}>About</a>
-        <a href="{{ url_for('blog') }}" {% if request.endpoint == 'blog' %}aria-current="page"{% endif %}>Blog</a>
-      </nav>
-      <a class="button button-primary nav-report" href="{{ url_for('new_item') }}">Report an item <span aria-hidden="true">↗</span></a>
-      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="main-nav" aria-label="Open menu"><span></span><span></span><span></span></button>
+<body class="{{ 'staff-shell' if staff_surface else '' }}">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><div class="container nav-wrap">
+  <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home">{{ logo(34) }}<span class="wordmark">Find<em>It</em><small>SDSU</small></span></a>
+  <nav class="main-nav" aria-label="Main navigation" data-nav>
+    <span class="nav-glide" aria-hidden="true"></span>
+    <div class="nav-item" data-menu>
+      <button class="nav-link" type="button" aria-expanded="false" aria-controls="browse-menu" {% if request.endpoint in ['items','demo_comparisons'] %}data-current{% endif %}>Browse {{ icon('chevron',14) }}</button>
+      <div class="nav-panel" id="browse-menu">
+        <ul>
+          {% for href,glyph,title,text in [
+            (url_for('items',kind='Found'),'box','Found items','Turned in at a desk or picked up by someone'),
+            (url_for('items',kind='Lost'),'search','Lost items','Things people are still looking for'),
+            (url_for('items'),'grid','All reports','Search by item, place, date or category')] %}
+          <li><a href="{{ href }}">{{ icon(glyph,18) }}<span><strong>{{ title }}</strong><small>{{ text }}</small></span></a></li>
+          {% endfor %}
+          {% if demo_mode %}<li><a href="{{ url_for('demo_comparisons') }}">{{ icon('check',18) }}<span><strong>Matched pairs</strong><small>Lost and found reports that line up</small></span></a></li>{% endif %}
+        </ul>
+      </div>
     </div>
-  </header>
-  <main id="main">
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}<div class="container flash-stack" role="status">{% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}
-    {% endwith %}
-    {% block content %}{% endblock %}
-  </main>
-  <footer class="site-footer">
-    <div class="container footer-top">
-      <div><a class="brand footer-brand" href="{{ url_for('home') }}"><span class="pin-mark" aria-hidden="true"><span></span></span><span>FindIt <strong>SDSU</strong></span></a><p>A clearer way back to what matters.</p></div>
-      <div class="footer-links"><a href="{{ url_for('items') }}">Browse</a><a href="{{ url_for('new_item') }}">Report an item</a><a href="{{ url_for('product') }}">How it works</a><a href="{{ url_for('about') }}">About</a><a href="{{ url_for('blog') }}">Blog</a><a href="{{ url_for('resources') }}">Project resources</a></div>
-    </div>
-    <div class="container footer-bottom"><span>Independent student project; not an official SDSU service. Sample reports are fictional.</span><span>© {{ today[:4] }} FindIt SDSU</span></div>
-  </footer>
-</body>
-</html>
+    {% for endpoint,label in [('campus_locations','Campus directory'),('product','How it works')] %}
+    <a class="nav-link" href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page" data-current{% endif %}>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="nav-actions">
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark theme" title="Switch theme"><span class="theme-icon-dark">{{ icon('moon',19) }}</span><span class="theme-icon-light">{{ icon('sun',19) }}</span></button>
+    {% if not (staff_surface and staff) %}
+    {% if member %}
+      <a class="notice-link" href="{{ url_for('member_home',panel='notifications') }}" aria-label="Notifications{% if unread_count %}, {{ unread_count }} unread{% endif %}">{{ icon('bell',20) }}{% if unread_count %}<span>{{ unread_count }}</span>{% endif %}</a>
+      <a class="nav-account" href="{{ url_for('member_home') }}"><span class="nav-account-prefix">My </span>workspace</a>
+    {% elif staff %}<a class="nav-account" href="{{ url_for('admin_dashboard') }}">Staff workspace</a>
+    {% else %}<a class="nav-account" href="{{ url_for('sign_in') }}">Sign in</a>{% endif %}
+    {% endif %}
+    <a class="button button-primary nav-report" href="{{ url_for('new_item') }}" aria-label="Report an item">{{ icon('plus',17) }} <span class="nav-report-label">Report<span class="wide-label"> item</span></span></a>
+  </div>
+</div></header>
+<main id="main" tabindex="-1">
+  {% with messages=get_flashed_messages(with_categories=true) %}{% if messages %}<div class="container flash-stack" role="status">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer"><div class="container footer-top">
+  <div><a class="brand" href="{{ url_for('home') }}">{{ logo(30) }}<span class="wordmark">Find<em>It</em><small>SDSU</small></span></a><p>Lost and found for the San Diego State campus.</p></div>
+  <nav class="footer-links" aria-label="Footer">
+    <a href="{{ url_for('items') }}">Browse items</a><a href="{{ url_for('campus_locations') }}">Campus directory</a>
+    <a href="{{ url_for('track_claim') }}">Track with a code</a><a href="{{ url_for('about') }}">About</a>
+    <a href="{{ url_for('resources') }}">Project documents</a><a href="{{ url_for('blog') }}">Blog</a>
+    <a href="{{ url_for('admin_dashboard') }}">Staff sign in</a>
+  </nav>
+</div><div class="container footer-bottom">FindIt is not an official SDSU service. For items held by a campus office, contact that office directly.</div></footer>
+</body></html>

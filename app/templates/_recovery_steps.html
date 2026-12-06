@@ -1,0 +1,23 @@
+{% macro progress(current, compact=false) %}
+{% if current in ['Submitted','In review','Information requested','Awaiting collection','Collected'] %}
+{% set phase={'Submitted':1,'In review':2,'Information requested':2,'Awaiting collection':3,'Collected':4}[current] %}
+<ol class="claim-progress {{ 'compact-progress' if compact else '' }}" aria-label="Recovery progress">
+  {% for label in ['Submitted','Review','Awaiting collection','Collected'] %}
+  <li class="{{ 'step-done' if loop.index < phase else '' }}" {% if loop.index==phase %}aria-current="step"{% endif %}><span aria-hidden="true">{{ '✓' if loop.index < phase else loop.index }}</span>{{ label }}</li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% endmacro %}
+
+{% macro next_action(stage) %}
+{{ {
+  'Submitted':'A reviewer will check your ownership details.',
+  'In review':'Watch for a private question or a pickup decision.',
+  'Information requested':'Reply to the reviewer so they can continue.',
+  'Awaiting collection':'Open your claim for the pickup instructions.',
+  'Collected':'The physical handover has been recorded.',
+  'Rejected':'Open the claim to read the reviewer’s decision.',
+  'Withdrawn':'You withdrew this claim.',
+  'Legacy returned':'This claim was closed in an earlier version.'
+}.get(stage,'Open the claim for details.') }}
+{% endmacro %}

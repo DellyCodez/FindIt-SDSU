@@ -1,9 +1,22 @@
 {% extends 'base.html' %}
-{% block title %}About — FindIt SDSU{% endblock %}
+{% block title %}About the team | FindIt SDSU{% endblock %}
 {% block content %}
-<section class="page-intro story-intro"><div class="container"><p class="eyebrow">Why FindIt exists</p><h1>Good things deserve<br>a way back.</h1><p>Lost and found works best when the right details meet in the same place. We built FindIt to make that easier.</p></div></section>
-<section class="story-section"><div class="container story-grid"><div><p class="eyebrow">Our mission</p><h2>One item. Too many places to look.</h2></div><div><p>A bottle left at the library might be mentioned in a group chat. Its owner might search somewhere else entirely. A color, a date, and a small mark could connect those stories, if they are easy to compare.</p><p>FindIt brings scattered reports into one searchable place, so students can share what they know and compare possible matches.</p><a class="text-link" href="{{ url_for('items') }}">Explore the reports <span aria-hidden="true">↗</span></a></div></div></section>
-<section class="story-section vision-section"><div class="container story-grid"><div><p class="eyebrow">Our vision</p><h2>A clearer way back.</h2></div><div><p>We want reconnecting people with lost belongings to feel simple and accessible. Structured reports make important details easier to find; possible matches help people follow a lead; private claims give the review team a careful next step.</p></div></div></section>
-<section class="team-section"><div class="container"><div class="section-heading"><div><p class="eyebrow">Meet the team</p><h2>Built with care for the details.</h2></div><p class="section-caption">Three collaborators, one working product.</p></div><div class="team-grid"><article class="team-card"><div class="team-monogram" aria-hidden="true">AH</div><p class="role">Application &amp; Database Development</p><h3>Alexander Hills</h3><p>Develops the Flask application and SQLite integration, including reports, photo uploads, search, matching, and claims.</p></article><article class="team-card"><div class="team-monogram" aria-hidden="true">AT</div><p class="role">Database Design &amp; Quality Assurance</p><h3>Andy Thai</h3><p>Supports database design and ER diagrams, reviews SQL, and tests data integrity and application behavior.</p></article><article class="team-card"><div class="team-monogram" aria-hidden="true">SS</div><p class="role">Documentation &amp; Presentation</p><h3>Samueel Shadi</h3><p>Explains the product through documentation, technical reports, presentation materials, and project resources.</p></article></div></div></section>
-<section class="home-cta"><div class="container"><div><p class="eyebrow">Have something to share?</p><h2>Help a story find its ending.</h2></div><a class="button button-light" href="{{ url_for('new_item') }}">Report an item <span aria-hidden="true">↗</span></a></div></section>
+<section class="page-intro"><div class="container"><h1>About FindIt SDSU</h1><p>We're three SDSU students. FindIt is a made-up company we created for our CS 514 database course, and this site is the project.</p></div></section>
+<div class="container editorial">
+  <section class="editorial-piece"><h2>Why we built it</h2><div>
+    <p>Losing something on campus is annoying, and finding out where it ended up is worse. It might be at the Student Union desk, at the library, with campus police, or still sitting on a bench. We wanted one board where the person who lost something and the person who found it can both look.</p>
+    <p>We also didn't want people posting their phone numbers or proof of ownership for everyone to see. So the public board only shows what helps you recognize an item. The private stuff, like how you prove it's yours, only goes to a reviewer.</p>
+  </div></section>
+  <section class="editorial-piece"><h2>The team</h2>
+    <dl class="editorial-names">
+      <dt>Alexander Hills</dt><dd>Built most of the app, hooked it up to SQLite, designed the interface and handled deployment.</dd>
+      <dt>Andy Thai</dt><dd>Database design, the ER model, and independent SQL and CI testing.</dd>
+      <dt>Samuel Shadi</dt><dd>Technical writing, checking that the setup steps actually work, and the presentation.</dd>
+    </dl>
+  </section>
+  <section class="editorial-piece"><h2>If we kept going</h2><div>
+    <p>The next things we'd want are checking that people really are SDSU students, getting a real campus desk on board, and agreeing on how pickups would work with them. Honestly, a small pilot with one desk would tell us which of those matters most.</p>
+    <a class="text-link" href="{{ url_for('resources') }}">See the Phase 2 deliverables</a>
+  </div></section>
+</div>
 {% endblock %}

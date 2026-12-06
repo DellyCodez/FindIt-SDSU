@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Inventory | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content">
+<header class="work-heading"><div><h1>Inventory</h1><p>Find items with recorded physical custody. Use Reports to receive an existing found item.</p></div><a class="button button-primary" href="{{ url_for('new_item',kind='Found') }}">Log found property</a></header>
+<form method="get" class="date-controls"><label>Search inventory<input name="q" type="search" maxlength="120" value="{{ query }}" placeholder="Item, reference, shelf"></label><label>Status<select name="state"><option value="">All statuses</option>{% for value in ['In custody','Collected','Archived'] %}<option {% if state==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label><label>Sort<select name="sort"><option value="newest">Newest received</option><option value="oldest" {% if sort=='oldest' %}selected{% endif %}>Oldest received</option></select></label><button class="button button-outline" type="submit">Apply filters</button></form>
+{% if records %}<div class="scroll-table responsive-table"><table class="workspace-table"><thead><tr><th scope="col">Item &amp; reference</th><th scope="col">Custody location</th><th scope="col">Status</th><th scope="col">Received</th><th scope="col">Record</th></tr></thead><tbody>
+{% for row in records %}<tr><td data-label="Item">{{ row.title }}<small>INV-{{ '%06d'|format(row.item_id) }} · {{ row.category }}</small></td><td data-label="Custody location">{{ row.location }}<small>{{ row.storage }}</small></td><td data-label="Status"><span class="stage">{{ 'Archived' if row.archived_at else 'Collected' if row.status=='Returned' else 'In custody' }}</span></td><td data-label="Received">{{ row.received_at[:10] }}</td><td data-label="Record"><a href="{{ url_for('inventory_item',item_id=row.item_id) }}">Open record</a></td></tr>{% endfor %}</tbody></table></div>
+{% else %}<div class="empty-state"><h2>No inventory entries</h2><p>Adjust the filter or receive a found report into inventory.</p><a href="{{ url_for('moderation_items',kind='Found') }}">Find a found report</a></div>{% endif %}
+{% include '_pagination.html' %}
+</div></div>{% endblock %}

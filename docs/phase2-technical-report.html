@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FindIt SDSU - Phase 2 Final Technical Report</title>
+<style>
+@page { size: Letter; margin: 0.9in 0.95in 0.85in; }
+body { margin: 0; color: #000; font: 11pt/1.4 Arial, Helvetica, sans-serif; }
+.doc { max-width: 6.6in; margin: 0 auto; }
+h1 { margin: 0 0 4px; color: #b5121b; font-size: 26pt; font-weight: 700; }
+.subtitle { margin: 0 0 14px; font-size: 16pt; }
+.meta p { margin: 0 0 7px; }
+h2 { margin: 22px 0 8px; color: #b5121b; font-size: 15pt; font-weight: 700; break-after: avoid; }
+h3 { margin: 14px 0 5px; font-size: 11pt; font-weight: 700; break-after: avoid; }
+p { margin: 0 0 9px; }
+ul, ol { margin: 0 0 10px; padding-left: 22px; }
+li { margin-bottom: 4px; }
+a { color: #1155cc; }
+code { font: 10pt "Courier New", Courier, monospace; }
+pre { margin: 4px 0 10px; font: 9.5pt/1.3 "Courier New", Courier, monospace; color: #333; white-space: pre-wrap; break-inside: avoid; }
+table { width: 100%; margin: 6px 0 12px; border-collapse: collapse; font-size: 9.5pt; break-inside: avoid; }
+th, td { padding: 4px 6px; border: 1px solid #999; text-align: left; vertical-align: top; }
+th { background: #eee; }
+td.num { text-align: right; }
+figure { margin: 10px 0 14px; break-inside: avoid; }
+figure img { display: block; max-width: 100%; border: 1px solid #ccc; }
+.pair { display: flex; gap: 16px; align-items: flex-start; break-inside: avoid; }
+.pair figure { flex: 1; margin-top: 0; }
+figure.phone-shot { float: right; width: 2.1in; margin: 0 0 10px 18px; }
+.clear { clear: both; }
+figcaption { margin-top: 4px; font-size: 9.5pt; font-style: italic; }
+.plan { font-size: 9pt; color: #444; }
+.small { font-size: 9.5pt; }
+</style>
+</head>
+<body>
+<div class="doc">
+
+<h1>FindIt SDSU</h1>
+<p class="subtitle">Phase 2 · Final Technical Report</p>
+<div class="meta">
+<p>Alexander Hills · Andy Thai · Samuel Shadi</p>
+<p>December 2026 | CS 514 Database Theory and Implementation</p>
+<p>Live site: <a href="https://finditsdsu.pythonanywhere.com/">https://finditsdsu.pythonanywhere.com/</a></p>
+<p>Source code: <a href="https://github.com/DellyCodez/FindIt-SDSU">https://github.com/DellyCodez/FindIt-SDSU</a></p>
+</div>
+
+<h2>1. What changed since Phase 1</h2>
+<p>In Phase 1, FindIt SDSU was a simple board. Anyone could post a lost or found item, search the reports, see possible matches and send a claim. One admin password controlled the review pages. It worked, but once we used it for a while the gaps were obvious. You could not keep track of your own reports, and "approved" did not actually mean the person had their item back yet.</p>
+<p>So for Phase 2 we focused on what happens after a match. Students now have accounts and a workspace where they can see their reports, claims and alerts. A claim moves through stages (submitted, in review, awaiting collection, collected) instead of jumping straight to approved. Staff have their own accounts and can log items that are physically at a campus desk. We also replaced the old substring search with SQLite's FTS5 full-text search.</p>
+<p>Most of this work happened in the database. The schema went from version 8 with seven tables to version 11 with 21 tables. A lot of the new rules, like which claim stage can follow which, are enforced by triggers and constraints in SQLite and not only in Python.</p>
+
+<h2>2. What we added in Phase 2</h2>
+<ul>
+<li><strong>Accounts.</strong> Students sign up with a name, email and password. Staff accounts are created with a command line script. Passwords are stored as scrypt hashes.</li>
+<li><strong>Student workspace.</strong> One page with your lost and found reports, your claims and where each one stands, saved items, saved searches and notifications.</li>
+<li><strong>Claim stages.</strong> A claim can be Submitted, In review, Information requested, Awaiting collection, Collected, Rejected or Withdrawn. Every stage change is saved in a history table.</li>
+<li><strong>Handover records.</strong> A claim only counts as Collected after staff record that the item was actually handed over and how the owner proved it was theirs.</li>
+<li><strong>Claim messages.</strong> Students and the review team can message each other on an open claim, for example to arrange pickup.</li>
+<li><strong>Desk inventory.</strong> Staff can log which desk and shelf a found item is stored on, and every move is recorded.</li>
+<li><strong>Notifications.</strong> Students get an alert when a claim changes stage, when a new report looks like a match, or when something new fits a saved search.</li>
+<li><strong>Full-text search.</strong> Search uses an FTS5 index that triggers keep up to date. Results are ranked with bm25.</li>
+<li><strong>Comparison page.</strong> Two reports can be compared side by side, with the details that match and the ones that don't.</li>
+<li><strong>Light and dark theme.</strong> The site follows the device setting and has a toggle in the header.</li>
+</ul>
+
+<h2>3. Responding to the Phase 1 feedback</h2>
+<p>After our Phase 1 presentation, classmates and our TA left feedback on the course discussion board. We went through every comment and either built what they asked for or checked that Phase 2 already covered it.</p>
+<p><strong>Two white AirPods lost in the same place.</strong> Our TA asked what happens if two different pairs of white AirPods are lost in the same building and both get reported. This was the hardest question, because the two lost reports really do look the same. Brand, model, color, place and date all match, so the matching code suggests both of them for the found pair, and it should. A match only means "these look alike". It never decides who the owner is.</p>
+<p>Asking owners for a serial number doesn't work: most people don't know theirs, and a black water bottle doesn't even have one. So we built something anyone can do from memory:</p>
+<ul>
+<li><strong>Hidden questions.</strong> Whoever holds the found item, either the finder on the report form or desk staff on the inventory page, picks up to three questions from a fixed list and writes down what they see. The questions are everyday ones: what is inside it or clipped to it, what is on the outside (stickers, writing, scratches, dents), what color the case or lid is, what is missing or broken, where exactly it was left, and what was with it. The answers are stored in the new <code>item_checks</code> table and are never shown to claimants or on the public report.</li>
+<li><strong>Blind answers, one try.</strong> The claim form shows the questions without the answers. Each claimant answers from memory, and the answers go into <code>claim_answers</code>. Each account gets one try per item, so nobody can keep guessing. Once anyone has answered, triggers stop the questions from being changed.</li>
+<li><strong>Side-by-side review.</strong> The staff review page shows each answer next to what is written on the item, highlights the words they share, and gives a score such as "2 of 2 answers match". When several people claim the same item, every claim is listed with its score. If two claims score the same, the page tells staff to check in person.</li>
+<li><strong>In-person check and handover.</strong> Earbuds, phones and laptops have to connect to or unlock with the owner's own device, and an older photo of the item settles most other cases. At pickup, staff must record how ownership was proven ("Described hidden details correctly", "Paired or unlocked with their own device", "Showed an earlier photo of it" or "Serial number or receipt matched"). A trigger refuses a handover without one. Only one claim can reserve an item (the <code>one_reserved_claim</code> index in section 6). When it is collected, the other claims are rejected automatically and the other lost report stays open.</li>
+<li><strong>When nothing tells them apart.</strong> If two items really are identical and both people answer equally well, staff keep the item. Both people did lose one, so the second item is probably still out there, and both lost reports stay open for matching.</li>
+</ul>
+<p>The demo database has two cases like this. In the first, two students lose white AirPods Pro in Love Library on the same day and one pair is turned in. The desk noted a Padres sticker, a loose lid hinge and where it was left. One student's answers match all three, and the other student's match none. In the second, two students lose the same black bottle at the gym. The desk noted that it is half full of iced coffee and dented at the bottom. Only one student answers "coffee" and "dent".</p>
+<p><strong>Other suggestions.</strong> Several classmates asked for accounts so students can edit their reports, track their claims and get updates. Phase 2 added all of that. Another asked how we check that a claimant is the real owner, which the steps above answer. One asked for filters by category, location and date, which Browse now has. Someone asked for more sample reports, so the demo has 46. Another suggested chat between staff and students, so each claim now has a message thread. One classmate asked to be told when an item is dropped off at a desk and suggested a campus map. Students now get a notification when staff check in an item they claimed or one that matches their report, and the campus directory links each office to map directions.</p>
+
+<h2>4. How the application is built</h2>
+<p>We kept the same stack as Phase 1: Python 3.12, Flask, Jinja templates, SQLite, Pillow for photos, and plain CSS and JavaScript. We did not add a front-end framework. Every page is rendered on the server, so searching, filtering and all the forms still work without JavaScript.</p>
+<h3>Where the main code lives</h3>
+<p><code>app/__init__.py</code> has the public routes (browsing, reporting, item pages, comparisons, claims) and the moderation pages. Sign in, the student workspace, staff claim review and the inventory pages are in <code>app/portal.py</code>, with the workspace logic in <code>app/workspace.py</code>.</p>
+<p>All SQL still goes through <code>app/storage.py</code>. The <code>SQLiteStore</code> class opens connections with foreign keys turned on, runs parameterized queries, and wraps related writes in transactions. Keeping the SQL in one place helped a lot in Phase 2, because the new features touch the same tables from several pages.</p>
+<p>The schema is in <code>database/schema.sql</code>, and every change since Phase 1 is a numbered migration in <code>database/migrations/</code>. Running <code>python -m app.init_db</code> upgrades an older database in place, so the Phase 1 reports were kept when we moved to version 11. Old Phase 1 approvals became a stage called "Legacy returned" so their history still makes sense.</p>
+
+<h2>5. Database tables and relationships</h2>
+<p>Figure 1 shows the 21 tables and their 36 foreign keys. We generated it from SQLite's <code>PRAGMA foreign_key_list</code> output for the running database, so it matches the real schema. Tables on the left are referenced by the tables to their right. Dashed lines are optional foreign keys (the column can be NULL).</p>
+<figure><img src="../app/static/project/phase2/er-diagram.svg" alt="ER diagram of the 21 FindIt tables and their foreign keys"><figcaption>Figure 1. ER diagram for schema version 11. PK marks a primary key and FK a foreign key.</figcaption></figure>
+<h3>What the new tables are for</h3>
+<p><strong>accounts</strong> holds logins: name, email (unique, case-insensitive), password hash and a role that has to be <code>member</code> or <code>staff</code>. We kept the Phase 1 <strong>users</strong> table separate. Those rows are just contact details from old reports, and we did not want to turn them into logins nobody signed up for.</p>
+<p><strong>claims</strong> got new columns: the claimant's account, an optional link to the claimant's own lost report, the current stage and collection instructions. <strong>claim_events</strong> keeps one row for every stage change, with who made it and an optional note. <strong>recoveries</strong> records the actual handover, either through a claim or because the owner found the item on their own.</p>
+<p><strong>inventory</strong> has one row per found item that is physically at a desk: location, shelf, condition and who received it. <strong>inventory_events</strong> logs when the item was received, moved, collected or archived.</p>
+<p><strong>claim_messages</strong> (added in migration 011) holds the conversation between a claimant and the review team, one row per message with its author. A trigger refuses new messages once a claim is closed, and another trigger sends the claimant a notification when staff write. The same migration added a <code>verification</code> column to <strong>recoveries</strong>, so every handover records how ownership was proven.</p>
+<p><strong>item_checks</strong> and <strong>claim_answers</strong> (also migration 011) hold the hidden questions about a found item and each claimant's blind answers. An item has at most three questions, and <code>(item_id, position)</code> is unique. <code>claim_answers</code> uses <code>(claim_id, check_id)</code> as its primary key, so each question is answered once per claim, and a trigger checks that the question belongs to the item being claimed. Two more triggers freeze the questions once anyone has answered them, and another only allows questions on found items.</p>
+<p><strong>notifications</strong>, <strong>saved_items</strong> and <strong>saved_searches</strong> all belong to an account. Notifications have a <code>dedupe</code> key so the same alert is never created twice.</p>
+<p>From Phase 1 we kept <strong>items</strong>, <strong>item_photos</strong>, <strong>categories</strong>, <strong>locations</strong> and <strong>submission_attempts</strong>. Migration 009 also added <strong>claim_receipts</strong> (private tracking codes for guest claims), <strong>report_deduplication</strong> (stops the same report from being sent twice within 15 minutes) and <strong>moderation_events</strong> (a log of hide and restore actions).</p>
+<h3>Normalization</h3>
+<p>Categories, locations and accounts are stored once and referenced by ID. Renaming a building changes one row in <code>locations</code>, and every report that points at it shows the new name. Photos, claims, stage history and inventory moves are all one-to-many, so they have their own tables instead of extra columns on <code>items</code>. As far as we can tell the tables are in third normal form: every non-key column depends only on its table's key.</p>
+<p>We did keep two pieces of derived data on purpose. <code>items.status</code> (Open or Returned) could be worked out from the claims, but browsing filters on it all the time, so we store it and let triggers keep it correct. The FTS5 index also copies text from <code>items</code>. Triggers update it on every insert, update and delete, and when a category or location is renamed.</p>
+<p>We also added three views. <code>report_dimensions</code> joins reports to their category and location names for the staff analytics. <code>report_search_content</code> is what the FTS5 index is rebuilt from. <code>report_2_status</code> works out one recovery status for each report using correlated subqueries on <code>claims</code>.</p>
+
+<h2>6. Keeping claim and recovery data correct</h2>
+<p>The most important rule from Phase 1 was that an item can never be approved for two people. That rule is still there, but now it covers more stages. A partial unique index only allows one claim per found item to be in Awaiting collection, Collected or Legacy returned:</p>
+<pre>CREATE UNIQUE INDEX one_reserved_claim
+ON claims(item_id) WHERE stage IN ('Awaiting collection', 'Collected', 'Legacy returned');</pre>
+<p>Two more partial indexes work the same way. <code>one_reserved_lost_report</code> allows only one active claim against a student's own lost report, and <code>one_active_claim_per_account</code> stops one account from having two open claims on the same item.</p>
+<h3>Allowed stage changes</h3>
+<p>The trigger <code>claim_v2_transition</code> lists every stage change that is allowed and refuses everything else. For example, a claim can only move to Awaiting collection if staff wrote collection instructions and the found item is still open and visible. It can only become Collected if there is a matching row in <code>recoveries</code>. Other triggers refuse a handover that does not match an eligible claim, stop a collected item from being edited, and stop a claim that reached collection from being deleted.</p>
+<h3>Testing the rules against the database directly</h3>
+<p>We wanted these rules to hold even if the Python code has a bug, so we tried writing bad data straight into SQLite. We did this on an in-memory copy of the demo database so the real records were not touched. Every statement in Table 1 was refused by SQLite itself, and the row was unchanged afterwards.</p>
+<table>
+<thead><tr><th>Rule</th><th>Statement we tried</th><th>What SQLite said</th></tr></thead>
+<tbody>
+<tr><td>Trigger <code>claim_v2_transition</code></td><td><code>UPDATE claims SET stage = 'Collected' WHERE id = 1;</code></td><td>invalid claim transition</td></tr>
+<tr><td>CHECK on <code>items.report_date</code></td><td><code>UPDATE items SET report_date = '2026-02-30' WHERE id = 1;</code></td><td>CHECK constraint failed (February 30 is not a real date)</td></tr>
+<tr><td>Foreign key <code>items.location_id</code></td><td><code>UPDATE items SET location_id = 999999 WHERE id = 1;</code></td><td>FOREIGN KEY constraint failed</td></tr>
+<tr><td>Trigger <code>claim_recovery_immutable</code></td><td><code>DELETE FROM claims WHERE id = 3;</code></td><td>an approved claim cannot be deleted</td></tr>
+</tbody>
+</table>
+<p class="small"><em>Table 1. Invalid writes refused by the database.</em></p>
+<h3>Transactions</h3>
+<p>When staff change a claim's stage, the app writes the history row and updates the claim in one transaction, started with <code>BEGIN IMMEDIATE</code> so two reviewers cannot change the same claim at the same time. To show the rollback working, we ran a transaction where the second step is not allowed:</p>
+<pre>BEGIN;
+INSERT INTO claim_events (claim_id, stage, note)
+VALUES (1, 'In review', 'Staff opened the claim');
+UPDATE claims SET stage = 'Collected' WHERE id = 1;  -- refused by the trigger
+-- the app catches the error and runs ROLLBACK</pre>
+<p>Before the transaction the claim had 1 history row. After the INSERT it had 2. The UPDATE was refused with "invalid claim transition", and after the rollback the count was back to 1. Without the transaction we would have had a history row for a change that never happened.</p>
+
+<h2>7. SQL examples from the project</h2>
+<p>These six queries cover the main SQL topics from class. We ran each one on the demo database (40 fictional reports) and copied the results and SQLite's <code>EXPLAIN QUERY PLAN</code> output. Results are cut to the first few rows.</p>
+
+<h3>Which buildings collect the most found items? (JOIN, GROUP BY, COUNT)</h3>
+<pre>SELECT l.name AS building,
+       COUNT(*) AS found_items,
+       SUM(i.status = 'Open') AS still_waiting
+FROM items AS i
+JOIN locations AS l ON l.id = i.location_id
+WHERE i.kind = 'Found' AND i.visibility = 'Visible'
+GROUP BY l.id
+ORDER BY found_items DESC, building
+LIMIT 6;</pre>
+<table><thead><tr><th>building</th><th>found_items</th><th>still_waiting</th></tr></thead><tbody>
+<tr><td>Library</td><td class="num">5</td><td class="num">5</td></tr>
+<tr><td>Student Union</td><td class="num">5</td><td class="num">5</td></tr>
+<tr><td>Aztec Recreation Center</td><td class="num">3</td><td class="num">3</td></tr>
+<tr><td>Arts and Letters</td><td class="num">2</td><td class="num">2</td></tr>
+</tbody></table>
+<p class="plan">Plan: SEARCH i USING INDEX idx_items_browse_kind_status_date (visibility=? AND kind=?) · SEARCH l USING INTEGER PRIMARY KEY · TEMP B-TREE FOR GROUP BY</p>
+<p>Campus staff could use this to decide where a drop box would help the most.</p>
+
+<h3>Which categories are lost more than they are found? (aggregation with HAVING)</h3>
+<pre>SELECT c.name AS category,
+       SUM(i.kind = 'Lost')  AS lost,
+       SUM(i.kind = 'Found') AS found
+FROM items AS i
+JOIN categories AS c ON c.id = i.category_id
+WHERE i.visibility = 'Visible'
+GROUP BY c.id
+HAVING lost &gt; 0
+ORDER BY lost - found DESC, category;</pre>
+<table><thead><tr><th>category</th><th>lost</th><th>found</th></tr></thead><tbody>
+<tr><td>Accessories</td><td class="num">5</td><td class="num">3</td></tr>
+<tr><td>Bags</td><td class="num">3</td><td class="num">3</td></tr>
+<tr><td>Drinkware</td><td class="num">3</td><td class="num">4</td></tr>
+<tr><td>Electronics</td><td class="num">4</td><td class="num">5</td></tr>
+</tbody></table>
+
+<h3>Which lost reports have a found report that could be the same item? (self-join and date math)</h3>
+<pre>SELECT lost.title AS lost_report,
+       found.title AS found_report,
+       CAST(julianday(found.report_date) - julianday(lost.report_date) AS INTEGER) AS days_apart
+FROM items AS lost
+JOIN items AS found
+  ON found.kind = 'Found' AND found.status = 'Open'
+ AND found.category_id = lost.category_id
+ AND found.item_type IS lost.item_type
+ AND found.report_date BETWEEN lost.report_date AND date(lost.report_date, '+14 days')
+WHERE lost.kind = 'Lost' AND lost.resolution IS NULL
+  AND lost.visibility = 'Visible' AND found.visibility = 'Visible'
+ORDER BY days_apart, lost_report
+LIMIT 6;</pre>
+<table><thead><tr><th>lost_report</th><th>found_report</th><th>days_apart</th></tr></thead><tbody>
+<tr><td>Red trail bottle</td><td>Pink trail bottle with black lid</td><td class="num">0</td></tr>
+<tr><td>Sage insulated water bottle</td><td>Pink trail bottle with black lid</td><td class="num">0</td></tr>
+<tr><td>13-inch silver MacBook in gray sleeve</td><td>Silver laptop in gray sleeve</td><td class="num">1</td></tr>
+<tr><td>Black backpack with front pocket</td><td>Olive canvas backpack</td><td class="num">1</td></tr>
+</tbody></table>
+<p>This is a rough version of what our matching feature starts from. The results also show why we score the candidates in Python afterwards: a red bottle and a pink bottle both pass this query, but they are probably not the same bottle.</p>
+
+<h3>Where is every report in the recovery process? (view, CASE, EXISTS subqueries)</h3>
+<pre>SELECT recovery_status, COUNT(*) AS reports,
+       SUM(kind = 'Found') AS found, SUM(kind = 'Lost') AS lost
+FROM report_2_status
+WHERE visibility = 'Visible'
+GROUP BY recovery_status
+ORDER BY reports DESC;</pre>
+<table><thead><tr><th>recovery_status</th><th>reports</th><th>found</th><th>lost</th></tr></thead><tbody>
+<tr><td>Open</td><td class="num">38</td><td class="num">21</td><td class="num">17</td></tr>
+<tr><td>Returned</td><td class="num">1</td><td class="num">1</td><td class="num">0</td></tr>
+<tr><td>Awaiting collection</td><td class="num">1</td><td class="num">1</td><td class="num">0</td></tr>
+</tbody></table>
+<p class="plan">The plan includes two CORRELATED SCALAR SUBQUERY steps, both using idx_claims_stage.</p>
+
+<h3>Which items have waited at a desk the longest? (NOT EXISTS, correlated subquery)</h3>
+<pre>SELECT 'INV-' || printf('%06d', inv.item_id) AS tag, i.title, l.name AS desk,
+       CAST(julianday('now') - julianday(inv.received_at) AS INTEGER) AS days_held
+FROM inventory AS inv
+JOIN items AS i ON i.id = inv.item_id
+JOIN locations AS l ON l.id = inv.location_id
+WHERE inv.archived_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM recoveries AS r WHERE r.item_id = inv.item_id)
+ORDER BY days_held DESC, tag
+LIMIT 6;</pre>
+<p>In the demo data every item was received on the same day, so <code>days_held</code> is 0 for all of them (for example INV-000003, Black wireless earbuds, Student Union). At a real desk this list would show which items to follow up on first.</p>
+
+<h3>How does search find "black" items so quickly? (FTS5 and bm25 ranking)</h3>
+<pre>SELECT i.title, i.kind, round(bm25(report_search), 2) AS relevance
+FROM report_search
+JOIN items AS i ON i.id = report_search.rowid
+WHERE report_search MATCH 'black*' AND i.visibility = 'Visible'
+ORDER BY relevance
+LIMIT 6;</pre>
+<table><thead><tr><th>title</th><th>kind</th><th>relevance</th></tr></thead><tbody>
+<tr><td>Black wireless earbuds</td><td>Found</td><td class="num">-0.16</td></tr>
+<tr><td>Black sunglasses and case</td><td>Lost</td><td class="num">-0.16</td></tr>
+<tr><td>Black earbuds in compact case</td><td>Lost</td><td class="num">-0.15</td></tr>
+</tbody></table>
+<p class="plan">Plan: SCAN report_search VIRTUAL TABLE INDEX 0:M9 · SEARCH i USING INTEGER PRIMARY KEY</p>
+<p>In bm25 a lower (more negative) score means a better match, which is why we sort ascending.</p>
+
+<h3>INSERT, UPDATE and DELETE</h3>
+<p>Creating a report is an INSERT into <code>items</code> plus up to three rows in <code>item_photos</code>, all in one transaction. If saving a photo file fails, the transaction rolls back and any files already written are deleted. Staff decisions are UPDATEs on <code>claims</code>, and triggers write the follow-up rows. We only use DELETE for cleanup, like expired rows in <code>submission_attempts</code> and <code>report_deduplication</code>. Reports get hidden instead of deleted, so their history stays.</p>
+
+<h2>8. Search performance</h2>
+<p>We wrote <code>database/benchmark_phase2.py</code> to compare the Phase 1 search with the new FTS5 search. It builds a temporary database with 12,000 fictional reports, runs <code>ANALYZE</code>, and times each query 40 times. It also checks that both versions return the same rows, so we were not comparing two different answers.</p>
+<table>
+<thead><tr><th>Query</th><th>Phase 1</th><th>Phase 2</th><th>What changed</th></tr></thead>
+<tbody>
+<tr><td>Keyword search</td><td class="num">11.05 ms</td><td class="num">0.21 ms</td><td>FTS5 index instead of scanning the text</td></tr>
+<tr><td>Browse open found items by date</td><td class="num">0.085 ms</td><td class="num">0.072 ms</td><td>New covering index on (visibility, kind, status, report_date)</td></tr>
+</tbody>
+</table>
+<p class="small"><em>Table 2. Median time over 40 runs, SQLite 3.49.1, on a laptop.</em></p>
+<p>Keyword search got about 50 times faster. Browsing only improved a little, because Phase 1 already had a decent index for it. These numbers only measure the SQL. They don't include Flask, rendering the page or the network, so a real page load takes longer.</p>
+
+<h2>9. Privacy and security</h2>
+<ul>
+<li>Claim explanations, private item details and contact emails are never selected by the public queries. Only the claimant and staff can see them.</li>
+<li>Passwords are hashed with scrypt through Werkzeug. Guest claim tracking codes are random, and we only store their SHA-256 hash.</li>
+<li>Every form has a CSRF token. Rate limits are stored in SQLite using a keyed hash of the visitor's address instead of the raw IP.</li>
+<li>The Content Security Policy only allows scripts, styles and images from our own site. There are no inline scripts and nothing loads from a CDN, and a test checks this on the main pages.</li>
+<li>Uploaded photos are re-encoded with Pillow, which also drops the location data some phones save in photos.</li>
+</ul>
+
+<h2>10. Testing</h2>
+<p>The project has 66 automated tests that run with <code>python -m pytest -q</code>. They include Andy's six independent database tests from Phase 1 (<code>app/test_independent_database.py</code>). The Phase 2 tests cover:</p>
+<ul>
+<li>signing up, signing in and the staff-only pages</li>
+<li>the allowed claim stage changes, and some that should be refused</li>
+<li>handovers and inventory moves</li>
+<li>notifications not being created twice</li>
+<li>upgrading a Phase 1 database to version 11 without losing reports</li>
+<li>two people claiming the same black bottle or white AirPods, answering hidden questions without seeing the answers, and only the person whose answers match getting the item, with one try each</li>
+<li>claim messages, and alerts when staff check an item in at a desk</li>
+<li>search ranking and the security headers</li>
+<li>every public page loading with no inline scripts or CDN links</li>
+</ul>
+<p>We also went through the main flows in the browser at desktop and phone sizes before submitting.</p>
+
+<h2>11. Screenshots and how to use the site</h2>
+<figure><img src="report-figures/home.png" alt="FindIt home page"><figcaption>Figure 2. Home page with the search bar.</figcaption></figure>
+<figure><img src="report-figures/compare.png" alt="Side-by-side comparison of two reports"><figcaption>Figure 3. Comparing a lost report with a found report.</figcaption></figure>
+<figure><img src="report-figures/workspace.png" alt="Student workspace"><figcaption>Figure 4. A student's workspace with reports, claims and notifications.</figcaption></figure>
+<h3>Using FindIt as a student</h3>
+<figure class="phone-shot"><img src="report-figures/report-mobile.png" alt="Report form on a phone"><figcaption>Figure 5. Reporting an item on a phone.</figcaption></figure>
+<ol>
+<li>Open the site and search for your item, or browse by category and building.</li>
+<li>If you lost something, create an account and click Report item. Pick Lost, fill in where and when, and add photos if you have them.</li>
+<li>FindIt shows possible matches. Click Compare to see the two reports side by side. A match is only a suggestion.</li>
+<li>If a found item is yours, open it and submit a claim with a detail only the owner would know.</li>
+<li>Follow the claim from your workspace. When it says Awaiting collection, go to the desk named in the collection instructions.</li>
+</ol>
+<h3 class="clear">Using FindIt as staff</h3>
+<figure><img src="report-figures/staff.png" alt="Staff claim review"><figcaption>Figure 6. Staff reviewing one of two claims on the same white AirPods. Each blind answer is shown next to what the desk wrote down about the item.</figcaption></figure>
+<ol>
+<li>Sign in with a staff account to open the staff workspace.</li>
+<li>Log found items that are turned in at your desk under Inventory.</li>
+<li>Open a claim, compare the owner's detail with the item, and move it to In review, Information requested, Awaiting collection or Rejected.</li>
+<li>When the owner picks the item up, record the handover and how they proved the item is theirs. The claim then becomes Collected.</li>
+</ol>
+
+<h2>12. Running the application locally</h2>
+<pre>git clone https://github.com/DellyCodez/FindIt-SDSU.git
+cd FindIt-SDSU
+python -m venv .venv
+.venv\Scripts\activate          (macOS/Linux: source .venv/bin/activate)
+python -m pip install -r requirements-dev.txt
+python -m tools.demo_overhaul --database instance/demo.sqlite3
+set FINDIT_DB_PATH=instance/demo.sqlite3
+set FINDIT_DEMO=1
+python run.py</pre>
+<p>The demo command creates 46 fictional reports with photos and prints the demo logins. Then open <code>http://127.0.0.1:5000/</code>. For an empty database, run <code>python -m app.init_db --no-demo</code> instead. Tests run with <code>python -m pytest -q</code>, and the benchmark with <code>python -m database.benchmark_phase2</code>. On PythonAnywhere the database file, the secret key and the staff passwords are kept outside the repository.</p>
+
+<h2>13. What is still missing</h2>
+<p>FindIt is still a class prototype and not an official SDSU service. We don't check that an account belongs to a real SDSU student, and staff still decide if a claim is real by comparing the owner's details themselves. Notifications only show up inside the site because we did not set up email. SQLite also only allows one writer at a time, which is fine for one campus desk but would need testing with more staff. If we kept working on FindIt, we would add SDSU single sign-on and email alerts, and test the matching with real data from a campus lost-and-found office.</p>
+
+<h2>14. Who worked on what</h2>
+<p><strong>Alexander Hills</strong> built and integrated the Flask application and the SQLite storage layer, worked on the interface, and deployed the site to PythonAnywhere.</p>
+<p><strong>Andy Thai</strong> worked on the database design and ER model, checked the SQL, and wrote the independent database tests that are still part of the test suite.</p>
+<p><strong>Samuel Shadi</strong> prepared the technical documentation and the presentation materials.</p>
+<p><strong>AI tools.</strong> We used AI coding assistants in Phase 2. OpenAI Codex helped write migrations 009 and 010, the search index, the claim stages and the staff tools, along with tests and first drafts of our documents. Claude (Anthropic) helped with the final interface pass (the color system, the dark theme and the redesigned pages) and helped us edit this report and the site text. Each of us reviewed the parts we present and can explain how they work. The contribution page on the site links the commits for each part.</p>
+
+<h3>Sources and project links</h3>
+<ul class="small">
+<li>Live application: <a href="https://finditsdsu.pythonanywhere.com/">https://finditsdsu.pythonanywhere.com/</a></li>
+<li>Repository and commit history: <a href="https://github.com/DellyCodez/FindIt-SDSU">https://github.com/DellyCodez/FindIt-SDSU</a></li>
+<li>Schema and migrations: <code>database/schema.sql</code>, <code>database/migrations/</code></li>
+<li>Benchmark: <code>database/benchmark_phase2.py</code> and <code>docs/phase2-benchmark.json</code></li>
+<li>SQLite documentation for FTS5 (<a href="https://www.sqlite.org/fts5.html">sqlite.org/fts5.html</a>) and EXPLAIN QUERY PLAN (<a href="https://www.sqlite.org/eqp.html">sqlite.org/eqp.html</a>)</li>
+<li>CS 514 Final Database Product Project instructions</li>
+</ul>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{% macro item_image(item, label='', lazy=true) %}
+  {% if item.photo_id %}<img class="item-photo" src="{{ url_for('item_photo',photo_id=item.photo_id) }}" alt="{{ label }}" {% if lazy %}loading="lazy"{% endif %} decoding="async">
+  {% elif item.image %}<img class="item-photo" src="{{ url_for('static',filename='images/'~item.image~'.webp') }}" alt="{{ label }}" {% if lazy %}loading="lazy"{% endif %} decoding="async">
+  {% else %}{% include '_placeholder.html' %}{% endif %}
+{% endmacro %}
