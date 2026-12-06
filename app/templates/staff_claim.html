@@ -1,102 +1,131 @@
 {% extends 'base.html' %}
 {% block title %}Review claim #{{ claim.id }} | FindIt SDSU{% endblock %}
 {% block content %}
-<div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content">
-<header class="work-heading"><div><a class="back-link" href="{{ url_for('review_claims') }}">Back to claims</a><h1>Claim #{{ claim.id }}</h1><p>{{ record.title }} · {{ 'INV-%06d'|format(claim.item_id) if found.in_inventory else 'Not yet received' }} · {{ claim.stage }}</p></div>
-{% if claim.lost_item_id and claim.visibility=='Visible' %}<a class="button button-outline" href="{{ url_for('compare_reports',left_id=claim.lost_item_id,right_id=claim.item_id) }}">Compare public reports</a>{% endif %}</header>
-<dl class="review-status" aria-label="Ownership review status">
-  <div><dt>Custody</dt><dd>{% if found.in_inventory %}Receipt confirmed by staff{% elif found.custody=='Dropped off' %}Finder reports a drop-off, not yet confirmed{% else %}Still with the finder{% endif %}</dd></div>
-  <div><dt>Claim</dt><dd>{{ claim.stage }}</dd></div>
-  <div><dt>In-person check</dt><dd>{% if not check %}Not arranged{% elif check.outcome %}{{ check.outcome }}{% else %}Arranged, waiting{% endif %}</dd></div>
-  <div><dt>Ownership</dt><dd>{% if dispute %}<strong class="status-disputed">Disputed</strong>{% elif claim.stage in ['Awaiting collection','Collected'] %}Approved for this claimant{% else %}Not decided{% endif %}</dd></div>
-</dl>
-{% if dispute %}<section class="dispute-panel" role="note"><h2>Ownership is disputed</h2><p class="wrapped-note">{{ dispute.reason }}</p><p>Nobody can be approved or collect this item until you resolve the dispute. Claimants have been told review is taking longer, and nothing about each other.</p>
-  <form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="resolution">How was it resolved?</label><textarea id="resolution" name="message" minlength="5" maxlength="600" required placeholder="e.g. Claimant A unlocked the case with their phone in person."></textarea></div><button class="button button-outline" name="action" value="resolve">Resolve dispute</button></form></section>{% endif %}
-<div class="workspace-split staff-compare"><section>
-  <h2>Found item</h2>{% if record.photo_id and claim.visibility=='Visible' %}<a class="review-photo-link" href="{{ url_for('item_photo',photo_id=record.photo_id) }}"><img class="review-photo" src="{{ url_for('item_photo',photo_id=record.photo_id) }}" alt="Found item photo"><span>Open full-size photo</span></a>{% endif %}
-  <h3>{{ record.title }}</h3><p>{{ record.location }} · {{ record.report_date|readable_date }} · {{ record.category }}{% if found.brand %} · {{ found.brand }}{% endif %}{% if found.model %} {{ found.model }}{% endif %}</p><p>{{ record.description }}</p>
-  {% if record.private_details %}<p class="wrapped-note private-note"><strong>Private finder detail (staff only)</strong><br>{{ record.private_details }}</p>{% endif %}
-  {% if record.reporter_contact %}<p>Private report contact: {{ record.reporter_contact }}</p>{% endif %}
-  {% if record.storage %}<p>Stored at {{ record.stored_at }} · {{ record.storage }}</p>{% endif %}
-  <p><a href="{{ url_for('inventory_item',item_id=claim.item_id) }}">Open inventory record</a></p>
-</section><section>
-  <h2>Ownership evidence</h2><p><strong>{{ owner.name }}</strong><br>{{ owner.email }}</p>
-  <div class="claim-history{{ ' is-flagged' if history.flags }}"><p>{% if history.total %}Other claims by this person: {{ history.total }} · {{ history.open }} open · {{ history.rejected }} rejected · {{ history.collected }} collected{% else %}First claim by this person{% endif %}</p>{% for flag in history.flags %}<p><strong>{{ flag }}</strong></p>{% endfor %}</div>
-  {% if not answers_only %}<p class="wrapped-note">{{ claim.explanation }}</p>{% endif %}
-  {% if evidence %}<dl class="evidence-list">{% for row in evidence %}<div><dt>{{ row.kind }}</dt><dd>{{ row.detail }}</dd></div>{% endfor %}</dl>{% endif %}
-  {% if photos %}<div class="evidence-photos">{% for photo in photos %}<a href="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}"><img src="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}" alt="Earlier photo from the claimant" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
-  {% if lost %}<h3>Linked loss</h3><p>{{ lost.title }} · {{ lost.report_date|readable_date }}</p><p>{{ lost.description }}</p>
-  {% if lost.private_details %}<p class="wrapped-note private-note"><strong>Owner's private detail</strong><br>{{ lost.private_details }}</p>{% endif %}{% endif %}
-  {% if record.private_details %}<p class="clue-check {{ 'has-clues' if clues else '' }}">{% if clues %}Matches the finder's private note: <strong>{{ clues|join(', ') }}</strong>{% else %}Nothing here matches the finder's private note yet.{% endif %}</p>{% endif %}
-</section></div>
-{% if item_photos and photo_sets %}<section class="photo-compare" aria-labelledby="photo-compare-title" data-photo-compare>
-  <div class="photo-compare-head"><h2 id="photo-compare-title">Compare photos</h2>
-    <div class="segmented" role="group" aria-label="Zoom both photos" data-zoom-controls hidden>{% for level in (1, 2, 3) %}<button type="button" data-zoom="{{ level }}" aria-pressed="{{ 'true' if level == 1 else 'false' }}">{{ level }}×</button>{% endfor %}</div></div>
-  <p class="field-hint">Look for the same scratch, sticker or mark in both. Zoom in, then move over either photo: the other follows, so you see the same spot on each. Similar photos support a claim but never prove it on their own.</p>
-  {% if photo_sets|length > 1 %}<div class="segmented compare-switch" role="group" aria-label="Whose photos to compare" data-compare-switch hidden>{% for set_id, name, _ in photo_sets %}<button type="button" data-compare-show="{{ set_id }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ name }}{% if set_id != claim.id %} (#{{ set_id }}){% endif %}</button>{% endfor %}</div>{% endif %}
-  <div class="photo-compare-grid">
-    <figure><figcaption>Found item</figcaption>{% for photo in item_photos %}<div class="compare-frame" tabindex="0" aria-label="Found item photo {{ loop.index }}. Arrow keys move the zoomed spot."><img src="{{ url_for('item_photo',photo_id=photo.id) }}" alt="Found item photo {{ loop.index }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></div>{% endfor %}</figure>
-    {% for set_id, name, set_photos in photo_sets %}<figure data-compare-set="{{ set_id }}"><figcaption>{{ name }}'s earlier photo{{ 's' if set_photos|length != 1 }}{% if set_id != claim.id %} · claim #{{ set_id }}{% endif %}</figcaption>{% for photo in set_photos %}<div class="compare-frame" tabindex="0" aria-label="Earlier photo {{ loop.index }} from {{ name }}. Arrow keys move the zoomed spot."><img src="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}" alt="Earlier photo {{ loop.index }} from {{ name }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></div>{% endfor %}</figure>{% endfor %}
+{% macro staff_form(class='decision-form') %}<form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="{{ class }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ caller() }}</form>{% endmacro %}
+{% set waiting = claim.stage in ['Submitted','In review','Information requested'] %}
+{% set tie = rivals and leaders|length > 1 and best > 0 %}
+{% set pickup = ('Pick up at the ' ~ record.stored_at ~ ' desk. Bring your student ID, and the phone it pairs with if it is a device.') if record.stored_at else 'We will message you when the item reaches a campus desk. Bring your student ID when you collect it.' %}
+{% set proven = 'Paired or unlocked with their own device' if check and check.outcome == 'Passed' else ('Described hidden details correctly' if asked and score == asked else '') %}
+<div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content review-page">
+<header class="review-heading"><a class="back-link" href="{{ url_for('review_claims') }}">All claims</a>
+  <h1>{{ record.title }}</h1>
+  <p><span class="stage stage-{{ claim.stage|lower|replace(' ','-') }}">{{ 'Disputed' if dispute else claim.stage }}</span> Claim #{{ claim.id }} from <strong>{{ owner.name }}</strong>{% if rivals %} · {{ rivals|length + 1 }} people have claimed this item{% endif %}</p>
+</header>
+
+<section class="next-step" aria-labelledby="next-title">
+{% if dispute %}
+  <h2 id="next-title">Ownership is disputed</h2>
+  <p class="wrapped-note">{{ dispute.reason }}</p>
+  <p>Nobody can be approved or collect this item until you settle it.</p>
+  {% call staff_form() %}<div class="form-field"><label for="resolution">How was it settled?</label><textarea id="resolution" name="message" rows="2" minlength="5" maxlength="600" required placeholder="e.g. Alex unlocked the case with their phone at the desk."></textarea></div><button class="button button-primary" name="action" value="resolve">Settle dispute</button>{% endcall %}
+{% elif claim.stage == 'Awaiting collection' %}
+  <h2 id="next-title">Ready for pickup</h2>
+  <p>You approved this claim. When {{ owner.name }} is at the desk{% if record.stored_at %} ({{ record.stored_at }}{% if record.storage %}, {{ record.storage }}{% endif %}){% endif %}, check it's theirs and hand it over.</p>
+  {% call staff_form() %}
+    <div class="form-field"><label for="verification">How did they show it's theirs?</label><select id="verification" name="verification" required><option value="">Choose one</option>{% for option in verifications %}<option {% if option == proven %}selected{% endif %}>{{ option }}</option>{% endfor %}</select></div>
+    <label class="check-label"><input type="checkbox" name="handover" value="yes" required> I handed the item to {{ owner.name }}.</label>
+    <button class="button button-primary button-large" name="action" value="collect">Confirm handover</button>
+  {% endcall %}
+  <details class="quiet-option"><summary>Cancel the approval</summary>{% call staff_form() %}<div class="form-field"><label for="reason">Message to {{ owner.name }} (optional)</label><textarea id="reason" name="message" rows="2" maxlength="600"></textarea></div><button class="button button-outline" name="action" value="reject">Cancel approval and close claim</button>{% endcall %}</details>
+{% elif waiting %}
+  <h2 id="next-title">Is this item theirs?</h2>
+  {% if tie %}<p class="tie-note"><strong>These claims answer equally well.</strong> Set up an in-person check: ask each person to show it in Find My on their own phone, pair it, or bring an older photo.</p>
+  {% elif rivals and claim.id not in leaders %}<p class="tie-note"><strong>Another claim matches the item better.</strong> Compare both before deciding.</p>
+  {% elif claim.stage == 'Information requested' %}<p>You asked {{ owner.name }} a question. Their reply will appear in the messages below.</p>
+  {% elif asked and score == asked %}<p>All {{ asked }} of their answers match the item. Check the photos and notes below, then decide.</p>
+  {% else %}<p>Compare their answers with the item below, then decide. Nothing is approved automatically.</p>{% endif %}
+  {% if check and not check.outcome %}<div class="check-step"><p><strong>In-person check:</strong> {{ check.details }}</p>
+    {% call staff_form('inline-actions') %}<input type="hidden" name="action" value="checked"><span>Did they prove it's theirs?</span><button class="button button-outline button-small" name="outcome" value="Passed">Yes</button><button class="button button-outline button-small" name="outcome" value="Not passed">No</button>{% endcall %}</div>
+  {% elif check %}<p class="record-meta">In-person check: {{ check.outcome|lower }}.</p>{% endif %}
+  <div class="decision-picker">
+    {% set picks = ([('approve','Approve','button-primary')] if claim.visibility == 'Visible' else []) + ([('ask','Ask a question','button-outline')] if claim.stage != 'Information requested' else []) + [('reject','Reject','button-outline')] %}
+    {% for key, label, style in picks %}<input type="radio" name="decision-pick" id="pick-{{ key }}" class="pick-input"><label for="pick-{{ key }}" class="button {{ style }} pick-label">{{ label }}</label>{% endfor %}
+    {% if claim.visibility == 'Visible' %}<div class="pick-panel panel-approve">{% call staff_form() %}<div class="form-field"><label for="instructions">Pickup instructions for {{ owner.name }}</label><textarea id="instructions" name="message" rows="3" minlength="5" maxlength="600" required>{{ pickup }}</textarea><p class="field-hint">Approving reserves the item for {{ owner.name }}. It's theirs once you hand it over.</p></div><button class="button button-primary" name="action" value="approve">Approve and send</button>{% endcall %}</div>{% endif %}
+    {% if claim.stage != 'Information requested' %}<div class="pick-panel panel-ask">{% call staff_form() %}<div class="form-field"><label for="question">Your question for {{ owner.name }}</label><textarea id="question" name="message" rows="3" minlength="5" maxlength="600" required placeholder="e.g. Is there anything written inside the case?"></textarea></div><button class="button button-primary" name="action" value="request">Send question</button>{% endcall %}</div>{% endif %}
+    <div class="pick-panel panel-reject">{% call staff_form() %}<div class="form-field"><label for="reject-reason">Reason for {{ owner.name }} (optional)</label><textarea id="reject-reason" name="message" rows="2" maxlength="600" placeholder="e.g. The description doesn't match the item we're holding."></textarea></div><button class="button button-primary" name="action" value="reject">Reject claim</button>{% endcall %}</div>
   </div>
-</section>{% endif %}
-<section class="attribute-check" aria-labelledby="attributes-title"><h2 id="attributes-title">What fits and what doesn't</h2>
-  <p class="field-hint">A guide to read alongside the evidence, not a verdict. A missing receipt or serial number is normal.</p>
-  <div class="attribute-columns">
-    <div class="fits"><h3>Compatible</h3>{% if compatible %}<ul>{% for line in compatible %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}<p>Nothing to compare yet.</p>{% endif %}</div>
-    <div class="conflicts"><h3>Contradictory</h3>{% if contradictory %}<ul>{% for line in contradictory %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}<p>No conflicts found.</p>{% endif %}</div>
-    <div class="gaps"><h3>Missing</h3>{% if missing %}<ul>{% for line in missing %}<li>{{ line }}</li>{% endfor %}</ul>{% else %}<p>Nothing obvious missing.</p>{% endif %}</div>
-  </div>
+  <details class="quiet-option"><summary>More options</summary><div class="more-options">
+    {% call staff_form() %}<div class="form-field"><label for="verify-details">Set up an in-person check: what to bring and where</label><textarea id="verify-details" name="message" rows="2" minlength="5" maxlength="400" required placeholder="e.g. Bring your iPhone to the Library desk and play a sound on the AirPods from Find My."></textarea><p class="field-hint">Never ask for passwords or account details.</p></div><button class="button button-outline" name="action" value="verify">Set up check</button>{% endcall %}
+    {% call staff_form() %}<div class="form-field"><label for="hold-note">Keep under review: note for staff</label><textarea id="hold-note" name="message" rows="2" minlength="5" maxlength="600" required placeholder="e.g. Waiting for the other claimant to reply."></textarea></div><button class="button button-outline" name="action" value="hold">Save note</button>{% endcall %}
+    {% call staff_form() %}<div class="form-field"><label for="dispute-reason">Mark as disputed: why can't you decide yet?</label><textarea id="dispute-reason" name="message" rows="2" minlength="5" maxlength="600" required></textarea><p class="field-hint">Blocks approval for every claim on this item until you settle it.</p></div><button class="button button-outline" name="action" value="dispute">Mark disputed</button>{% endcall %}
+  </div></details>
+{% else %}
+  <h2 id="next-title">{{ {'Collected':'Handed over','Rejected':'Claim rejected','Withdrawn':'Withdrawn by the claimant'}.get(claim.stage, 'Claim closed') }}</h2>
+  <p>Nothing left to do on this claim.</p>
+{% endif %}
 </section>
-{% if answers %}<section class="owner-answers" aria-labelledby="answers-title">
-  <div class="owner-answers-head"><h2 id="answers-title">Owner questions</h2><p class="answer-score {{ 'is-strong' if score == asked else 'is-weak' if score == 0 else '' }}">{{ score }} of {{ asked }} answers match the item</p></div>
-  <p class="field-hint">The claimant answered without seeing what is written on the item. Matching words are highlighted, but read both answers yourself: "cold brew" and "iced coffee" mean the same thing.</p>
+
+<div class="review-columns"><aside class="review-side">
+  <section class="review-block side-card"><h2>The item</h2>
+    {% if record.photo_id and claim.visibility == 'Visible' and not item_photos %}<img class="review-photo" src="{{ url_for('item_photo',photo_id=record.photo_id) }}" alt="Found item photo">{% elif item_photos and not photo_sets %}<img class="review-photo" src="{{ url_for('item_photo',photo_id=item_photos[0].id) }}" alt="Found item photo">{% endif %}
+    <p>{{ record.description }}</p>
+    <p class="record-meta">Found at {{ record.location }} · {{ record.report_date|readable_date }}</p>
+    <p><strong>{% if found.in_inventory %}At the {{ record.stored_at }} desk{% if record.storage %}, {{ record.storage }}{% endif %}{% elif found.custody == 'Dropped off' %}Finder reports a drop-off, not yet confirmed{% else %}Still with the finder{% endif %}</strong></p>
+    {% if record.private_details %}<p class="wrapped-note private-note"><strong>Finder's private note</strong><br>{{ record.private_details }}</p>{% endif %}
+    {% if record.reporter_contact %}<p class="record-meta">Finder's contact (staff only): {{ record.reporter_contact }}</p>{% endif %}
+    <p><a href="{{ url_for('inventory_item',item_id=claim.item_id) }}">Inventory record</a>{% if claim.lost_item_id and claim.visibility == 'Visible' %} · <a href="{{ url_for('compare_reports',left_id=claim.lost_item_id,right_id=claim.item_id) }}">Compare reports</a>{% endif %}</p>
+  </section>
+  <section class="review-block side-card"><h2>{{ owner.name }}</h2>
+    <p>{{ owner.email }}</p>
+    <div class="claim-history{{ ' is-flagged' if history.flags }}"><p>{% if history.total %}Other claims by this person: {{ history.total }} · {{ history.open }} open · {{ history.rejected }} rejected{% else %}First claim by this person{% endif %}</p>{% for flag in history.flags %}<p><strong>{{ flag }}</strong></p>{% endfor %}</div>
+    {% if lost %}<p><strong>Their lost report</strong><br>{{ lost.title }} · {{ lost.report_date|readable_date }}</p>
+    {% if lost.private_details %}<p class="wrapped-note private-note"><strong>Their private detail</strong><br>{{ lost.private_details }}</p>{% endif %}{% endif %}
+  </section>
+</aside><div class="review-main">
+{% if answers %}<section class="review-block owner-answers" aria-labelledby="answers-title">
+  <div class="owner-answers-head"><h2 id="answers-title">Their answers</h2><p class="answer-score {{ 'is-strong' if score == asked else 'is-weak' if score == 0 else '' }}">{{ score }} of {{ asked }} answers match the item</p></div>
   <div class="answer-table" role="table" aria-label="Answers compared with the item">
     <div class="answer-row answer-headings" role="row"><span role="columnheader">Question</span><span role="columnheader">On the item</span><span role="columnheader">{{ owner.name }} said</span></div>
-    {% for row in answers %}<div class="answer-row {{ 'matches' if row.shared else 'differs' }}" role="row"><span role="cell">{{ row.question }}</span><span role="cell">{{ row.expected }}</span><span role="cell">{{ row.given or 'No answer' }}<small>{% if row.shared %}Same words: {{ row.shared|join(', ') }}{% else %}No words in common{% endif %}</small></span></div>{% endfor %}
+    {% for row in answers %}<div class="answer-row {{ 'matches' if row.shared else 'differs' }}" role="row"><span role="cell">{{ row.question }}</span><span role="cell">{{ row.expected }}</span><span role="cell">{{ row.given or 'No answer' }}<small>{% if row.shared %}Same words: {{ row.shared|join(', ') }}{% else %}Different{% endif %}</small></span></div>{% endfor %}
   </div>
+  <p class="field-hint">Read both answers yourself: "cold brew" and "iced coffee" mean the same thing.</p>
 </section>{% endif %}
-{% if rivals %}<section class="rival-claims" aria-labelledby="rivals-title">
-  <h2 id="rivals-title">{{ rivals|length + 1 }} people have claimed this item</h2>
-  {% if leaders|length > 1 and best > 0 %}<p class="tie-note"><strong>These claims answer equally well.</strong> Arrange an in-person check: ask each person to show the item in Find My on their own phone, pair it, or bring an older photo. If nothing tells them apart, mark ownership as disputed and keep holding the item.</p>
-  {% elif claim.id not in leaders %}<p class="tie-note"><strong>Another claim matches more of the item's answers.</strong> Compare it before deciding. A higher match never approves anyone by itself.</p>
-  {% else %}<p class="field-hint">Approve only the claim the evidence supports. Submission order and match scores never decide ownership. The others are rejected when the item is collected.</p>{% endif %}
+
+{% if item_photos and photo_sets %}<section class="review-block photo-compare" aria-labelledby="photo-compare-title" data-photo-compare>
+  <div class="photo-compare-head"><h2 id="photo-compare-title">Compare photos</h2>
+    <div class="segmented" role="group" aria-label="Zoom both photos" data-zoom-controls hidden>{% for level in (1, 2, 3) %}<button type="button" data-zoom="{{ level }}" aria-pressed="{{ 'true' if level == 1 else 'false' }}">{{ level }}×</button>{% endfor %}</div></div>
+  <p class="field-hint">Look for the same scratch, sticker or mark. Zoom in and move over either photo: the other follows.</p>
+  {% if photo_sets|length > 1 %}<div class="segmented compare-switch" role="group" aria-label="Whose photos to compare" data-compare-switch hidden>{% for set_id, name, _ in photo_sets %}<button type="button" data-compare-show="{{ set_id }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ name }}</button>{% endfor %}</div>{% endif %}
+  <div class="photo-compare-grid">
+    <figure><figcaption>Found item</figcaption>{% for photo in item_photos %}<div class="compare-frame" tabindex="0" aria-label="Found item photo {{ loop.index }}. Arrow keys move the zoomed spot."><img src="{{ url_for('item_photo',photo_id=photo.id) }}" alt="Found item photo {{ loop.index }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></div>{% endfor %}</figure>
+    {% for set_id, name, set_photos in photo_sets %}<figure data-compare-set="{{ set_id }}"><figcaption>{{ name }}'s photo{{ 's' if set_photos|length != 1 }}</figcaption>{% for photo in set_photos %}<div class="compare-frame" tabindex="0" aria-label="Earlier photo {{ loop.index }} from {{ name }}. Arrow keys move the zoomed spot."><img src="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}" alt="Earlier photo {{ loop.index }} from {{ name }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></div>{% endfor %}</figure>{% endfor %}
+  </div>
+</section>{% elif photos %}<section class="review-block"><h2>Their photos</h2><div class="evidence-photos">{% for photo in photos %}<a href="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}"><img src="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}" alt="Earlier photo from {{ owner.name }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></a>{% endfor %}</div></section>{% endif %}
+
+<section class="review-block" aria-labelledby="said-title"><h2 id="said-title">What else they told us</h2>
+  {% if not answers_only %}<p class="wrapped-note">{{ claim.explanation }}</p>{% endif %}
+  {% if evidence %}<dl class="evidence-list">{% for row in evidence %}<div><dt>{{ row.kind }}</dt><dd>{{ row.detail }}</dd></div>{% endfor %}</dl>{% endif %}
+  {% if answers_only and not evidence %}<p class="record-meta">Nothing beyond their answers.</p>{% endif %}
+  {% if record.private_details %}<p class="clue-check {{ 'has-clues' if clues else '' }}">{% if clues %}Matches the finder's private note: <strong>{{ clues|join(', ') }}</strong>{% else %}Nothing here matches the finder's private note.{% endif %}</p>{% endif %}
+  {% if contradictory or missing %}<h3 class="watch-title">Worth checking</h3><ul class="watch-list">{% for line in contradictory %}<li class="is-conflict">{{ line }}</li>{% endfor %}{% for line in missing %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% elif compatible %}<p class="record-meta">{{ compatible|length }} details match the found report, and nothing contradicts it.</p>{% endif %}
+</section>
+
+{% if rivals %}<section class="review-block rival-claims" aria-labelledby="rivals-title">
+  <h2 id="rivals-title">Also claimed by</h2>
   <div class="rival-grid">{% for rival in rivals %}<article>
-    <p class="record-meta">Claim #{{ rival.id }} · {{ rival.stage }}{% if rival.verification %} · Check {{ (rival.verification.outcome or 'arranged')|lower }}{% endif %}</p><h3>{{ rival.name }}</h3>
-    <div class="claim-history{{ ' is-flagged' if rival.history.flags }}"><p>{% if rival.history.total %}Other claims: {{ rival.history.total }} · {{ rival.history.open }} open · {{ rival.history.rejected }} rejected{% else %}First claim by this person{% endif %}</p>{% for flag in rival.history.flags %}<p><strong>{{ flag }}</strong></p>{% endfor %}</div>
+    <h3>{{ rival.name }}</h3><p class="record-meta">{{ rival.stage }}{% if rival.verification %} · in-person check {{ (rival.verification.outcome or 'arranged')|lower }}{% endif %}</p>
     {% if rival.answers %}<p class="answer-score {{ 'is-strong' if rival.score == asked else 'is-weak' if rival.score == 0 else '' }}">{{ rival.score }} of {{ asked }} answers match</p>
     <ul class="rival-answers">{% for row in rival.answers %}<li class="{{ 'matches' if row.shared else 'differs' }}"><span>{{ row.question }}</span>{{ row.given or 'No answer' }}</li>{% endfor %}</ul>{% endif %}
-    {% if rival.explanation != answers_only_text %}<p class="wrapped-note">{{ rival.explanation }}</p>{% endif %}
-    {% if rival.evidence %}<dl class="evidence-list">{% for row in rival.evidence %}<div><dt>{{ row.kind }}</dt><dd>{{ row.detail }}</dd></div>{% endfor %}</dl>{% endif %}
-    {% if rival.photos %}<p class="record-meta">{{ rival.photos|length }} earlier photo{{ 's' if rival.photos|length != 1 }}</p>{% endif %}
-    {% if rival.lost_private %}<p class="wrapped-note private-note"><strong>Owner's private detail</strong><br>{{ rival.lost_private }}</p>{% endif %}
-    {% if record.private_details %}<p class="clue-check {{ 'has-clues' if rival.clues else '' }}">{% if rival.clues %}Matches the finder's note: <strong>{{ rival.clues|join(', ') }}</strong>{% else %}No match with the finder's note{% endif %}</p>{% endif %}
-    <a class="text-link" href="{{ url_for('staff_claim',claim_id=rival.id) }}">Open claim #{{ rival.id }}</a>
+    {% for flag in rival.history.flags %}<p class="claim-history is-flagged"><strong>{{ flag }}</strong></p>{% endfor %}
+    {% if rival.explanation != answers_only_text or rival.evidence or rival.lost_private %}<details class="quiet-option"><summary>More from {{ rival.name }}</summary>
+      {% if rival.explanation != answers_only_text %}<p class="wrapped-note">{{ rival.explanation }}</p>{% endif %}
+      {% if rival.evidence %}<dl class="evidence-list">{% for row in rival.evidence %}<div><dt>{{ row.kind }}</dt><dd>{{ row.detail }}</dd></div>{% endfor %}</dl>{% endif %}
+      {% if rival.lost_private %}<p class="wrapped-note private-note"><strong>Their private detail</strong><br>{{ rival.lost_private }}</p>{% endif %}
+    </details>{% endif %}
+    <a class="text-link" href="{{ url_for('staff_claim',claim_id=rival.id) }}">Open {{ rival.name }}'s claim</a>
   </article>{% endfor %}</div>
 </section>{% endif %}
-{% if candidates %}<section class="candidate-reports" aria-labelledby="candidates-title"><h2 id="candidates-title">Lost reports that could fit this item</h2>
-  {% if candidates|length > 1 %}<p class="tie-note"><strong>{{ candidates|length }} lost reports fit this item.</strong> Matching only finds candidates. It never decides who owns the item, and identical items stay separate records.</p>{% endif %}
-  <ul class="candidate-list">{% for match in candidates %}<li><a href="{{ url_for('item_detail',item_id=match.item.id) }}">{{ match.item.title }}</a> <span class="record-meta">#{{ match.item.id }} · {{ match.item.location }} · {{ match.item.report_date|readable_date }}</span>{% if match.item.id in claimed_reports %} <span class="stage stage-in-review">Linked to a claim</span>{% endif %}<small>{{ match.reasons|join(' · ') }}</small></li>{% endfor %}</ul>
-</section>{% endif %}
-{% include '_claim_flow.html' %}
-{% if check %}<section class="callout"><h2>In-person ownership check</h2><p class="wrapped-note">{{ check.details }}</p><p class="record-meta">Arranged {{ check.arranged_at }}{% if check.outcome %} · {{ check.outcome }} {{ check.decided_at }}{% endif %}</p>
-  {% if not check.outcome and claim.stage in ['Submitted','In review','Information requested'] %}<form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="inline-actions"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="action" value="checked"><button class="button button-outline button-small" name="outcome" value="Passed">Check passed</button><button class="button button-outline button-small" name="outcome" value="Not passed">Check not passed</button></form>{% endif %}</section>{% endif %}
-{% if claim.stage in ['Submitted','In review','Information requested','Awaiting collection'] %}
-<section class="staff-decision"><h2>Record a decision</h2>
-  {% if claim.stage=='Awaiting collection' %}<p class="field-hint">Approved does not mean collected. The item is only this claimant's once it is handed over in person.</p>
-    {% if not dispute %}<form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-    <div class="form-field"><label for="verification">How did the claimant prove ownership?</label><select id="verification" name="verification" required><option value="">Choose one</option>{% for option in verifications %}<option>{{ option }}</option>{% endfor %}</select><p class="field-hint">Ask them again in person about something on the item. For earbuds, headphones, phones and laptops, have them show it in Find My or pair it with their own device. Never ask for a password.</p></div>
-    <label class="check-label"><input type="checkbox" name="handover" value="yes" required> The item has physically been handed to the claimant.</label><button class="button button-primary" name="action" value="collect">Confirm collection</button></form>{% endif %}
-    <details><summary>Release the reservation</summary><form class="decision-form" method="post" action="{{ url_for('review_action',claim_id=claim.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="reason">Message to claimant (optional)</label><textarea id="reason" name="message" maxlength="600"></textarea></div><button class="button button-outline" name="action" value="reject">Close claim without collection</button></form></details>
-  {% else %}
-    {% if claim.stage=='Submitted' %}<form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline" name="action" value="review">Start review</button></form>{% endif %}
-    {% if claim.stage!='Information requested' %}<details><summary>Request more information</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="question">Question for the claimant</label><textarea id="question" name="message" minlength="5" maxlength="600" required></textarea></div><button class="button button-outline" name="action" value="request">Send question</button></form></details>{% endif %}
-    <details><summary>Keep under review</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="hold-note">Internal note</label><textarea id="hold-note" name="message" minlength="5" maxlength="600" required placeholder="e.g. Waiting for the second claimant's reply."></textarea></div><button class="button button-outline" name="action" value="hold">Keep under review</button></form></details>
-    <details><summary>Arrange an in-person check</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="verify-details">What to bring and where</label><textarea id="verify-details" name="message" minlength="5" maxlength="400" required placeholder="e.g. Bring your iPhone to the Student Union desk. We'll ask you to play a sound on the AirPods from Find My."></textarea><p class="field-hint">The claimant gets this in their messages. Never ask for passwords, Apple Account details or bank information.</p></div><button class="button button-outline" name="action" value="verify">Arrange check</button></form></details>
-    {% if claim.visibility=='Visible' and not dispute %}<details><summary>Approve ownership</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="instructions">Private collection instructions</label><textarea id="instructions" name="message" minlength="5" maxlength="600" required placeholder="Explain where and how to arrange pickup."></textarea></div><p class="field-hint">Approval reserves the item for this claimant only. Only one claim per item can be approved. Confirm collection after the physical handover.</p><button class="button button-primary" name="action" value="approve">Approve and reserve</button></form></details>{% endif %}
-    <details><summary>Reject claim</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="reject-reason">Message to claimant (optional)</label><textarea id="reject-reason" name="message" maxlength="600"></textarea></div><button class="button button-outline" name="action" value="reject">Reject claim</button></form></details>
-  {% endif %}
-  {% if not dispute %}<details><summary>Mark ownership as disputed</summary><form method="post" action="{{ url_for('review_action',claim_id=claim.id) }}" class="decision-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="dispute-reason">Why can't ownership be decided yet?</label><textarea id="dispute-reason" name="message" minlength="5" maxlength="600" required></textarea><p class="field-hint">This blocks approval and collection for every claim on the item until you resolve it. The item stays in custody.</p></div><button class="button button-outline" name="action" value="dispute">Mark disputed</button></form></details>{% endif %}
-</section>{% endif %}
-{% if past_disputes %}<section class="claim-history"><h2>Dispute history</h2><ol>{% for row in past_disputes %}<li><strong>{{ 'Resolved' if row.resolved_at else 'Open' }}</strong><small>{{ row.opened_at }}</small><p class="wrapped-note">{{ row.reason }}{% if row.resolution %}<br>Resolution: {{ row.resolution }}{% endif %}</p></li>{% endfor %}</ol></section>{% endif %}
-{% with action=url_for('staff_claim_message',claim_id=claim.id), label='Message the claimant', empty_note='No messages yet. Use this to arrange pickup or ask a quick question.' %}{% include '_claim_messages.html' %}{% endwith %}
+</div>
+
+</div>
+
+{% with action=url_for('staff_claim_message',claim_id=claim.id), label='Message ' ~ owner.name, empty_note='No messages yet.' %}{% include '_claim_messages.html' %}{% endwith %}
+
+{% if candidates %}<details class="review-more"><summary>Other lost reports that could fit ({{ candidates|length }})</summary>
+  <p class="field-hint">Matching only suggests candidates. It never decides who owns the item.</p>
+  <ul class="candidate-list">{% for match in candidates %}<li><a href="{{ url_for('item_detail',item_id=match.item.id) }}">{{ match.item.title }}</a> <span class="record-meta">{{ match.item.location }} · {{ match.item.report_date|readable_date }}</span>{% if match.item.id in claimed_reports %} <span class="stage stage-in-review">Linked to a claim</span>{% endif %}<small>{{ match.reasons|join(' · ') }}</small></li>{% endfor %}</ul>
+</details>{% endif %}
+{% if events %}<details class="review-more"><summary>Claim history ({{ events|length }})</summary><ol class="history-list">{% for entry in events %}<li><strong>{{ entry.stage }}</strong> <small>{{ entry.created_at }}</small>{% if entry.note %}<p class="wrapped-note">{{ entry.note }}</p>{% endif %}</li>{% endfor %}</ol></details>{% endif %}
+{% if past_disputes %}<details class="review-more"><summary>Dispute history ({{ past_disputes|length }})</summary><ol class="history-list">{% for row in past_disputes %}<li><strong>{{ 'Settled' if row.resolved_at else 'Open' }}</strong> <small>{{ row.opened_at }}</small><p class="wrapped-note">{{ row.reason }}{% if row.resolution %}<br>Settled: {{ row.resolution }}{% endif %}</p></li>{% endfor %}</ol></details>{% endif %}
 </div></div>{% endblock %}

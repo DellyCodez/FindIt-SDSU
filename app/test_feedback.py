@@ -50,7 +50,7 @@ def test_identical_black_bottles_are_told_apart_without_a_serial_number(setup):
     page = staff.get(f"/admin/claims/{right}").data
     assert b"2 of 2 answers match the item" in page and b"Same words: coffee, half" in page
     assert b"0 of 2 answers match" in page and b"2 people have claimed this item" in page
-    assert b"Another claim matches more" in staff.get(f"/admin/claims/{wrong}").data
+    assert b"Another claim matches the item better" in staff.get(f"/admin/claims/{wrong}").data
     assert b"Iced coffee" not in owner.get(f"/account/claims/{right}").data
     assert b"A dent at the bottom" in owner.get(f"/account/claims/{right}").data
 

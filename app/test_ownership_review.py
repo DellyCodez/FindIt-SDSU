@@ -117,7 +117,8 @@ def test_approval_is_not_collection(pods):
         assert db.execute("SELECT count(*) FROM recoveries WHERE item_id=?", (item["id"],)).fetchone()[0] == 0
     labels = {label: done for label, done, _ in custody_timeline(store, item)}
     assert labels["Awaiting collection"] and not labels["Collected"]
-    assert b"Approved does not mean collected" in staff.get(f"/admin/claims/{right}").data
+    approved_page = staff.get(f"/admin/claims/{right}").data
+    assert b"Ready for pickup" in approved_page and b"Confirm handover" in approved_page
     post(staff, f"/admin/claims/{right}", action="collect", verification="Paired or unlocked with their own device", handover="yes")
     assert stage(store, right) == "Collected" and stage(store, rival) == "Rejected"
     with store.connection() as db:
@@ -187,7 +188,7 @@ def test_evidence_is_by_category_optional_and_never_asks_for_secrets(pods):
     wallet = store.create_item(sample(title="Black leather wallet", category="Accessories", item_type="Wallet",
                                       brand="", color="Black"))
     wallet_form = s["a"].get(f"/items/{wallet['id']}/claim").data
-    assert b"Wallets and IDs follow campus procedure" in wallet_form and b"evidence_" not in wallet_form
+    assert b"Staff will check your photo ID in person" in wallet_form and b"evidence_" not in wallet_form
     too_many = post(s["a"], f"/items/{s['pair_2']['id']}/claim",
                     **answer_fields(s["a"], s["pair_2"]["id"], "Plain", "Torn"),
                     earlier_photos=[photo_upload("a.jpg"), photo_upload("b.jpg"), photo_upload("c.jpg")])
@@ -231,7 +232,7 @@ def test_messages_requests_and_checks_form_one_private_thread_with_unread_marker
     post(staff, f"/admin/claims/{mine}", action="checked", outcome="Passed")
     assert stage(store, mine) == "In review"
     thread = s["a"].get(f"/account/claims/{mine}").data
-    assert b"Verification" in thread and b"Outcome recorded: passed" in thread
+    assert b"Verification" in thread and b"Result: passed" in thread
     post(staff, f"/admin/claims/{mine}", action="hold", message="Waiting for the other claimant.")
     assert stage(store, mine) == "In review"
     post(staff, f"/admin/claims/{mine}", action="approve", message="Pick up from cabinet A5 with your ID.")
