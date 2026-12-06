@@ -150,6 +150,16 @@ if (custody && custodyFields && officeField && kindFields.length) {
   updateCustody();
 }
 
+const foundOnly = document.querySelectorAll('[data-found-only]');
+if (foundOnly.length && kindFields.length) {
+  const updateFoundOnly = () => {
+    const current = document.querySelector('[name="kind"]:checked, input[type="hidden"][name="kind"]');
+    foundOnly.forEach((section) => { section.hidden = current?.value !== 'Found'; });
+  };
+  kindFields.forEach((field) => field.addEventListener('change', updateFoundOnly));
+  updateFoundOnly();
+}
+
 const campusLocation = document.querySelector('#location');
 const locationGuide = document.querySelector('[data-location-guide]');
 if (campusLocation && locationGuide) {
@@ -288,51 +298,66 @@ document.addEventListener('keydown', (event) => {
   search.select();
 });
 
-// Query explorer on the database page: accessible tabs (arrow keys move between questions).
-const explorer = document.querySelector('[data-query-explorer]');
-if (explorer) {
-  const tabs = [...explorer.querySelectorAll('[role="tab"]')];
-  const select = (tab, focus) => {
-    for (const other of tabs) {
-      const selected = other === tab;
-      other.setAttribute('aria-selected', String(selected));
-      other.tabIndex = selected ? 0 : -1;
-      document.getElementById(other.getAttribute('aria-controls')).hidden = !selected;
-    }
-    if (focus) tab.focus();
-  };
-  explorer.classList.add('is-enhanced');
-  select(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0], false);
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => select(tab, false));
-    tab.addEventListener('keydown', (event) => {
-      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
-      if (step) { event.preventDefault(); select(tabs[(index + step + tabs.length) % tabs.length], true); }
-      if (event.key === 'Home') { event.preventDefault(); select(tabs[0], true); }
-      if (event.key === 'End') { event.preventDefault(); select(tabs[tabs.length - 1], true); }
-    });
-  });
-}
+// Main navigation: a highlight glides between links, and Browse opens a small menu.
+const nav = document.querySelector('[data-nav]');
+if (nav) {
+  const glide = nav.querySelector('.nav-glide');
+  const links = [...nav.querySelectorAll('.nav-link')];
+  const menu = nav.querySelector('[data-menu]');
+  const trigger = menu && menu.querySelector('button');
+  const finePointer = matchMedia('(hover: hover) and (pointer: fine)').matches;
+  let closeTimer = null;
 
-// ER diagram: hovering or focusing a table dims everything it is not linked to.
-(() => {
-  const diagram = document.querySelector('[data-er]');
-  if (!diagram) return;
-  const tables = [...diagram.querySelectorAll('.er-table')];
-  const edges = [...diagram.querySelectorAll('.er-edge')];
-  const trace = (name) => {
-    diagram.classList.toggle('is-focus', Boolean(name));
-    tables.forEach((table) => {
-      const linked = Boolean(name) && (table.dataset.table === name || table.dataset.links.split(' ').includes(name));
-      table.classList.toggle('is-active', linked);
-      table.toggleAttribute('data-current', table.dataset.table === name);
-    });
-    edges.forEach((edge) => edge.classList.toggle('is-active', Boolean(name) && (edge.dataset.from === name || edge.dataset.to === name)));
+  const moveGlide = (link) => {
+    if (!link) { glide.classList.remove('is-on'); return; }
+    glide.style.setProperty('--x', `${link.offsetLeft}px`);
+    glide.style.setProperty('--w', `${link.offsetWidth}px`);
+    glide.classList.add('is-on');
   };
-  tables.forEach((table) => {
-    table.addEventListener('pointerenter', () => trace(table.dataset.table));
-    table.addEventListener('focus', () => trace(table.dataset.table));
-    table.addEventListener('pointerleave', () => trace(null));
-    table.addEventListener('blur', () => trace(null));
+  const resting = () => (menu && menu.classList.contains('is-open') ? trigger : nav.querySelector('[data-current]'));
+  const setMenu = (open) => {
+    if (!menu) return;
+    clearTimeout(closeTimer);
+    menu.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+    moveGlide(open ? trigger : resting());
+  };
+
+  links.forEach((link) => {
+    link.addEventListener('pointerenter', () => moveGlide(link));
+    link.addEventListener('focus', () => moveGlide(link));
   });
-})();
+  nav.addEventListener('pointerleave', () => moveGlide(resting()));
+  nav.addEventListener('focusout', (event) => {
+    if (nav.contains(event.relatedTarget)) return;
+    setMenu(false);
+  });
+
+  if (menu) {
+    let hoverOpenedAt = 0;
+    trigger.addEventListener('click', () => {
+      const open = menu.classList.contains('is-open');
+      // A click right after hover opened the menu should not close it again.
+      if (open && performance.now() - hoverOpenedAt < 500) return;
+      setMenu(!open);
+    });
+    if (finePointer) {
+      menu.addEventListener('pointerenter', () => {
+        if (!menu.classList.contains('is-open')) hoverOpenedAt = performance.now();
+        setMenu(true);
+      });
+      menu.addEventListener('pointerleave', () => { closeTimer = setTimeout(() => setMenu(false), 160); });
+    }
+    menu.addEventListener('keydown', (event) => {
+      const items = [...menu.querySelectorAll('.nav-panel a')];
+      const index = items.indexOf(document.activeElement);
+      if (event.key === 'Escape' && menu.classList.contains('is-open')) { setMenu(false); trigger.focus(); }
+      if (event.key === 'ArrowDown') { event.preventDefault(); setMenu(true); items[(index + 1) % items.length].focus(); }
+      if (event.key === 'ArrowUp' && index >= 0) { event.preventDefault(); (items[index - 1] || trigger).focus(); }
+    });
+    document.addEventListener('click', (event) => { if (!menu.contains(event.target)) setMenu(false); });
+  }
+
+  addEventListener('resize', () => moveGlide(resting()));
+  document.fonts.ready.then(() => { glide.classList.add('no-anim'); moveGlide(resting()); glide.offsetWidth; glide.classList.remove('no-anim'); });
+}

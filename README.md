@@ -20,7 +20,16 @@ Open [localhost:5000](http://127.0.0.1:5000/) and create an account.
 
 ## Try the demo
 
-The demo has 40 fictional reports with photos. Click **Try a comparison** in the banner to see examples of good matches and items that just look similar.
+The demo has 54 fictional reports with photos. Open **Browse > Matched pairs** to see examples of good matches and items that just look similar.
+
+It also walks through how FindIt handles identical items. Matching only suggests candidates. Staff decide ownership from the evidence, and approving a claim is separate from handing the item over.
+
+- **Two pairs of white AirPods Pro** lost in Love Library, and two identical pairs handed in. Each pair has its own inventory reference, both match both lost reports, and the hidden owner questions tell them apart.
+- **Two identical black backpacks** that differ only in what's inside. One has a contradicting claim that was rejected, and the other is marked as disputed until staff see both claimants in person.
+- **Two silver MacBook Airs**. One is matched by its serial number. The other owner has no receipt, so they unlocked it in front of staff.
+- **Two black bottles** at the gym, a claim with too little evidence, and a completed recovery.
+
+Sign in as staff and open **Claims** to see the ownership review page. [Walkthrough screenshots](docs/screenshots/ownership/) show the AirPods case from a claimant's side and from staff's.
 
 ```sh
 python -m tools.demo_overhaul --database instance/demo.sqlite3
@@ -42,16 +51,9 @@ $env:FINDIT_DEMO = "1"
 python run.py
 ```
 
-## Inside the database
+## A few extras
 
-Open [/database](http://127.0.0.1:5000/database) (footer link **Inside the database**) for a live tour of the SQLite design:
-
-- An ER diagram drawn from the running schema. Hover or tab to a table to trace its links.
-- Six real queries with their results, timings and query plans: joins, aggregates, a self-join, a view, a correlated subquery and FTS5 search.
-- Four invalid writes refused by triggers, CHECK and foreign keys, and a transaction that rolls back.
-- A reference for every table, column and key.
-
-The demonstrations run on an in-memory copy, so the page never changes real records.
+The objects floating on the home page were rendered in Blender. The database design, queries and integrity rules are written up in the technical report.
 
 The site follows the device's light or dark setting. The moon or sun button in the header overrides it. Press <kbd>/</kbd> on any page with a search box to jump to it.
 

@@ -12,10 +12,11 @@
       <div><h2>{{ purpose[office.key] }}</h2><p class="directory-office">{{ office.name }}</p><p>{{ office.guidance }}</p></div>
       <div class="directory-contact"><p>{{ icon('pin',16) }} {{ office.place }}</p>{% if office.phone %}<a href="tel:+1{{ office.phone|replace('-','') }}">{{ office.phone }}</a>{% endif %}
       {% if office.email %}<a href="mailto:{{ office.email }}">{{ office.email }}</a>{% endif %}
+      <a class="text-link" href="https://www.google.com/maps/search/?api=1&amp;query={{ map_queries[office.key]|urlencode }}">Directions {{ icon('up-right',15) }}</a>
       <a class="text-link" href="{{ office.source }}">Office guidance {{ icon('up-right',15) }}</a></div>
     </article>
     {% endfor %}
   </div>
-  <aside class="directory-note"><div><strong>Lost a campus building key?</strong> Contact <a href="{{ key_issue }}">SDSU Key Issue</a>. For a personal key ring, check the Student Union.</div><p>FindIt is an independent student project. Contact each office directly about items it may hold.</p></aside>
+  <aside class="directory-note"><div><strong>Lost a campus building key?</strong> Contact <a href="{{ key_issue }}">SDSU Key Issue</a>. For a personal key ring, check the Student Union.</div><p>FindIt is not run by SDSU. Contact each office directly about items it may hold.</p></aside>
 </div>
 {% endblock %}

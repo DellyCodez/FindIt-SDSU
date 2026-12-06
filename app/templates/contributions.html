@@ -1,13 +1,18 @@
 {% extends 'base.html' %}
 {% block title %}Team contributions | FindIt SDSU{% endblock %}
 {% block content %}
-<section class="page-intro"><div class="container"><h1>Team contributions</h1><p>Roles and examples grounded in the repository’s history.</p></div></section>
+<section class="page-intro"><div class="container"><h1>Who did what</h1><p>Each line links to commits in our repository, so you can check the work yourself.</p></div></section>
 <div class="container editorial">
-  <section class="editorial-piece"><h2>Recorded work</h2><dl class="editorial-names">
-    <dt>Alexander Hills</dt><dd>Application, database integration, site unification and moderation. <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/09d31e2">Site integration</a> and <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/18096ae">public workflow and moderation</a>.</dd>
-    <dt>Andy Thai</dt><dd>Database planning, ER and SQL validation responsibilities, and committed independent QA. <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/9e70758">Database tests and CI</a>.</dd>
-    <dt>Samuel Shadi</dt><dd>Technical documentation and assigned presentation preparation. <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/4bbafe1">Setup and evidence documentation</a>.</dd>
-  </dl></section>
-  <section class="editorial-piece"><h2>AI assistance</h2><div><p>Codex assisted with Phase 2 application code, schema and query work, tests, browser verification, and the written and presentation materials. The team’s Phase 1 implementation and independent QA remain attributable through Git history. Individual Phase 2 review and modifications should be documented by each contributor as they occur.</p><p>Claude (Anthropic) assisted with a final interface polish pass. It unified the colour tokens, added a dark theme and built the <a href="{{ url_for('database_showcase') }}">Inside the database</a> page with its tests. The <a href="https://github.com/DellyCodez/FindIt-SDSU/blob/main/docs/phase2-contributions.md">contributions record</a> lists every file involved.</p></div></section>
+  <section class="editorial-piece"><h2>Our work</h2>
+    <dl class="editorial-names">
+      <dt>Alexander Hills</dt><dd>The app, the database integration, putting the course pages and the app into one site, and moderation. See <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/09d31e2">site integration</a> and <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/18096ae">public workflow and moderation</a>.</dd>
+      <dt>Andy Thai</dt><dd>Database planning, ER and SQL checking, and the independent QA work. See <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/9e70758">database tests and CI</a>.</dd>
+      <dt>Samuel Shadi</dt><dd>Technical documentation and getting the presentation ready. See <a href="https://github.com/DellyCodez/FindIt-SDSU/commit/4bbafe1">setup and evidence docs</a>.</dd>
+    </dl>
+  </section>
+  <section class="editorial-piece"><h2>AI tools we used</h2><div>
+    <p>We used AI tools in Phase 2 and want to be upfront about it. Codex helped with application code, schema and query work, tests, browser checks, and drafts of the written and presentation materials. Our Phase 1 work and Andy's independent QA can be traced through the Git history.</p>
+    <p>Claude (Anthropic) helped with the later design work: the shared colors, the dark theme, the redesigned home page and navigation, the logo, the Blender renders, the features that answer our Phase 1 feedback (hidden owner questions, claim messages, ownership checks at pickup and desk alerts), and editing the report and these pages. Every change still went through us, and the <a href="https://github.com/DellyCodez/FindIt-SDSU/blob/main/docs/phase2-contributions.md">contributions record</a> lists the files involved.</p>
+  </div></section>
 </div>
 {% endblock %}

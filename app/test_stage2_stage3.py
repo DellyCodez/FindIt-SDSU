@@ -74,7 +74,7 @@ def test_published_v4_layout_migrates_without_losing_photos_or_claims(tmp_path):
     assert (upgraded.upload_dir / upgraded.get_photo(photo["id"])["file_name"]).is_file()
     assert upgraded.list_claims()[0]["id"] == claim["id"]
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(f"SELECT * FROM {table} ORDER BY id")]
                 for table in before} == before
@@ -237,7 +237,7 @@ def test_version_six_migration_preserves_reports_and_claims(tmp_path):
     initialize_database(path)
     initialize_database(path)
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
         assert {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                 for table in before} == before
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -296,7 +296,7 @@ def test_version_seven_migration_preserves_claims_and_visibility_defaults(tmp_pa
     initialize_database(path)
     initialize_database(path)
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
         assert [tuple(row) for row in connection.execute("SELECT * FROM claims")] == before
         assert connection.execute("SELECT visibility FROM items WHERE id = ?", (item["id"],)).fetchone()[0] == "Visible"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

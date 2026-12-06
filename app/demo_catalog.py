@@ -6,8 +6,10 @@ from .campus import campus_date
 
 DEMO_ACCOUNTS = (
     ("Demo Student", "student@example.test", False),
+    ("Second Student", "student2@example.test", False),
     ("Demo Finder", "finder@example.test", False),
     ("Demo Staff", "staff@example.test", True),
+    ("Third Student", "student3@example.test", False),
 )
 
 
@@ -40,6 +42,10 @@ CATALOG = (
 # These paired records feed the ordinary reporting and comparison screens.
 # The annotations describe the fictional scenario, independently of any score.
 COMPARISON_CASES = (
+    ("Two lost AirPods, one found pair", "Worth checking", "Both lost reports match on brand, model, color and place. Staff ask questions only the owner could answer, such as what is stuck on the case, and approve the claimant whose blind answers match.",
+     "AirPods Pro left in Love Library", "White AirPods Pro at Library desk"),
+    ("Two identical black bottles", "Worth checking", "Same brand, color and gym. The finder noted what is inside the bottle and a dent, so only its owner can answer correctly.",
+     "Black Sierra bottle", "Black Sierra bottle at the ARC front desk"),
     ("Red trail bottle", "Strong clues", "Same crescent sticker, cap, and campus location.",
      "Red trail bottle", "Red trail bottle with black lid"),
     ("Black wireless earbuds", "Strong clues", "Same case, color, and Student Union location.",

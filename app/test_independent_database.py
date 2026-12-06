@@ -124,7 +124,7 @@ def test_schema_triggers_lifecycle_and_immutability(tmp_path):
         store = SQLiteStore(path)
         assert store.review_claim(claim_a_id, "approve")
         assert conn.execute("SELECT status FROM items WHERE id=?", (item_id,)).fetchone()[0] == "Open"
-        assert change_claim(store, claim_a_id, "collect")
+        assert change_claim(store, claim_a_id, "collect", "Described hidden details correctly")
         assert conn.execute("SELECT status FROM items WHERE id=?", (item_id,)).fetchone()[0] == "Returned"
         assert conn.execute("SELECT stage FROM claims WHERE id=?", (claim_b_id,)).fetchone()[0] == "Rejected"
         with pytest.raises(sqlite3.IntegrityError):

@@ -1,17 +1,9 @@
 /* Public campus board */
-:root {
-  --display: "DM Serif Display", Georgia, serif;
-}
 [hidden] { display: none !important; }
 ::selection { background: var(--selection); color: var(--wine); }
 :focus-visible { outline-offset: 3px; }
 input, textarea { caret-color: var(--red); }
-.site-header { background: var(--white); }
-.brand-mark { border-radius: 7px; }
-.demo-banner { background: var(--amber-light); color: var(--amber); padding-block: 6px; }
-.demo-banner strong { margin-right: .45em; color: var(--red-dark); }
-.board-section { padding-block: 36px 48px; }
-.board-section .section-heading h2 { font: 400 clamp(1.8rem, 3.4vw, 2.85rem)/1.06 var(--display); letter-spacing: -.025em; }
+
 .category-index { display: flex; gap: 6px; border-block: 1px solid var(--line); margin: 16px 0 20px; overflow-x: auto; scrollbar-color: var(--line-strong) transparent; padding: 1px 4px; }
 .category-index a { display: grid; justify-items: center; align-content: center; gap: 6px; flex: 1 0 85px; padding: 12px 6px 9px; border-bottom: 3px solid transparent; font-size: .8rem; font-weight: 710; color: var(--muted); text-decoration: none; }
 .category-index a:hover, .category-index a[aria-current] { color: var(--red-dark); border-bottom-color: var(--red); }
@@ -136,7 +128,7 @@ input, textarea { caret-color: var(--red); }
 .compare-record .item-photo { object-fit: contain; }
 .compare-body { background: var(--white); padding: 14px; }
 .compare-body .status-pill { position: static; margin-right: 4px; }
-.compare-fact .shared-fact { font-weight: 730; color: var(--green); }
+
 .comparison-action { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; background: var(--quiet); border-top: 2px solid var(--wine); padding: 14px; margin-top: 14px; }
 .comparison-action p { flex: 1 1 220px; color: var(--muted); font-size: .92rem; margin: 0; }
 .detail-image { background: var(--photo-mat); }
@@ -165,7 +157,6 @@ input, textarea { caret-color: var(--red); }
   .market-info { padding: 7px 0 8px; }
   .category-index { margin-block: 10px 12px; }
   .category-index a { flex-basis: 70px; padding: 8px 4px 6px; font-size: .71rem; }
-  .board-section { padding-block: 21px 30px; }
   .student-grid { gap: 0; }
   .student-main, .student-side { display: contents; }
   .wizard-progress li { flex-direction: column; align-items: flex-start; gap: 3px; }

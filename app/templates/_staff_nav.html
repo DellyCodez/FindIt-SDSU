@@ -1,5 +1,5 @@
-{% from '_icons.html' import icon %}
-<aside class="side-rail operations-rail"><h2>{{ icon('brand',20) }} Staff workspace</h2><nav aria-label="Staff workspace">
+{% from '_icons.html' import icon, logo %}
+<aside class="side-rail operations-rail"><h2>{{ logo(22) }} Staff workspace</h2><nav aria-label="Staff workspace">
 {% for endpoint,label,glyph in [('admin_dashboard','Overview & analytics','grid'),('staff_inventory','Inventory','box'),('moderation_items','Reports','file'),('review_claims','Claims','lock'),('staff_matches','Potential matches','search'),('staff_accounts','Accounts','users'),('campus_locations','Campus directory','pin')] %}
 <a href="{{ url_for(endpoint) }}" {% if request.endpoint==endpoint or (endpoint=='review_claims' and request.endpoint=='staff_claim') or (endpoint=='staff_inventory' and request.endpoint in ['inventory_item','inventory_label']) %}aria-current="page"{% endif %}>{{ icon(glyph,17) }} <span>{{ label }}</span></a>{% endfor %}
 </nav><form method="post" action="{{ url_for('sign_out' if member else 'presenter_logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="button button-outline button-small">Sign out</button></form></aside>

@@ -1,8 +1,17 @@
-"""Print the editable technical report and verify all authored pages fit."""
+"""Print the technical report HTML to the PDF that the site links to.
+
+Needs Playwright (pip install playwright) and Microsoft Edge or Chrome.
+The report is one flowing document, so the browser handles page breaks.
+"""
 
 from playwright.sync_api import sync_playwright
 
 from app.storage import PROJECT_ROOT
+
+FOOTER = (
+    '<div style="width:100%;font:9px Arial,sans-serif;color:#555;text-align:center">'
+    '<span class="pageNumber"></span></div>'
+)
 
 
 def main():
@@ -14,16 +23,20 @@ def main():
         page.goto(source.as_uri(), wait_until="networkidle")
         page.emulate_media(media="print")
         page.evaluate("document.fonts.ready")
-        overflow = page.locator("article.page").evaluate_all("""
-            pages => pages.flatMap((page, index) => {
-                const footer = page.querySelector('footer').getBoundingClientRect();
-                const end = page.querySelector('footer').previousElementSibling.getBoundingClientRect();
-                return end.bottom > footer.top - 10 ? [index + 1] : [];
-            })
-        """)
-        if overflow:
-            raise RuntimeError(f"Content meets the footer on authored pages {overflow}")
-        page.pdf(path=output, print_background=True, prefer_css_page_size=True, tagged=True)
+        missing = page.locator("img").evaluate_all(
+            "imgs => imgs.filter(i => !i.complete || i.naturalWidth === 0).map(i => i.getAttribute('src'))"
+        )
+        if missing:
+            raise RuntimeError(f"Images did not load: {missing}")
+        page.pdf(
+            path=output,
+            print_background=True,
+            prefer_css_page_size=True,
+            display_header_footer=True,
+            header_template="<span></span>",
+            footer_template=FOOTER,
+            tagged=True,
+        )
         browser.close()
     print(output)
 

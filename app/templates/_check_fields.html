@@ -1,0 +1,11 @@
+{# Up to three hidden owner questions. Needs: checks, check_questions, checks_frozen, check_error. #}
+<fieldset class="form-field owner-checks" {% if check_error %}aria-describedby="checks-error"{% endif %}><legend>Questions only the owner could answer</legend>
+{% if checks_frozen %}<p class="field-hint">Someone has already answered these, so they can't change now.</p>
+<ol class="check-list">{% for check in checks %}<li><strong>{{ check.question }}</strong><span>{{ check.answer }}</span></li>{% endfor %}</ol>
+{% else %}<p class="field-hint">Look at the item and note what you see. Claimants get the question but never your answer, so look-alikes can be told apart without a serial number. Skip anything you can't tell.</p>
+{% if check_error %}<p class="field-error" id="checks-error">{{ check_error }}</p>{% endif %}
+{% for position in (1, 2, 3) %}{% set current = checks[position - 1] if checks|length >= position else {} %}
+<div class="check-row"><div class="form-field"><label for="check_question_{{ position }}">Question {{ position }}</label><select id="check_question_{{ position }}" name="check_question_{{ position }}"><option value="">{{ 'Choose a question' if position == 1 else 'Optional' }}</option>{% for question in check_questions %}<option {% if current.question == question %}selected{% endif %}>{{ question }}</option>{% endfor %}</select></div>
+<div class="form-field"><label for="check_answer_{{ position }}">What you see</label><input id="check_answer_{{ position }}" name="check_answer_{{ position }}" maxlength="200" autocomplete="off" value="{{ current.answer or '' }}" placeholder="{{ ('e.g. Iced coffee, about half full', 'e.g. Dent near the bottom, no stickers', 'e.g. Black lid with a carry loop')[position - 1] }}"></div></div>
+{% endfor %}{% endif %}
+</fieldset>

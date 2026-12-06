@@ -93,7 +93,7 @@ def test_private_code_tracks_across_browsers_and_audits_review(store):
     newcomer.post("/claims/forget", data={"csrf_token": csrf(newcomer)})
     assert b"Blue Atlas notebook" not in newcomer.get(track).data
     assert store.get_item(item["id"])["status"] == "Open"
-    assert change_claim(store, claim_id, "collect")
+    assert change_claim(store, claim_id, "collect", "Described hidden details correctly")
     assert store.get_item(item["id"])["status"] == "Returned"
 
 
@@ -122,7 +122,7 @@ def test_hidden_claim_integrity_and_accurate_analytics(store):
         outcomes = list(workers.map(lambda key: store.review_claim(key, "approve"), (first, second)))
     assert outcomes.count(True) == 1
     winner = first if outcomes[0] else second
-    assert change_claim(store, winner, "collect")
+    assert change_claim(store, winner, "collect", "Described hidden details correctly")
 
     current = campus_date().isoformat()
     utc_today = datetime.now(UTC).date().isoformat()
@@ -174,7 +174,7 @@ def test_v8_migration_backup_preserves_wal_data_and_is_repeatable(tmp_path):
     [backup] = list(tmp_path.glob("legacy.sqlite3.before-v8-*.sqlite3"))
     with closing(connect(backup)) as before, closing(connect(db_path)) as after:
         assert before.execute("PRAGMA user_version").fetchone()[0] == 8
-        assert after.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert after.execute("PRAGMA user_version").fetchone()[0] == 12
         for table in ("items", "claims"):
             original = [tuple(row) for row in before.execute(f"SELECT * FROM {table}")]
             upgraded = [tuple(row)[:len(original[0])] for row in after.execute(f"SELECT * FROM {table}")]

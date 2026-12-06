@@ -1,10 +1,10 @@
 {% extends 'base.html' %}
 {% from '_icons.html' import icon %}
 {% from '_item_image.html' import item_image %}
-{% block title %}Comparison examples | FindIt SDSU{% endblock %}
+{% block title %}Matched pairs | FindIt SDSU{% endblock %}
 {% block content %}
 <div class="container example-board">
-  <header class="page-heading"><div><h1>Try comparing reports</h1><p>These fictional pairs show what a close match looks like, and how a similar-looking item can still be a different one.</p></div><a class="text-link" href="{{ url_for('items') }}">Browse the demo board {{ icon('arrow',16) }}</a></header>
+  <header class="page-heading"><div><h1>Matched pairs</h1><p>These pairs show what a close match looks like, and how a similar-looking item can still be a different one.</p></div><a class="text-link" href="{{ url_for('items') }}">Browse all reports {{ icon('arrow',16) }}</a></header>
   {% if cases %}
   {% for signal in ['Strong clues','Worth checking','Conflicting clues'] %}
   <section class="example-section"><h2>{{ signal }}</h2>

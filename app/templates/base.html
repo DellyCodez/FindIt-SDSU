@@ -1,4 +1,4 @@
-{% from '_icons.html' import icon %}
+{% from '_icons.html' import icon, logo %}
 <!doctype html><html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,10 +19,25 @@
 <body class="{{ 'staff-shell' if staff_surface else '' }}">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="container nav-wrap">
-  <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home"><span class="brand-mark">{{ icon('brand',25) }}</span><span class="wordmark">FindIt <strong>SDSU</strong></span></a>
-  <nav class="main-nav" aria-label="Main navigation">
-    {% for endpoint,label in [('items','Browse items'),('campus_locations','Campus directory'),('product','How it works')] %}
-    <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
+  <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home">{{ logo(34) }}<span class="wordmark">Find<em>It</em><small>SDSU</small></span></a>
+  <nav class="main-nav" aria-label="Main navigation" data-nav>
+    <span class="nav-glide" aria-hidden="true"></span>
+    <div class="nav-item" data-menu>
+      <button class="nav-link" type="button" aria-expanded="false" aria-controls="browse-menu" {% if request.endpoint in ['items','demo_comparisons'] %}data-current{% endif %}>Browse {{ icon('chevron',14) }}</button>
+      <div class="nav-panel" id="browse-menu">
+        <ul>
+          {% for href,glyph,title,text in [
+            (url_for('items',kind='Found'),'box','Found items','Turned in at a desk or picked up by someone'),
+            (url_for('items',kind='Lost'),'search','Lost items','Things people are still looking for'),
+            (url_for('items'),'grid','All reports','Search by item, place, date or category')] %}
+          <li><a href="{{ href }}">{{ icon(glyph,18) }}<span><strong>{{ title }}</strong><small>{{ text }}</small></span></a></li>
+          {% endfor %}
+          {% if demo_mode %}<li><a href="{{ url_for('demo_comparisons') }}">{{ icon('check',18) }}<span><strong>Matched pairs</strong><small>Lost and found reports that line up</small></span></a></li>{% endif %}
+        </ul>
+      </div>
+    </div>
+    {% for endpoint,label in [('campus_locations','Campus directory'),('product','How it works')] %}
+    <a class="nav-link" href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page" data-current{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>
   <div class="nav-actions">
@@ -34,21 +49,20 @@
     {% elif staff %}<a class="nav-account" href="{{ url_for('admin_dashboard') }}">Staff workspace</a>
     {% else %}<a class="nav-account" href="{{ url_for('sign_in') }}">Sign in</a>{% endif %}
     {% endif %}
-    <a class="button button-primary nav-report" href="{{ url_for('new_item') }}">{{ icon('plus',17) }} <span>Report<span class="wide-label"> item</span></span></a>
+    <a class="button button-primary nav-report" href="{{ url_for('new_item') }}" aria-label="Report an item">{{ icon('plus',17) }} <span class="nav-report-label">Report<span class="wide-label"> item</span></span></a>
   </div>
 </div></header>
-{% if demo_mode %}<div class="demo-banner"><div class="container"><p><strong>Demo</strong> Fictional reports and photos</p>{% if request.endpoint not in ['compare_reports','demo_comparisons'] %}<a href="{{ url_for('demo_comparisons') }}">Try a comparison {{ icon('arrow',15) }}</a>{% endif %}</div></div>{% endif %}
 <main id="main" tabindex="-1">
   {% with messages=get_flashed_messages(with_categories=true) %}{% if messages %}<div class="container flash-stack" role="status">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
   {% block content %}{% endblock %}
 </main>
 <footer class="site-footer"><div class="container footer-top">
-  <div><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">{{ icon('brand',25) }}</span><span class="wordmark">FindIt <strong>SDSU</strong></span></a><p>Independent campus lost &amp; found project.</p></div>
+  <div><a class="brand" href="{{ url_for('home') }}">{{ logo(30) }}<span class="wordmark">Find<em>It</em><small>SDSU</small></span></a><p>Lost and found for the San Diego State campus.</p></div>
   <nav class="footer-links" aria-label="Footer">
-    <a href="{{ url_for('campus_locations') }}">Campus directory</a><a href="{{ url_for('track_claim') }}">Track with a legacy code</a>
-    <a href="{{ url_for('about') }}">About the team</a><a href="{{ url_for('resources') }}">Course project archive</a>
-    <a href="{{ url_for('blog') }}">Team blog</a><a href="{{ url_for('database_showcase') }}">Inside the database</a>
-    <a href="{{ url_for('admin_dashboard') }}">Staff access</a>
+    <a href="{{ url_for('items') }}">Browse items</a><a href="{{ url_for('campus_locations') }}">Campus directory</a>
+    <a href="{{ url_for('track_claim') }}">Track with a code</a><a href="{{ url_for('about') }}">About</a>
+    <a href="{{ url_for('resources') }}">Project documents</a><a href="{{ url_for('blog') }}">Blog</a>
+    <a href="{{ url_for('admin_dashboard') }}">Staff sign in</a>
   </nav>
-</div><div class="container footer-bottom">Built independently by students. Campus office listings point to published SDSU procedures.</div></footer>
+</div><div class="container footer-bottom">FindIt is not an official SDSU service. For items held by a campus office, contact that office directly.</div></footer>
 </body></html>

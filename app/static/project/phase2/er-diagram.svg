@@ -1,27 +1,368 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1010 596" role="img" aria-labelledby="title desc">
-<title id="title">FindIt SDSU relational model, SQLite v9</title><desc id="desc">Ten logical tables. Users, categories and locations parent items. Items parent photos, claims, deduplication records, and moderation events. Users parent claims. Claims optionally have a receipt and can be referenced by events. Submission attempts are independent.</desc>
-<style>.name{font:700 16px Arial,sans-serif;fill:#831024}.note{font:14px Arial,sans-serif;fill:#201c19}.edge{font:12px Arial,sans-serif;fill:#605851}.caption{font:13px Arial,sans-serif;fill:#605851}</style>
-<rect width="1010" height="596" fill="#f8f6f2"/>
-<defs><marker id="to" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 7 3.5 0 7Z" fill="#a6192e"/></marker></defs>
-<path d="M254 106 H288 V193 H327" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="289" y="158" class="edge">reporter</text>
-<path d="M254 239 H327" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="260" y="231" class="edge">category</text>
-<path d="M254 365 H288 V294 H327" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="290" y="340" class="edge">location</text>
-<path d="M254 76 H277 V34 H984 V224 H967" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="798" y="28" class="edge">claimant</text>
-<path d="M613 193 H648 V113 H700" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="655" y="104" class="edge">0–3</text>
-<path d="M613 237 H700" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="635" y="229" class="edge">0..*</text>
-<path d="M832 294 V333" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="846" y="320" class="edge">0..1</text>
-<path d="M967 272 H990 V489 H967" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="928" y="445" class="edge">claim?</text>
-<path d="M613 292 H654 V510 H700" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="662" y="494" class="edge">item</text>
-<path d="M470 327 V462" fill="none" stroke="#a6192e" stroke-width="1.2" marker-end="url(#to)"/><text x="487" y="394" class="edge">0..*</text>
-<g transform="translate(36 62)"><rect width="218" height="94" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H217" stroke="#d9d1c5"/><text x="12" y="21" class="name">users</text><text x="12" y="51" class="note">PK id • UQ email</text><text x="12" y="71" class="note">name</text></g>
-<g transform="translate(36 202)"><rect width="218" height="83" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H217" stroke="#d9d1c5"/><text x="12" y="21" class="name">categories</text><text x="12" y="51" class="note">PK id • UQ name</text></g>
-<g transform="translate(36 329)"><rect width="218" height="83" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H217" stroke="#d9d1c5"/><text x="12" y="21" class="name">locations</text><text x="12" y="51" class="note">PK id • UQ name</text></g>
-<g transform="translate(327 174)"><rect width="286" height="153" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H285" stroke="#d9d1c5"/><text x="12" y="21" class="name">items</text><text x="12" y="51" class="note">PK id • FKs reporter, category, location</text><text x="12" y="71" class="note">title, description, kind, date</text><text x="12" y="91" class="note">status, visibility, public traits</text><text x="12" y="111" class="note">private contact</text></g>
-<g transform="translate(700 59)"><rect width="267" height="95" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H266" stroke="#d9d1c5"/><text x="12" y="21" class="name">item_photos</text><text x="12" y="51" class="note">PK id • FK item_id</text><text x="12" y="71" class="note">UQ filename • UQ item/position</text></g>
-<g transform="translate(700 198)"><rect width="267" height="96" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H266" stroke="#d9d1c5"/><text x="12" y="21" class="name">claims</text><text x="12" y="51" class="note">PK id • FKs item_id, claimant_id</text><text x="12" y="71" class="note">private evidence • lifecycle state</text></g>
-<g transform="translate(700 333)"><rect width="267" height="86" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H266" stroke="#d9d1c5"/><text x="12" y="21" class="name">claim_receipts</text><text x="12" y="51" class="note">PK/FK claim_id • UQ digest</text></g>
-<g transform="translate(700 462)"><rect width="267" height="95" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H266" stroke="#d9d1c5"/><text x="12" y="21" class="name">moderation_events</text><text x="12" y="51" class="note">PK id • FKs item_id, claim_id?</text><text x="12" y="71" class="note">action • UTC timestamp</text></g>
-<g transform="translate(327 462)"><rect width="286" height="95" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H285" stroke="#d9d1c5"/><text x="12" y="21" class="name">report_deduplication</text><text x="12" y="51" class="note">PK digest • FK item_id</text><text x="12" y="71" class="note">created_at</text></g>
-<g transform="translate(36 462)"><rect width="218" height="95" rx="3" fill="#fffefa" stroke="#b6a99d"/><path d="M1 31H217" stroke="#d9d1c5"/><text x="12" y="21" class="name">submission_attempts</text><text x="12" y="51" class="note">PK id • actor digest</text><text x="12" y="71" class="note">action • created_at</text></g>
-<text x="36" y="579" class="caption">Arrows run from parent to dependent. PK = primary key, FK = foreign key, UQ = unique, ? = nullable.</text>
+<svg xmlns="http://www.w3.org/2000/svg" class="er-svg" data-er="" viewBox="0 0 1230 990" width="1230" height="990"><style>
+.er-svg{font-family:Arial,Helvetica,sans-serif}
+.er-edge{fill:none;stroke:#555;stroke-width:1.2}.er-edge.is-optional{stroke-dasharray:5 4}
+.er-mark{fill:none;stroke:#555;stroke-width:1.2}.er-mark-open{fill:#fff}
+.er-box{fill:#fff;stroke:#222;stroke-width:1}.er-head{fill:#e9e9e9}
+.er-name{fill:#000;font-size:12.5px;font-weight:700}.er-count{fill:#666;font-size:10px}
+.er-col{fill:#000;font-size:11px}.er-key{font-size:10px;font-weight:700}.er-key-pk{fill:#a6192e}.er-key-fk{fill:#444}
+</style>
+        <title id="er-title">Entity-relationship diagram of the FindIt schema</title>
+        <desc id="er-desc">19 tables joined by 33 foreign keys. Parent tables sit on the left, the tables that point to them on the right.</desc>
+        <defs>
+          <marker id="er-many" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path class="er-mark" d="M2 7 13 1M2 7 13 13M2 7h11"/></marker>
+          <marker id="er-one" viewBox="0 0 14 14" refX="0" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path class="er-mark" d="M7 1v12"/></marker>
+          <marker id="er-zero-one" viewBox="0 0 16 14" refX="0" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><circle class="er-mark er-mark-open" cx="9" cy="7" r="3.6"/></marker>
+        </defs>
+        <g class="er-edges">
+          <path class="er-edge" d="M556.0 280.0 C609.1 280.0 620.9 765.5 674.0 765.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>item_checks.item_id references items.id</title></path>
+          <path class="er-edge" d="M886.0 238.5 C939.1 238.5 950.9 934.5 1004.0 934.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claim_answers.claim_id references claims.id</title></path>
+          <path class="er-edge" d="M886.0 716.0 C939.1 716.0 950.9 955.5 1004.0 955.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claim_answers.check_id references item_checks.id</title></path>
+
+          <path class="er-edge" d="M886.0 238.5 C939.1 238.5 950.9 842.5 1004.0 842.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claim_messages.claim_id references claims.id</title></path>
+          <path class="er-edge" d="M226.0 457.0 C576.1 457.0 653.9 863.5 1004.0 863.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claim_messages.author_id references accounts.id</title></path>
+          <path class="er-edge is-optional" d="M226.0 457.0 C576.1 457.0 653.9 663.5 1004.0 663.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>claim_events.actor_id references accounts.id</title></path>
+          <path class="er-edge" d="M886.0 238.5 C939.1 238.5 950.9 642.5 1004.0 642.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claim_events.claim_id references claims.id</title></path>
+          <path class="er-edge" d="M886.0 238.5 C939.1 238.5 950.9 746.5 1004.0 746.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claim_receipts.claim_id references claims.id</title></path>
+          <path class="er-edge is-optional" d="M226.0 457.0 C427.6 457.0 472.4 330.0 674.0 330.0" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>claims.account_id references accounts.id</title></path>
+          <path class="er-edge" d="M556.0 280.0 C609.1 280.0 620.9 288.0 674.0 288.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claims.item_id references items.id</title></path>
+          <path class="er-edge is-optional" d="M556.0 280.0 C609.1 280.0 620.9 351.0 674.0 351.0" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>claims.lost_item_id references items.id</title></path>
+          <path class="er-edge" d="M226.0 374.0 C427.6 374.0 472.4 309.0 674.0 309.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>claims.claimant_id references users.id</title></path>
+          <path class="er-edge is-optional" d="M226.0 457.0 C427.6 457.0 472.4 184.0 674.0 184.0" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>inventory.received_by references accounts.id</title></path>
+          <path class="er-edge" d="M556.0 280.0 C609.1 280.0 620.9 142.0 674.0 142.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>inventory.item_id references items.id</title></path>
+          <path class="er-edge" d="M226.0 208.0 C427.6 208.0 472.4 163.0 674.0 163.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>inventory.location_id references locations.id</title></path>
+          <path class="er-edge is-optional" d="M226.0 457.0 C576.1 457.0 653.9 100.5 1004.0 100.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>inventory_events.actor_id references accounts.id</title></path>
+          <path class="er-edge" d="M886.0 113.5 C939.1 113.5 950.9 79.5 1004.0 79.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>inventory_events.item_id references inventory.id</title></path>
+          <path class="er-edge" d="M226.0 208.0 C576.1 208.0 653.9 121.5 1004.0 121.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>inventory_events.location_id references locations.id</title></path>
+          <path class="er-edge" d="M556.0 280.0 C609.1 280.0 620.9 455.0 674.0 455.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>item_photos.item_id references items.id</title></path>
+          <path class="er-edge is-optional" d="M226.0 457.0 C279.1 457.0 290.9 392.5 344.0 392.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>items.account_id references accounts.id</title></path>
+          <path class="er-edge" d="M226.0 291.0 C279.1 291.0 290.9 350.5 344.0 350.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>items.category_id references categories.id</title></path>
+          <path class="er-edge" d="M226.0 208.0 C279.1 208.0 290.9 371.5 344.0 371.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>items.location_id references locations.id</title></path>
+          <path class="er-edge" d="M226.0 374.0 C279.1 374.0 290.9 329.5 344.0 329.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>items.reporter_id references users.id</title></path>
+          <path class="er-edge is-optional" d="M886.0 238.5 C939.1 238.5 950.9 413.5 1004.0 413.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>moderation_events.claim_id references claims.id</title></path>
+          <path class="er-edge" d="M556.0 280.0 C757.6 280.0 802.4 392.5 1004.0 392.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>moderation_events.item_id references items.id</title></path>
+          <path class="er-edge" d="M226.0 457.0 C576.1 457.0 653.9 225.5 1004.0 225.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>notifications.account_id references accounts.id</title></path>
+          <path class="er-edge is-optional" d="M886.0 238.5 C939.1 238.5 950.9 288.5 1004.0 288.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>notifications.claim_id references claims.id</title></path>
+          <path class="er-edge is-optional" d="M556.0 280.0 C757.6 280.0 802.4 246.5 1004.0 246.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>notifications.item_id references items.id</title></path>
+          <path class="er-edge is-optional" d="M556.0 280.0 C757.6 280.0 802.4 267.5 1004.0 267.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>notifications.related_item_id references items.id</title></path>
+          <path class="er-edge is-optional" d="M226.0 457.0 C576.1 457.0 653.9 538.5 1004.0 538.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>recoveries.actor_id references accounts.id</title></path>
+          <path class="er-edge is-optional" d="M886.0 238.5 C939.1 238.5 950.9 517.5 1004.0 517.5" marker-start="url(#er-zero-one)" marker-end="url(#er-many)"><title>recoveries.claim_id references claims.id</title></path>
+          <path class="er-edge" d="M556.0 280.0 C757.6 280.0 802.4 496.5 1004.0 496.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>recoveries.item_id references items.id</title></path>
+          <path class="er-edge" d="M556.0 280.0 C609.1 280.0 620.9 559.0 674.0 559.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>report_deduplication.item_id references items.id</title></path>
+          <path class="er-edge" d="M226.0 457.0 C427.6 457.0 472.4 642.0 674.0 642.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>saved_items.account_id references accounts.id</title></path>
+          <path class="er-edge" d="M556.0 280.0 C609.1 280.0 620.9 663.0 674.0 663.0" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>saved_items.item_id references items.id</title></path>
+          <path class="er-edge" d="M226.0 457.0 C279.1 457.0 290.9 496.5 344.0 496.5" marker-start="url(#er-one)" marker-end="url(#er-many)"><title>saved_searches.account_id references accounts.id</title></path>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(14.0 192.0)">
+          <rect class="er-box" width="212" height="61" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">locations</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">12</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(14.0 275.0)">
+          <rect class="er-box" width="212" height="61" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">categories</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">7</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(14.0 358.0)">
+          <rect class="er-box" width="212" height="61" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">users</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">2</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(14.0 441.0)">
+          <rect class="er-box" width="212" height="61" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">accounts</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">4</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(14.0 524.0)">
+          <rect class="er-box" width="212" height="61" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">submission_attempts</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">4</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(344.0 264.0)">
+          <rect class="er-box" width="212" height="145" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">items</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">40</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">reporter_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">category_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="111.5">location_id</text>
+          <text class="er-key er-key-fk" x="200" y="111.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="132.5">account_id</text>
+          <text class="er-key er-key-fk" x="200" y="132.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(344.0 431.0)">
+          <rect class="er-box" width="212" height="82" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">saved_searches</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">1</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">account_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(674.0 97.5)">
+          <rect class="er-box" width="212" height="103" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">inventory</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">6</text>
+          
+          <text class="er-col" x="12" y="48.5">item_id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK FK</text>
+          
+          <text class="er-col" x="12" y="69.5">location_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">received_by</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(674.0 222.5)">
+          <rect class="er-box" width="212" height="145" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">claims</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">4</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">item_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">claimant_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="111.5">account_id</text>
+          <text class="er-key er-key-fk" x="200" y="111.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="132.5">lost_item_id</text>
+          <text class="er-key er-key-fk" x="200" y="132.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(674.0 389.5)">
+          <rect class="er-box" width="212" height="82" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">item_photos</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">40</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">item_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(674.0 493.5)">
+          <rect class="er-box" width="212" height="82" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">report_deduplication</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">0</text>
+          
+          <text class="er-col" x="12" y="48.5">digest</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">item_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(674.0 597.5)">
+          <rect class="er-box" width="212" height="82" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">saved_items</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">0</text>
+          
+          <text class="er-col" x="12" y="48.5">account_id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK FK</text>
+          
+          <text class="er-col" x="12" y="69.5">item_id</text>
+          <text class="er-key er-key-pk" x="200" y="69.5" text-anchor="end">PK FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(1004.0 14.0)">
+          <rect class="er-box" width="212" height="124" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">inventory_events</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">7</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">item_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">actor_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="111.5">location_id</text>
+          <text class="er-key er-key-fk" x="200" y="111.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(1004.0 160.0)">
+          <rect class="er-box" width="212" height="145" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">notifications</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">21</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">account_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">item_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="111.5">related_item_id</text>
+          <text class="er-key er-key-fk" x="200" y="111.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="132.5">claim_id</text>
+          <text class="er-key er-key-fk" x="200" y="132.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(1004.0 327.0)">
+          <rect class="er-box" width="212" height="103" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">moderation_events</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">0</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">item_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">claim_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(1004.0 452.0)">
+          <rect class="er-box" width="212" height="103" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">recoveries</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">1</text>
+          
+          <text class="er-col" x="12" y="48.5">item_id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK FK</text>
+          
+          <text class="er-col" x="12" y="69.5">claim_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">actor_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(1004.0 577.0)">
+          <rect class="er-box" width="212" height="103" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">claim_events</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">8</text>
+          
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          
+          <text class="er-col" x="12" y="69.5">claim_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          
+          <text class="er-col" x="12" y="90.5">actor_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+          
+        </g>
+        
+        <g class="er-table" transform="translate(1004.0 702.0)">
+          <rect class="er-box" width="212" height="61" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">claim_receipts</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">0</text>
+          
+          <text class="er-col" x="12" y="48.5">claim_id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK FK</text>
+          
+        </g>
+        <g class="er-table" transform="translate(1004.0 777.0)">
+          <rect class="er-box" width="212" height="103" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">claim_messages</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">1</text>
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          <text class="er-col" x="12" y="69.5">claim_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+          <text class="er-col" x="12" y="90.5">author_id</text>
+          <text class="er-key er-key-fk" x="200" y="90.5" text-anchor="end">FK</text>
+        </g>
+        
+              <g class="er-table" transform="translate(674.0 700.0)">
+          <rect class="er-box" width="212" height="82" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">item_checks</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">0</text>
+          <text class="er-col" x="12" y="48.5">id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK</text>
+          <text class="er-col" x="12" y="69.5">item_id</text>
+          <text class="er-key er-key-fk" x="200" y="69.5" text-anchor="end">FK</text>
+        </g>
+        <g class="er-table" transform="translate(1004.0 890.0)">
+          <rect class="er-box" width="212" height="82" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">claim_answers</text>
+          <text class="er-count" x="200" y="21" text-anchor="end">0</text>
+          <text class="er-col" x="12" y="48.5">claim_id</text>
+          <text class="er-key er-key-pk" x="200" y="48.5" text-anchor="end">PK FK</text>
+          <text class="er-col" x="12" y="69.5">check_id</text>
+          <text class="er-key er-key-pk" x="200" y="69.5" text-anchor="end">PK FK</text>
+        </g>
 </svg>

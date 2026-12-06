@@ -53,6 +53,12 @@ OFFICE_NAMES = tuple(OFFICES_BY_NAME)
 OFFICES_BY_KEY = {office["key"]: office for office in OFFICES}
 DIRECTORY_KEYS = ("union", "police", "card", "library")
 DIRECTORY = tuple(OFFICES_BY_KEY[key] for key in DIRECTORY_KEYS)
+MAP_QUERIES = {
+    "union": "Conrad Prebys Aztec Student Union, San Diego State University",
+    "library": "Love Library, San Diego State University",
+    "card": "Student Services West, San Diego State University",
+    "police": "San Diego State University Police Department",
+}
 LOCATION_TO_OFFICE = {
     "Library": "library", "Student Union": "union", "Aztec Recreation Center": "arc",
     "Viejas Arena": "arena", "Residence Halls": "housing", "Aztec Shops": "shops", "West Commons": "shops",

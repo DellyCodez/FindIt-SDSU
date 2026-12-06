@@ -229,12 +229,12 @@ def test_pickup_workflow_inventory_transfer_and_private_instructions(setup):
     assert not change_claim(store, competing, "approve", "Wrong reservation")
     assert post(staff, review, action="collect").status_code == 303
     assert store.get_item(found["id"])["status"] == "Open"
-    assert post(staff, review, action="collect", handover="yes").status_code == 303
+    assert post(staff, review, action="collect", handover="yes", verification="Described hidden details correctly").status_code == 303
     assert store.get_item(found["id"])["status"] == "Returned"
     assert store.get_item(lost["id"])["recovery_status"] == "Recovered"
     assert b"Collected" in claimant.get(own).data
     assert b"Rejected" in other.get(f"/account/claims/{competing}").data
-    assert not change_claim(store, claim_id, "collect")
+    assert not change_claim(store, claim_id, "collect", "Described hidden details correctly")
     assert post(staff, inv, action="archive").status_code == 303
     assert b"Archived" in staff.get(inv).data
     assert b"100.0%" in staff.get("/admin").data
@@ -250,7 +250,7 @@ def test_concurrent_review_and_collection_are_exclusive(setup):
     assert results.count(True) == 1
     winner = ids[results.index(True)]
     with ThreadPoolExecutor(max_workers=2) as workers:
-        outcomes = list(workers.map(lambda _: change_claim(store,winner,"collect"), range(2)))
+        outcomes = list(workers.map(lambda _: change_claim(store, winner, "collect", "Described hidden details correctly"), range(2)))
     assert outcomes.count(True) == 1
     with store.connection() as db:
         assert db.execute("SELECT count(*) FROM recoveries").fetchone()[0] == 1

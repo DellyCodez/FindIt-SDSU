@@ -3,6 +3,28 @@
 def remove_phase_two(connection):
     """Simulate the legacy table layout on an isolated test fixture."""
     connection.executescript("""
+        DROP TABLE claim_reads;
+        DROP TRIGGER dispute_notification;
+        DROP TRIGGER dispute_found_only;
+        DROP TRIGGER disputed_item_blocks_release;
+        DROP TABLE ownership_disputes;
+        DROP TRIGGER verification_notification;
+        DROP TRIGGER verification_open_claim;
+        DROP TABLE claim_verifications;
+        DROP TRIGGER claim_photo_limit;
+        DROP TABLE claim_photos;
+        DROP TABLE claim_evidence;
+        DROP TRIGGER item_checks_frozen_delete;
+        DROP TRIGGER item_checks_frozen_update;
+        DROP TRIGGER claim_answer_same_item;
+        DROP TRIGGER item_checks_found_only;
+        DROP TABLE claim_answers;
+        DROP TABLE item_checks;
+        DROP TRIGGER desk_intake_notification;
+        DROP TRIGGER claim_message_notification;
+        DROP TRIGGER claim_message_open;
+        DROP TRIGGER handover_needs_verification;
+        DROP TABLE claim_messages;
         DROP TRIGGER claim_link_valid;
         DROP TRIGGER claim_v2_identity;
         DROP TRIGGER claim_legacy_status_immutable;

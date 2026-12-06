@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import secrets
 import sqlite3
+from uuid import uuid4
 
 from flask import Flask, abort, flash, g, make_response, redirect, render_template, request, send_file, session, url_for
 from werkzeug.exceptions import SecurityError
@@ -23,7 +24,6 @@ from .privacy import contains_contact
 from . import campus, workspace
 from .portal import MEMBER_ENDPOINTS, STAFF_ENDPOINTS, register_portal, safe_next
 from .search import normalize_filters
-from .showcase import build_tour
 
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -229,7 +229,16 @@ def create_app(store=None):
 
     @app.get("/")
     def home():
-        return render_template("home.html", items=store().list_items({"status": "Open"}, limit=4),
+        today = campus.campus_date()
+        latest = store().list_items({"status": "Open"}, limit=12)
+        for item in latest:
+            days = (today - date.fromisoformat(item["report_date"])).days
+            item["when"] = "Today" if days <= 0 else "Yesterday" if days == 1 else f"{days} days ago"
+        stats = {"open": store().count_items({"status": "Open"}),
+                 "returned": store().count_items({"status": "Returned"}),
+                 "places": sum(1 for name in store().list_locations()
+                               if name != "Other" and store().count_items({"location": name}))}
+        return render_template("home.html", items=latest[:4], latest=latest, stats=stats,
                                offices=campus.DIRECTORY, categories=store().list_categories(),
                                saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set())
 
@@ -266,13 +275,6 @@ def create_app(store=None):
     def favicon():
         # Browsers request /favicon.ico even when a <link rel="icon"> exists; avoid a console 404.
         return redirect(url_for("static", filename="favicon.svg"), code=301)
-
-    @app.get("/database")
-    def database_showcase():
-        path = getattr(store(), "path", None)
-        if path is None:
-            abort(404)
-        return render_template("database.html", tour=build_tour(path))
 
     @app.get("/items")
     def items():
@@ -327,13 +329,15 @@ def create_app(store=None):
                     return redirect(url_for("member_home", panel="reports"))
         kind = request.args.get("kind")
         values = original or ({"kind": kind} if kind in ("Lost", "Found") else {})
+        checks = workspace.item_checks(store(), edit_id) if edit_id else []
+        checks_frozen = bool(edit_id) and workspace.checks_locked(store(), edit_id)
         errors = {}
         photos = []
         choices = dict(categories=store().list_categories(), locations=store().list_locations(),
                        offices=campus.OFFICE_NAMES,
                        office_urls={location: campus_help_url(campus.OFFICES_BY_KEY[key])
                                     for location, key in campus.LOCATION_TO_OFFICE.items()},
-                       editing=edit_id,
+                       editing=edit_id, check_questions=workspace.CHECK_QUESTIONS,
                        current_photos=store().list_photos(edit_id) if edit_id else [])
         if request.method == "POST":
             values = {key: request.form.get(key, "").strip() for key in
@@ -362,6 +366,10 @@ def create_app(store=None):
                 errors["observed_time"] = "Enter a valid time or leave it blank."
             if len(values["private_details"]) > 600:
                 errors["private_details"] = "Use 600 characters or fewer."
+            checks, check_error = workspace.read_checks(request.form)
+            checks = [dict(question=question, answer=answer) for question, answer in checks]
+            if values["kind"] == "Found" and check_error and not checks_frozen:
+                errors["checks"] = check_error
             if SENSITIVE_PROPERTY.search(" ".join(values[key] for key in ("title", "description", "distinguishing_features"))):
                 errors["title"] = "Use Campus locations for IDs, financial cards, and identity documents."
             if values["kind"] not in ("Lost", "Found"):
@@ -412,24 +420,33 @@ def create_app(store=None):
                 errors["photos"] = str(error)
             if not errors:
                 try:
+                    pairs = [(check["question"], check["answer"]) for check in checks]
                     if edit_id:
                         if not store().edit_item(edit_id, owner, values, photos):
                             abort(409)
+                        if values["kind"] == "Found" and not checks_frozen:
+                            workspace.save_item_checks(store(), edit_id, pairs)
                         flash("Report updated.", "success")
                         return redirect(url_for("item_detail", item_id=edit_id))
-                    payload = json.dumps([owner, values], sort_keys=True).encode("utf-8")
+                    # Two identical items are two records. The finder says so explicitly, and the
+                    # submission gets a fresh nonce instead of being folded into the earlier report.
+                    separate = request.form.get("separate_item") == "yes" and uuid4().hex
+                    payload = json.dumps([owner, values] + ([separate] if separate else []), sort_keys=True).encode("utf-8")
                     fingerprint = hmac.new(app.secret_key.encode("utf-8"), payload, "sha256").hexdigest()
                     item = store().create_item(values, photos, fingerprint=fingerprint, account_id=owner)
                 except OSError:
                     app.logger.exception("Report photos could not be saved")
                     errors["photos"] = "Photos could not be saved. Please try again."
-                    return render_template("report.html", values=values, errors=errors, **choices), 503
+                    return render_template("report.html", values=values, errors=errors, checks=checks, checks_frozen=checks_frozen, **choices), 503
+                if item is not None and values["kind"] == "Found" and pairs:
+                    workspace.save_item_checks(store(), item["id"], pairs)
                 if item is None:
-                    errors["duplicate"] = "This report was already submitted from this browser. Check the latest reports before submitting again."
-                    return render_template("report.html", values=values, errors=errors, **choices), 409
+                    errors["duplicate"] = ("This report was already submitted from this browser. Check the latest reports before submitting again. "
+                                           "If you found a second, identical item, tick the box below so each one gets its own record.")
+                    return render_template("report.html", values=values, errors=errors, checks=checks, checks_frozen=checks_frozen, **choices), 409
                 session["report_receipt_item_id"] = item["id"]
                 return redirect(url_for("item_detail", item_id=item["id"]))
-        return render_template("report.html", values=values, errors=errors, **choices)
+        return render_template("report.html", values=values, errors=errors, checks=checks, checks_frozen=checks_frozen, **choices)
 
     @app.get("/items/<int:item_id>")
     def item_detail(item_id):
@@ -439,6 +456,7 @@ def create_app(store=None):
         return render_template("detail.html", item=item, photos=store().list_photos(item_id),
                                custody_url=campus_help_url(office),
                                matches=possible_matches(store(), item), report_saved=report_saved,
+                               custody_steps=workspace.custody_timeline(store(), item),
                                saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set())
 
     @app.get("/photos/<int:photo_id>")
@@ -463,25 +481,49 @@ def create_app(store=None):
                         if report["kind"] == "Lost" and report["visibility"] == "Visible"
                         and report["recovery_status"] == "Open"]
         selected = request.values.get("lost_item_id", type=int)
-        errors, values = {}, {}
+        questions = workspace.item_checks(store(), item_id, answers=False)
+        fields = workspace.evidence_fields(item)
+        errors, values, answers, evidence, photos = {}, {}, {}, {}, []
         if request.method == "POST":
             values = dict(name=own["name"], contact=own["email"],
                           explanation=request.form.get("explanation", "").strip())
-            if not 15 <= len(values["explanation"]) <= 1000:
+            answers = {check["id"]: " ".join(request.form.get(f"answer_{check['id']}", "").split())
+                       for check in questions}
+            if questions and not all(1 <= len(text) <= 200 for text in answers.values()):
+                errors["answers"] = "Answer every question in 200 characters or fewer. If you don't know, say so."
+            if questions and not values["explanation"]:
+                values["explanation"] = workspace.ANSWERS_ONLY
+            elif not 15 <= len(values["explanation"]) <= 1000:
                 errors["explanation"] = "Add 15–1,000 characters to identify your item."
             if request.form.get("lost_item_id") and selected not in {report["id"] for report in lost_reports}:
                 errors["explanation"] = "Choose one of your open lost reports or leave that field blank."
+            evidence = workspace.read_evidence(request.form, item)
+            if fields:
+                try:
+                    uploads = [file for file in request.files.getlist("earlier_photos") if file and file.filename]
+                    if len(uploads) > 2:
+                        raise PhotoError("Choose no more than two earlier photos.")
+                    photos = prepare_photos(uploads)
+                except PhotoError as error:
+                    errors["photos"] = str(error)
             if not errors:
                 try:
-                    claim = store().submit_claim(item_id, values, account_id=own["id"], lost_item_id=selected)
+                    claim = store().submit_claim(item_id, values, account_id=own["id"], lost_item_id=selected,
+                                                 answers=answers, evidence=evidence, photos=photos)
                 except sqlite3.IntegrityError:
                     claim = None
                 if claim and not claim.get("error"):
                     flash("Claim submitted. Track review and collection from your workspace.", "success")
                     return redirect(url_for("member_claim", claim_id=claim["id"]), code=303)
-                errors["explanation"] = "This item is no longer available, or you already have an active claim."
-        return render_template("claim.html", item=item, values=values, errors=errors,
-                               lost_reports=lost_reports, selected=selected)
+                errors["explanation"] = ("You have already answered the questions for this item. Each person gets one try. "
+                                         "Use the messages on your earlier claim if something needs correcting."
+                                         if claim and claim.get("error") == "answered" else
+                                         "This item is no longer available, or you already have an active claim.")
+            if values["explanation"] == workspace.ANSWERS_ONLY:
+                values["explanation"] = ""
+        return render_template("claim.html", item=item, values=values, errors=errors, questions=questions,
+                               answers=answers, lost_reports=lost_reports, selected=selected, fields=fields,
+                               evidence=evidence, sensitive=workspace.sensitive_item(item))
 
     @app.get("/items/<int:item_id>/claim/received")
     def claim_received(item_id):
@@ -555,10 +597,39 @@ def create_app(store=None):
     @app.post("/admin/claims/<int:claim_id>")
     def review_action(claim_id):
         action = request.form.get("action", "")
-        if action == "collect" and request.form.get("handover") != "yes":
-            flash("Confirm the physical handover before recording collection.", "error")
+        actor = g.member["id"] if g.member else None
+        message = request.form.get("message", "").strip()
+        review_steps = {
+            "hold": (lambda: workspace.keep_in_review(store(), claim_id, actor, message),
+                     "Claim kept under review.", "Add a short note (5 to 600 characters) on an open claim."),
+            "verify": (lambda: workspace.arrange_verification(store(), claim_id, actor, message),
+                       "In-person check arranged. The claimant can see the details in their messages.",
+                       "Describe the check in 5 to 400 characters. Checks are only for claims under review."),
+            "checked": (lambda: workspace.record_verification(store(), claim_id, actor, request.form.get("outcome", "")),
+                        "Check outcome recorded. Approval is still your decision.", "That check has already been recorded."),
+        }
+        if action in review_steps or action in ("dispute", "resolve"):
+            claim = workspace.get_claim(store(), claim_id)[0]
+            if not claim:
+                abort(404)
+            if action == "dispute":
+                review_steps[action] = (lambda: workspace.mark_disputed(store(), claim["item_id"], actor, message),
+                                        "Ownership marked as disputed. Nobody can be approved or collect the item until you resolve it.",
+                                        "Explain the dispute in 5 to 600 characters. An item can only have one open dispute.")
+            elif action == "resolve":
+                review_steps[action] = (lambda: workspace.resolve_dispute(store(), claim["item_id"], actor, message),
+                                        "Dispute resolved. You can now approve the claim the evidence supports.",
+                                        "Describe the resolution in 5 to 600 characters.")
+            step, done, failed = review_steps[action]
+            ok = step()
+            flash(done if ok else failed, "success" if ok else "error")
             return redirect(url_for("staff_claim", claim_id=claim_id), code=303)
-        if workspace.change_claim(store(), claim_id, action, request.form.get("message", "").strip(),
+        if action == "collect" and (request.form.get("handover") != "yes" or
+                                    request.form.get("verification") not in workspace.VERIFICATIONS):
+            flash("Choose how ownership was verified and confirm the physical handover.", "error")
+            return redirect(url_for("staff_claim", claim_id=claim_id), code=303)
+        text = request.form.get("verification" if action == "collect" else "message", "").strip()
+        if workspace.change_claim(store(), claim_id, action, text,
                                   g.member["id"] if g.member else None):
             flash("Claim reviewed. The report has been updated.", "success")
         else:

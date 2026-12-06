@@ -3,9 +3,16 @@
 {% block content %}
 <div class="container narrow receipt"><a class="back-link" href="{{ url_for('member_home',panel='claims') }}">Back to my claims</a><h1>{{ claim.title or 'Claim #'~claim.id }}</h1>
 <p><span class="stage stage-{{ claim.stage|lower|replace(' ','-') }}">{{ claim.stage }}</span> <span class="record-meta">Claim #{{ claim.id }}</span></p>
+{% if disputed %}<p class="callout" role="note"><strong>Review is taking longer.</strong> Staff need more time to confirm who owns this item. Nobody can collect it until they decide, and they may ask you for more detail or an in-person check.</p>
+{% elif others and claim.stage in ['Submitted','In review','Information requested'] %}<p class="callout" role="note">Someone else has also claimed this item. Staff compare everyone's evidence privately, and nobody sees anyone else's answers or details. Being first or answering faster doesn't decide anything.</p>{% endif %}
 {% include '_claim_flow.html' %}
+{% if check %}<section class="callout"><h2>In-person ownership check</h2><p class="wrapped-note">{{ check.details }}</p>{% if check.outcome %}<p>Outcome recorded: {{ check.outcome|lower }}.</p>{% else %}<p class="field-hint">Bring your own phone or laptop. Staff will watch you show or pair the item, and won't ask for passwords or account details.</p>{% endif %}</section>{% endif %}
+{% if evidence or photos %}<section class="claim-history"><h2>Evidence you gave</h2>{% if evidence %}<dl class="evidence-list">{% for row in evidence %}<div><dt>{{ row.kind }}</dt><dd>{{ row.detail }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if photos %}<div class="evidence-photos">{% for photo in photos %}<img src="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}" alt="Your earlier photo" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy">{% endfor %}</div>{% endif %}<p class="field-hint">Only you and the review team can see this.</p></section>{% endif %}
+{% if my_answers %}<section class="claim-history"><h2>Your answers</h2><p class="field-hint">The review team compares these with what is on the item. You can't change them, but you can add a note in the messages below.</p><ol class="check-list">{% for row in my_answers %}<li><strong>{{ row.question }}</strong><span>{{ row.answer }}</span></li>{% endfor %}</ol></section>{% endif %}
 {% if claim.stage in ['Submitted','In review','Information requested'] %}
 <form method="post" action="{{ url_for('change_member_claim',claim_id=claim.id) }}" class="track-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 {% if claim.stage=='Information requested' %}<div class="form-field"><label for="message">Reply to the reviewer</label><textarea name="message" id="message" maxlength="600" rows="4"></textarea></div><button name="action" value="reply" class="button button-primary">Send private reply</button>{% endif %}
-<button class="button button-outline" name="action" value="withdraw">Withdraw claim</button></form>{% endif %}</div>
+<button class="button button-outline" name="action" value="withdraw">Withdraw claim</button></form>{% endif %}
+{% with action=url_for('member_claim_message',claim_id=claim.id), label='Message the review team', empty_note='Questions about pickup or your claim? Send the review team a message.' %}{% include '_claim_messages.html' %}{% endwith %}</div>
 {% endblock %}

@@ -17,10 +17,12 @@ DUMMY_HASH = generate_password_hash("non-account timing placeholder")
 MEMBER_ENDPOINTS = {
     "new_item", "claim_item", "member_home", "save_listing", "store_search", "remove_search",
     "member_claim", "change_member_claim", "close_member_report", "edit_report", "read_notice",
+    "member_claim_message",
 }
 STAFF_ENDPOINTS = {
     "admin_dashboard", "review_claims", "review_action", "moderation_items", "moderation_action",
     "staff_claim", "staff_matches", "staff_inventory", "inventory_item", "inventory_label", "inventory_qr", "staff_accounts",
+    "staff_claim_message",
 }
 SEARCH_FIELDS = ("q", "kind", "category", "location", "status", "from", "to", "brand", "color")
 MEMBER_PANELS = {
@@ -84,7 +86,7 @@ def register_portal(app, store):
 
     @app.get("/locations")
     def campus_locations():
-        return render_template("locations.html", offices=campus.DIRECTORY, map_url=campus.MAP,
+        return render_template("locations.html", offices=campus.DIRECTORY, map_url=campus.MAP, map_queries=campus.MAP_QUERIES,
                                police=campus.POLICE, key_issue=campus.KEYS, card=campus.CARD)
 
     @app.route("/account", defaults={"panel": "overview"}, methods=["GET", "POST"])
@@ -138,7 +140,8 @@ def register_portal(app, store):
                     "SELECT id,criteria FROM saved_searches WHERE account_id=? ORDER BY id DESC", (owner,))]
         return render_template("workspace.html", panel=panel, panels=MEMBER_PANELS, reports=reports,
                                matches=matches, notices=notices, claims=claims, saved=saved,
-                               saved_queries=saved_queries, error=error)
+                               saved_queries=saved_queries, error=error,
+                               unread=workspace.unread_for_member(store(), owner) if claims else set())
 
     @app.post("/account/reports/<int:item_id>/close")
     def close_member_report(item_id):
@@ -195,7 +198,46 @@ def register_portal(app, store):
         claim, events = workspace.get_claim(store(), claim_id, g.member["id"])
         if not claim:
             abort(404)
-        return render_template("claim_status.html", claim=claim, events=events)
+        last_seen = workspace.last_read(store(), claim_id, g.member["id"])
+        workspace.mark_read(store(), claim_id, g.member["id"])
+        return render_template("claim_status.html", claim=claim, events=events,
+                               my_answers=workspace.own_answers(store(), claim_id),
+                               messages=workspace.claim_messages(store(), claim_id), unread_after=last_seen,
+                               evidence=workspace.claim_evidence(store(), claim_id),
+                               photos=workspace.claim_photos(store(), claim_id),
+                               check=workspace.verification(store(), claim_id),
+                               disputed=bool(workspace.open_dispute(store(), claim["item_id"]))
+                                        and claim["stage"] in workspace.OPEN_CLAIM,
+                               others=workspace.other_claims_exist(store(), claim),
+                               open_claim=claim["stage"] in workspace.OPEN_CLAIM)
+
+    @app.get("/claims/photos/<int:photo_id>")
+    def claim_evidence_photo(photo_id):
+        """Earlier photos are private evidence: only the claimant and staff may open them."""
+        photo = workspace.claim_photo(store(), photo_id)
+        if (not photo or not (g.staff or (g.member and photo["account_id"] == g.member["id"]))
+                or not re.fullmatch(r"[0-9a-f]{32}\.webp", photo["file_name"])):
+            abort(404)
+        path = store().upload_dir / photo["file_name"]
+        if not path.is_file():
+            abort(404)
+        response = send_file(path, mimetype="image/webp", conditional=True, max_age=0)
+        response.headers["Cache-Control"] = "private, no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+
+    @app.post("/account/claims/<int:claim_id>/messages")
+    def member_claim_message(claim_id):
+        if not workspace.send_claim_message(store(), claim_id, g.member["id"], request.form.get("body", "")):
+            flash("Write a message of up to 600 characters on an open claim.", "error")
+        return redirect(url_for("member_claim", claim_id=claim_id, _anchor="messages"), code=303)
+
+    @app.post("/admin/claims/<int:claim_id>/messages")
+    def staff_claim_message(claim_id):
+        if not g.member or not workspace.send_claim_message(store(), claim_id, g.member["id"],
+                                                             request.form.get("body", ""), staff=True):
+            flash("The message could not be sent. Staff need a staff account and an open claim.", "error")
+        return redirect(url_for("staff_claim", claim_id=claim_id, _anchor="messages"), code=303)
 
     @app.post("/account/claims/<int:claim_id>")
     def change_member_claim(claim_id):
@@ -253,12 +295,57 @@ def register_portal(app, store):
                 LEFT JOIN inventory iv ON iv.item_id=i.id LEFT JOIN locations lo ON lo.id=iv.location_id
                 LEFT JOIN item_photos p ON p.item_id=i.id AND p.position=1 WHERE i.id=?""",
                 (claim["item_id"],)).fetchone()
-            lost = db.execute("SELECT title,report_date,description FROM items WHERE id=?",
+            lost = db.execute("""SELECT i.title,i.report_date,i.description,i.private_details,i.item_type,i.brand,
+                i.model,i.color,c.name AS category,l.name AS location FROM items i JOIN categories c ON c.id=i.category_id
+                JOIN locations l ON l.id=i.location_id WHERE i.id=?""",
                               (claim["lost_item_id"],)).fetchone() if claim["lost_item_id"] else None
+            found = db.execute("""SELECT i.id,i.kind,i.title,i.description,i.report_date,i.status,i.item_type,i.brand,i.model,
+                i.color,i.custody,i.custody_office,i.location_id,i.category_id,i.precision,i.distinguishing_features,c.name AS category,
+                l.name AS location,rs.recovery_status,iv.item_id IS NOT NULL AS in_inventory,iv.received_at
+                FROM items i JOIN categories c ON c.id=i.category_id JOIN locations l ON l.id=i.location_id
+                JOIN report_2_status rs ON rs.id=i.id LEFT JOIN inventory iv ON iv.item_id=i.id WHERE i.id=?""",
+                (claim["item_id"],)).fetchone()
             owner = db.execute("""SELECT coalesce(a.name,u.name) AS name, coalesce(a.email,u.email) AS email
                 FROM claims c JOIN users u ON u.id=c.claimant_id
                 LEFT JOIN accounts a ON a.id=c.account_id WHERE c.id=?""", (claim_id,)).fetchone()
-        return render_template("staff_claim.html", claim=claim, events=events, record=record, owner=owner, lost=lost)
+        from .matching import shared_clues
+        note = record["private_details"]
+        answers = workspace.claim_answers(store(), claim_id)
+        rivals = []
+        for rival in workspace.competing_claims(store(), claim):
+            rival_answers = workspace.claim_answers(store(), rival["id"])
+            rivals.append(dict(rival, clues=shared_clues(note, rival["explanation"], rival["lost_private"]),
+                               answers=rival_answers, score=workspace.answer_score(rival_answers)[0]))
+        for rival in rivals:
+            rival["evidence"] = workspace.claim_evidence(store(), rival["id"])
+            rival["photos"] = workspace.claim_photos(store(), rival["id"])
+            rival["verification"] = workspace.verification(store(), rival["id"])
+        evidence = workspace.claim_evidence(store(), claim_id)
+        photos = workspace.claim_photos(store(), claim_id)
+        found = dict(found)
+        compatible, contradictory, missing = workspace.assess_claim(
+            found, dict(lost) if lost else None, answers, evidence, photos, bool(answers), finder_private=note or "")
+        from .matching import possible_matches
+        candidates = possible_matches(store(), found, limit=8) if found["recovery_status"] == "Open" else []
+        claimed_reports = {rival["lost_item_id"] for rival in rivals} | {claim["lost_item_id"]}
+        if g.member:
+            workspace.mark_read(store(), claim_id, g.member["id"])
+        score, asked = workspace.answer_score(answers)
+        best = max([score] + [rival["score"] for rival in rivals])
+        leaders = [rival["id"] for rival in rivals if rival["score"] == best] + ([claim_id] if score == best else [])
+        return render_template("staff_claim.html", claim=claim, events=events, record=record, owner=owner, lost=lost,
+                               clues=shared_clues(note, claim["explanation"], lost["private_details"] if lost else ""),
+                               answers=answers, score=score, asked=asked, best=best, leaders=leaders,
+                               answers_only=claim["explanation"] == workspace.ANSWERS_ONLY,
+                               answers_only_text=workspace.ANSWERS_ONLY,
+                               rivals=rivals, messages=workspace.claim_messages(store(), claim_id),
+                               open_claim=claim["stage"] in workspace.OPEN_CLAIM,
+                               verifications=workspace.VERIFICATIONS, found=found, evidence=evidence, photos=photos,
+                               compatible=compatible, contradictory=contradictory, missing=missing,
+                               candidates=candidates, claimed_reports=claimed_reports,
+                               check=workspace.verification(store(), claim_id),
+                               dispute=workspace.open_dispute(store(), claim["item_id"]),
+                               past_disputes=workspace.dispute_history(store(), claim["item_id"]))
 
     @app.get("/admin/matches")
     def staff_matches():
@@ -266,7 +353,12 @@ def register_portal(app, store):
         page = max(1, min(request.args.get("page", 1, type=int), 100_000))
         reports = store().list_items({"kind": "Lost", "status": "Open"}, limit=13, offset=(page-1)*12)
         matches = [(item, match) for item in reports[:12] for match in possible_matches(store(), item)]
-        return render_template("staff_matches.html", matches=matches, page=page,
+        # How many open lost reports each found item fits. More than one means the match is ambiguous.
+        fits = {}
+        for found_id in {match["item"]["id"] for _, match in matches}:
+            found = store().get_item(found_id)
+            fits[found_id] = len(possible_matches(store(), found, limit=20)) if found else 0
+        return render_template("staff_matches.html", matches=matches, page=page, fits=fits,
                                previous_url=url_for("staff_matches", page=page-1) if page>1 else None,
                                next_url=url_for("staff_matches", page=page+1) if len(reports)>12 else None)
 
@@ -296,6 +388,12 @@ def register_portal(app, store):
                 FROM inventory_events e JOIN locations l ON l.id=e.location_id WHERE e.item_id=? ORDER BY e.id DESC""",
                 (item_id,)).fetchall()
             claims = db.execute("SELECT id,stage FROM claims WHERE item_id=? ORDER BY id DESC", (item_id,)).fetchall()
+        if request.method == "POST" and request.form.get("action") == "checks":
+            pairs, error = workspace.read_checks(request.form)
+            saved = not error and record["status"] == "Open" and workspace.save_item_checks(store(), item_id, pairs)
+            flash("Owner questions saved." if saved else error or "These questions have already been answered, so they can't change.",
+                  "success" if saved else "error")
+            return redirect(url_for("inventory_item", item_id=item_id, _anchor="owner-questions"), code=303)
         if request.method == "POST":
             updated = workspace.record_inventory(store(), item_id, g.member["id"] if g.member else None,
                                                  request.form.get("action"), request.form)
@@ -303,7 +401,9 @@ def register_portal(app, store):
                   "success" if updated else "error")
             return redirect(url_for("inventory_item", item_id=item_id), code=303)
         return render_template("inventory_item.html", item=record, history=history, claims=claims,
-                               locations=store().list_locations())
+                               locations=store().list_locations(), checks=workspace.item_checks(store(), item_id),
+                               checks_frozen=workspace.checks_locked(store(), item_id),
+                               check_questions=workspace.CHECK_QUESTIONS)
 
     @app.get("/admin/inventory/<int:item_id>/label")
     def inventory_label(item_id):

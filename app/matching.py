@@ -155,3 +155,29 @@ def possible_matches(store, item, limit=3, *, candidate_query=None, connection=N
             reasons.append("Shared details: " + ", ".join(prominent[:3]))
         results.append({"item": other, "score": min(100, score), "reasons": reasons})
     return sorted(results, key=lambda match: (-match["score"], -match["item"]["id"]))[:limit]
+
+
+CLUE_FILLER = {"serial", "number", "end", "ends", "lid", "back", "front", "side", "left", "right", "has", "one", "two"}
+
+
+ANSWER_FILLER = CLUE_FILLER | {"not", "nothing", "none", "any", "also", "maybe", "think", "very",
+                               "really", "its", "time", "left", "where", "what", "when", "had"}
+
+
+def answer_overlap(expected, given):
+    """Words a claimant's blind answer shares with the hidden answer. Staff still read both."""
+    if not expected or not given:
+        return []
+    shared = (words(expected) & words(given)) - ANSWER_FILLER
+    spoken = []
+    for raw in re.findall(r"[a-z0-9]+", given.lower()):
+        if words(raw) & shared and raw not in spoken:
+            spoken.append(raw)
+    return spoken
+
+
+def shared_clues(note, *evidence):
+    """Words in the finder's private note that a claimant also gave, such as a serial ending."""
+    if not note:
+        return []
+    return sorted((words(note) & words(" ".join(text or "" for text in evidence))) - CLUE_FILLER)

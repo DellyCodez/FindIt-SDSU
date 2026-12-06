@@ -82,7 +82,7 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
     assert client.post("/review/claims/1",data={"csrf_token":csrf,"action":"approve","message":"Collect at the demo desk."}).status_code == 303
     assert store.get_item(item_id)["recovery_status"] == "Awaiting collection"
     assert store.get_item(item_id)["status"] == "Open"
-    assert client.post("/review/claims/1",data={"csrf_token":csrf,"action":"collect","handover":"yes"}).status_code == 303
+    assert client.post("/review/claims/1",data={"csrf_token":csrf,"action":"collect","handover":"yes","verification":"Described hidden details correctly"}).status_code == 303
     assert store.get_item(item_id)["status"] == "Returned"
     assert [claim["status"] for claim in store.list_claims()] == ["Rejected","Collected"]
     assert client.get(f"/items/{item_id}/claim").status_code == 404
@@ -201,7 +201,7 @@ def test_database_constraints_and_repeatable_setup(tmp_path):
                               explanation="A small star is scratched inside the case."))
     assert store.review_claim(1,"approve")
     assert not store.review_claim(2,"approve")
-    assert change_claim(store,1,"collect")
+    assert change_claim(store, 1, "collect", "Described hidden details correctly")
     with closing(connect(path)) as connection:
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("UPDATE items SET kind = 'Lost' WHERE id = 2")

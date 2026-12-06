@@ -125,7 +125,7 @@ def test_public_evidence_ranking_returned_items_and_private_claims(tmp_path):
     assert private_detail.encode() in reviewer.get(f"/admin/claims/{claim['id']}").data
     assert store.review_claim(claim["id"], "approve")
     assert store.get_item(best["id"])["status"] == "Open"
-    assert change_claim(store, claim["id"], "collect")
+    assert change_claim(store, claim["id"], "collect", "Described hidden details correctly")
     assert store.get_item(best["id"])["status"] == "Returned"
     assert best["id"] not in [m["item"]["id"] for m in possible_matches(store, lost, limit=10)]
     assert possible_matches(store, store.get_item(best["id"])) == []
@@ -176,7 +176,7 @@ def test_existing_database_upgrades_without_losing_records(tmp_path):
     with closing(connect(path)) as connection:
         assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(
             f"SELECT * FROM {table} ORDER BY id")] for table in tables} == before
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 10
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         indexes = {row[1] for row in connection.execute("PRAGMA index_list(items)")}
         assert "idx_items_match_candidates" in indexes

@@ -130,7 +130,7 @@ def run():
         assert store.review_claim(claim_ids[0], "approve")
         assert store.get_item(first_found)["status"] == "Open"
         assert not store.review_claim(claim_ids[1], "approve")
-        assert change_claim(store, claim_ids[0], "collect")
+        assert change_claim(store, claim_ids[0], "collect", "Described hidden details correctly")
         assert store.get_item(first_found)["status"] == "Returned"
         print("Claim integrity: one reservation, one confirmed handover, and competing claim rejected")
         correct = 0

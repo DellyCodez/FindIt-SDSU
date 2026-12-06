@@ -12,6 +12,11 @@
 <div class="form-field"><label for="notes">Internal notes (optional)</label><textarea id="notes" name="notes" maxlength="600">{{ item.notes or '' }}</textarea></div>
 <button class="button button-primary" name="action" value="save">{{ 'Save custody details' if item.storage else 'Confirm receipt' }}</button></form>
 {% elif item.storage and not item.archived_at %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline" name="action" value="archive">Archive collected item</button></form>{% endif %}
+{% if item.status=='Open' and not item.resolution %}<form method="post" class="work-form owner-check-form" id="owner-questions"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<h2>Owner questions</h2><p class="field-hint">With the item in front of you, note what the owner would know about it. When two people claim look-alikes, their blind answers show who it belongs to.</p>
+{% with check_error=None %}{% include '_check_fields.html' %}{% endwith %}
+{% if not checks_frozen %}<button class="button button-outline" name="action" value="checks">Save questions</button>{% endif %}</form>
+{% elif checks %}<section class="work-form"><h2>Owner questions</h2>{% with check_error=None, checks_frozen=True %}{% include '_check_fields.html' %}{% endwith %}</section>{% endif %}
 <div class="workspace-split"><section><h2>Inventory activity</h2>{% for entry in history %}<p><strong>{{ entry.action }}</strong> · {{ entry.location }} · {{ entry.storage }}<br><small>{{ entry.created_at }}</small></p>{% else %}<p>Receipt and transfers will appear here.</p>{% endfor %}</section><section><h2>Related claims</h2>
 {% for claim in claims %}<p><a href="{{ url_for('staff_claim',claim_id=claim.id) }}">Claim #{{ claim.id }}</a> · {{ claim.stage }}</p>{% else %}<p>No claims submitted.</p>{% endfor %}</section></div>
 </div></div>{% endblock %}

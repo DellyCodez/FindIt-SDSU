@@ -16,7 +16,7 @@ from .workspace import claim_event, change_claim, eligible_report
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE = PROJECT_ROOT / "instance" / "findit.sqlite3"
 DEMO_REPORTER_EMAIL = "reporter@example.test"
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 12
 
 
 def database_path():
@@ -304,22 +304,31 @@ class SQLiteStore:
         def write(owner, key, kind, main, other, message):
             db.execute("""INSERT OR IGNORE INTO notifications(account_id,dedupe,kind,item_id,related_item_id,message)
                 VALUES (?,?,?,?,?,?)""", (owner,key,kind,main,other,message))
-        for match in possible_matches(self, item, limit=20, candidate_query=self.match_candidates,
-                                      connection=db):
+        matches = possible_matches(self, item, limit=20, candidate_query=self.match_candidates, connection=db)
+        # One found item that fits several lost reports is ambiguous: say so, without naming anyone.
+        several = item["kind"] == "Found" and len(matches) > 1
+        for match in matches:
             other = match["item"]
             key = ":".join(map(str, sorted((item["id"], other["id"]))))
             if item["account_id"] != other["account_id"]:
                 for report, related in ((item, other), (other, item)):
                     if report["account_id"]:
-                        write(report["account_id"], "match:" + key, "Match", report["id"], related["id"],
-                              "A possible match shares details with your report.")
+                        message = "A possible match shares details with your report."
+                        if several:
+                            message = ("Several lost reports share details with this found item."
+                                       if report["kind"] == "Found" else
+                                       "A found item shares details with your report, and with other people's. "
+                                       "Staff will check proof of ownership before anyone collects it.")
+                        write(report["account_id"], "match:" + key, "Match", report["id"], related["id"], message)
         for search in db.execute("SELECT id,account_id,criteria FROM saved_searches WHERE account_id<>?", (item["account_id"],)):
             sql, values = self.item_query(json.loads(search["criteria"]), item_id=item["id"], ordering=False)
             if db.execute(sql, values).fetchone():
                 write(search["account_id"], f"search:{search['id']}:{item['id']}", "Search", item["id"], None,
                       "A new or updated report matches your saved search.")
 
-    def submit_claim(self, item_id, data, *, receipt_digest=None, account_id=None, lost_item_id=None):
+    def submit_claim(self, item_id, data, *, receipt_digest=None, account_id=None, lost_item_id=None, answers=None,
+                     evidence=None, photos=None):
+        written = []
         with self.connection() as connection:
             try:
                 connection.execute("BEGIN IMMEDIATE")
@@ -344,19 +353,46 @@ class SQLiteStore:
                 ).fetchone():
                     connection.rollback()
                     return {"error": "duplicate"}
+                # Blind questions only work if nobody can keep guessing: one try per account and item.
+                if account_id and connection.execute("SELECT 1 FROM item_checks WHERE item_id=?", (item_id,)).fetchone()                         and connection.execute("SELECT 1 FROM claims WHERE item_id=? AND account_id=?",
+                                               (item_id, account_id)).fetchone():
+                    connection.rollback()
+                    return {"error": "answered"}
                 cursor = connection.execute("""
                     INSERT INTO claims(item_id, claimant_id, explanation, account_id, lost_item_id)
                     VALUES (?, ?, ?, ?, ?)
                 """, (item_id, claimant_id, data["explanation"], account_id, lost_item_id))
                 claim_event(connection, cursor.lastrowid, account_id, "Submitted")
+                connection.executemany("INSERT INTO claim_answers(claim_id,check_id,answer) VALUES (?,?,?)",
+                                       [(cursor.lastrowid, check, text) for check, text in (answers or {}).items()])
+                connection.executemany("INSERT INTO claim_evidence(claim_id,kind,detail) VALUES (?,?,?)",
+                                       [(cursor.lastrowid, kind, text) for kind, text in (evidence or {}).items()])
+                self.write_claim_photos(connection, cursor.lastrowid, photos or [], written)
                 if receipt_digest:
                     connection.execute("INSERT INTO claim_receipts VALUES (?, ?)",
                                        (cursor.lastrowid, receipt_digest))
                 connection.commit()
             except Exception:
                 connection.rollback()
+                for path in written:
+                    path.unlink(missing_ok=True)
                 raise
         return {"id": cursor.lastrowid}
+
+    def write_claim_photos(self, db, claim_id, photos, written):
+        """Earlier photos a claimant owns. Stored like item photos but served only to the claimant and staff."""
+        if not photos:
+            return
+        self.upload_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for photo in photos[:2]:
+            file_name = uuid4().hex + ".webp"
+            path = self.upload_dir / file_name
+            descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(descriptor, "wb") as output:
+                written.append(path)
+                output.write(photo["data"])
+            db.execute("INSERT INTO claim_photos(claim_id,file_name,width,height) VALUES (?,?,?,?)",
+                       (claim_id, file_name, photo["width"], photo["height"]))
 
     def get_claim_receipt(self, digest):
         with self.connection() as connection:
@@ -384,7 +420,13 @@ class SQLiteStore:
                        l.title AS lost_title, i.description AS item_description,
                        i.status AS item_status, i.visibility AS item_visibility,
                        i.contact_email AS reporter_contact,
-                       CASE WHEN i.visibility = 'Visible' THEN cover.id END AS photo_id
+                       CASE WHEN i.visibility = 'Visible' THEN cover.id END AS photo_id,
+                       (SELECT count(*) FROM claims x WHERE x.item_id = cl.item_id
+                          AND x.stage NOT IN ('Rejected','Withdrawn')) AS claim_count,
+                       (SELECT w.role <> 'staff' FROM claim_messages m JOIN accounts w ON w.id = m.author_id
+                          WHERE m.claim_id = cl.id ORDER BY m.id DESC LIMIT 1) AS new_message,
+                       EXISTS (SELECT 1 FROM ownership_disputes d WHERE d.item_id = cl.item_id
+                          AND d.resolved_at IS NULL) AS disputed
                 FROM claims AS cl
                 JOIN users AS u ON u.id = cl.claimant_id
                 JOIN items AS i ON i.id = cl.item_id
