@@ -70,6 +70,9 @@
 
 .sql { margin: 14px 0 0; padding: 14px 16px; overflow: auto; border-radius: var(--radius); background: var(--dark-surface); color: var(--on-dark); font: .82rem/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; tab-size: 2; }
 .sql code { font: inherit; }
+.sql { scrollbar-width: thin; scrollbar-color: var(--dark-line, #3c3633) transparent; }
+/* One-line attempted writes wrap instead of scrolling; continuation lines indent. */
+.sql-attempt { white-space: pre-wrap; overflow-wrap: anywhere; overflow: visible; padding-left: 2.6em; text-indent: -1.5em; }
 .result-scroll { margin-top: 14px; overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--white); }
 .result-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .result-table th { padding: 9px 12px; background: var(--quiet); color: var(--muted); font-size: .74rem; font-weight: 700; text-align: left; text-transform: capitalize; white-space: nowrap; }
