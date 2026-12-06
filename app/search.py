@@ -41,6 +41,10 @@ def normalize_filters(filters, today):
         if match:
             result["kind"] = match[1].title()
             query = query[:match.start()]
+    place = PLACES.get(query.strip().casefold())
+    if place and not result.get("location"):
+        result["location"] = place
+        query = ""
     result["q"] = " ".join(query.split())
     return result
 

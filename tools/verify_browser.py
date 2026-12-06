@@ -27,6 +27,9 @@ def capture(page, directory, name):
       img.loading = 'eager';
       return img.decode().catch(() => {});
     }))""")
+    assert page.locator("main img").evaluate_all(
+        "(images) => images.every(image => image.complete && image.naturalWidth > 0)"
+    ), f"Broken photo on {name}"
     png = directory / f"{name}.png"
     page.screenshot(path=png, animations="disabled")
     with Image.open(png) as source:
@@ -45,20 +48,36 @@ def log_in(page, origin, email, password):
 def report(page, origin, kind, photo_path=None):
     page.goto(origin + f"/items/new?kind={kind}")
     expect(page.get_by_role("radio", name=f"{kind} an item")).to_be_checked()
+    page.get_by_role("button", name="Continue").click()
+    expect(page.locator("#title")).to_be_focused()
     page.locator("#title").fill(f"Fictional cyan Owala bottle ({kind.lower()})")
     page.locator("#category").select_option("Drinkware")
     page.locator("#item_type").select_option("Water Bottle")
+    page.get_by_text("Add brand, color or identifying clues", exact=True).click()
     page.locator("#brand").fill("Owala")
     page.locator("#color").select_option("Blue")
-    page.locator("#location").select_option("Library")
     page.locator("#description").fill("Blue bottle with a silver star sticker on the body.")
+    page.get_by_role("button", name="Continue").click()
+    expect(page.get_by_role("heading", name="Where and when")).to_be_focused()
+    page.locator("#location").select_option("Library")
+    page.get_by_role("button", name="Continue").click()
     if photo_path:
         page.locator("#photos").set_input_files([photo_path, photo_path])
         expect(page.locator(".photo-preview")).to_have_count(2)
         page.get_by_role("button", name="Remove photo 2", exact=False).click()
         expect(page.locator(".photo-preview")).to_have_count(1)
+    page.get_by_role("button", name="Continue").click()
+    expect(page.locator('[data-review="location"]')).to_have_text("Library")
+    if photo_path:
+        expect(page.locator('[data-review="photos"]')).to_have_text("1")
+    page.get_by_role("button", name="Back", exact=True).click()
+    expect(page.get_by_role("heading", name="Photos and private details")).to_be_focused()
+    if photo_path:
+        expect(page.locator(".photo-preview")).to_have_count(1)
+    page.get_by_role("button", name="Continue").click()
     page.get_by_role("button", name="Post report").click()
     expect(page.get_by_role("heading", name=f"Fictional cyan Owala bottle ({kind.lower()})")).to_be_visible()
+    expect(page.locator(".report-success")).to_contain_text("posted")
     return int(page.url.rsplit("/", 1)[1])
 
 
@@ -129,6 +148,9 @@ def verify(origin, output, channel, password, seeds):
                 assert surface.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width,route)
                 if name:
                     capture(surface, output, f"{name}-{width}")
+                if output and name == "staff":
+                    surface.locator(".operations-analytics").evaluate("(section) => section.scrollIntoView()")
+                    capture(surface, output, f"staff-analytics-{width}")
 
         for surface, routes in ((guest, ("/","/items","/locations")), (member, ("/account","/account/reports")), (staff, ("/admin","/admin/inventory","/admin/claims"))):
             surface.set_viewport_size({"width":320,"height":800})
@@ -137,6 +159,29 @@ def verify(origin, output, channel, password, seeds):
                 assert surface.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), route
         staff.set_viewport_size({"width":390,"height":844})
         public.set_viewport_size({"width":390,"height":844})
+        member.goto(origin+"/items")
+        member.get_by_label("Search reports", exact=True).fill("Library")
+        member.get_by_role("button", name="Search", exact=True).click()
+        expect(member.get_by_role("combobox", name="Location", exact=True)).to_have_value("Library")
+        member.get_by_role("link", name="Electronics", exact=True).click()
+        expect(member.get_by_role("link", name="Electronics", exact=True)).to_have_attribute("aria-current", "page")
+        member.get_by_text("Filters", exact=True).click()
+        member.get_by_role("button", name="Apply filters").focus()
+        member.keyboard.press("Tab")
+        expect(member.get_by_role("link", name="All items", exact=True)).to_be_focused()
+        member.get_by_role("combobox", name="Status", exact=True).press("Escape")
+        expect(member.get_by_text("Filters", exact=True)).to_be_focused()
+        member.get_by_text("Filters", exact=True).click()
+        member.get_by_role("combobox", name="Status", exact=True).select_option("Open")
+        member.get_by_role("button", name="Apply filters").click()
+        save = member.get_by_role("button", name="Save White wireless earbud case")
+        save.click()
+        expect(member.get_by_role("button", name="Remove from saved items White wireless earbud case")).to_have_attribute("aria-pressed", "true")
+        staff.goto(origin+"/admin/claims")
+        staff.get_by_label("Search claims").fill("#2")
+        staff.get_by_role("button", name="Filter claims").click()
+        expect(staff.get_by_role("link", name="Open claim #2")).to_be_visible()
+        expect(staff.locator("tbody tr")).to_have_count(1)
         photo = PROJECT_ROOT / "app/static/images/bottle.webp"
         lost = report(public, origin, "Lost")
         found = report(finder, origin, "Found", photo)
@@ -190,7 +235,7 @@ def verify(origin, output, channel, password, seeds):
         public.get_by_role("button",name="Mark all as read").click()
         assert not errors, errors
         browser.close()
-    print("Browser suite passed: 29 routes at 1440, 1024 and 390 px; selected narrow checks at 320 px; keyboard focus; registration; reports, photo preview, matches, claims, private replies, stock transfers and confirmed collection.")
+    print("Browser suite passed: 29 routes at 1440, 1024 and 390 px; selected narrow checks at 320 px; keyboard focus; registration; browse filters and bookmarks; claim search; guided reports, image preview, matches, private replies, custody transfers and confirmed collection.")
 
 
 def main():

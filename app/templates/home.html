@@ -2,40 +2,43 @@
 {% from '_icons.html' import icon %}
 {% block title %}FindIt SDSU | Campus lost &amp; found{% endblock %}
 {% block content %}
-<section class="lookup-section"><div class="container lookup-grid">
-  <div class="lookup-copy">
-    <h1>Lost something?<br>Let’s find it.</h1>
-    <p>Search campus reports, share what you lost or found, and follow a claim through collection.</p>
-    <form class="report-search lookup-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search reports">
-      {{ icon('search') }}<label class="sr-only" for="hero-q">What did you lose?</label>
-      <input id="hero-q" name="q" type="search" maxlength="120" placeholder="What did you lose?">
-      <button class="button button-primary" type="submit">Search {{ icon('arrow',16) }}</button>
-    </form>
-    <div class="lookup-actions">
-      <a class="button button-outline" href="{{ url_for('new_item',kind='Lost') }}">{{ icon('plus',16) }} I lost something</a>
-      <a class="button button-outline" href="{{ url_for('new_item',kind='Found') }}">{{ icon('box',17) }} I found something</a>
+<section class="reunion">
+  <div class="container reunion-grid">
+    <div class="reunion-copy">
+      <p class="reunion-location">{{ icon('pin',15) }} SDSU campus lost &amp; found</p>
+      <h1>Lost something?<br>Let’s find it.</h1>
+      <p>Search campus reports or tell us what you lost. Found something? Help get it back to its owner.</p>
+      <form class="report-search reunion-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search reports">
+        {{ icon('search') }}<label class="sr-only" for="hero-q">What did you lose?</label>
+        <input id="hero-q" name="q" type="search" maxlength="120" placeholder="What did you lose?" list="item-suggestions">
+        <button class="button button-primary" type="submit">Search {{ icon('arrow',16) }}</button>
+      </form>
+      {% include '_search_suggestions.html' %}
+      <div class="reunion-actions">
+        <a href="{{ url_for('new_item',kind='Lost') }}">{{ icon('search',18) }} I lost something {{ icon('arrow',15) }}</a>
+        <a href="{{ url_for('new_item',kind='Found') }}">{{ icon('box',18) }} I found something {{ icon('arrow',15) }}</a>
+      </div>
     </div>
+    <figure class="reunion-photo">
+      <img src="{{ url_for('static',filename='images/recovery-counter.webp') }}" width="1280" height="853" alt="A red bottle, keys and earbuds on a lost-and-found counter" fetchpriority="high">
+      <figcaption><span>Illustrative photo</span><a href="{{ url_for('campus_locations') }}">Campus desk directory {{ icon('up-right',15) }}</a></figcaption>
+    </figure>
   </div>
-  <figure class="desk-photo">
-    <img src="{{ url_for('static',filename='images/campus.webp') }}" width="687" height="572" alt="Illustrated campus walkway with palms and an arcade" fetchpriority="high">
-    <figcaption><span>Campus illustration</span><a href="{{ url_for('campus_locations') }}">Find a campus desk {{ icon('up-right',17) }}</a></figcaption>
-  </figure>
-</div></section>
-<div class="container category-bar" aria-label="Browse by category">
-  <strong>Browse by category</strong>
-  <div>{% for category in categories %}<a href="{{ url_for('items',category=category,status='Open') }}">{{ category }}</a>{% endfor %}</div>
-</div>
+</section>
 <section class="container board-section" aria-labelledby="recent-heading">
-  <div class="section-heading"><h2 id="recent-heading">Recent reports</h2><a class="text-link" href="{{ url_for('items') }}">Browse all items {{ icon('up-right',15) }}</a></div>
+  <div class="section-heading"><h2 id="recent-heading">Recent reports</h2><a class="text-link" href="{{ url_for('items') }}">Browse all items {{ icon('arrow',17) }}</a></div>
+  {% include '_category_nav.html' %}
   {% if items %}<div class="market-grid">{% for item in items %}{% include '_card.html' %}{% endfor %}</div>
   {% else %}<div class="empty-state"><p>New lost and found reports will appear here.</p><a class="text-link" href="{{ url_for('new_item') }}">Post a report</a></div>{% endif %}
 </section>
 <section class="campus-band"><div class="container campus-band-grid">
-  <div><h2>Check with a campus desk</h2><p>If your item isn’t on the board, start with the desk nearest where you last had it.</p><a class="text-link" href="{{ url_for('campus_locations') }}">See all campus locations {{ icon('arrow',16) }}</a></div>
+  <div><h2>Left it on campus?</h2><p>Start with the desk nearest where you last had the item. These offices maintain their own lost-and-found records.</p><a class="text-link" href="{{ url_for('campus_locations') }}">See all campus locations {{ icon('arrow',16) }}</a></div>
   <div class="desk-links">
     {% for office in offices[:3] %}<a href="{{ url_for('campus_locations') }}#{{ office.key }}">{{ icon('pin',17) }} <span><strong>{{ office.name }}</strong><small>{{ office.phone }}</small></span>{{ icon('up-right',15) }}</a>{% endfor %}
   </div>
 </div></section>
-<section class="container help-floor"><div><h2>After you report</h2><p>FindIt sends an in-app alert when public clues suggest a match. If a found item looks like yours, submit a private claim and wait for collection instructions.</p><a class="text-link" href="{{ url_for('product') }}">How recovery works {{ icon('arrow',15) }}</a></div>
-<div><h2>IDs, wallets and keys</h2><p>Use the campus directory for a missing Red ID, financial cards, and campus keys. Keep documents and card numbers off the public board.</p><a class="text-link" href="{{ url_for('campus_locations') }}#sensitive">Find the right office {{ icon('arrow',15) }}</a></div></section>
+<section class="container help-floor">
+  <div><h2>From report to pickup</h2><ol class="recovery-instructions"><li>Post a report and keep one identifying clue private.</li><li>Compare possible matches and submit a private claim.</li><li>Wait for collection instructions from a reviewer.</li></ol><a class="text-link" href="{{ url_for('product') }}">How recovery works {{ icon('arrow',15) }}</a></div>
+  <div><h2>IDs, wallets and keys</h2><p>Use the campus directory for a missing Red ID, financial cards, and campus keys. Keep documents and card numbers off the public board.</p><a class="text-link" href="{{ url_for('campus_locations') }}#sensitive">Find the right office {{ icon('arrow',15) }}</a></div>
+</section>
 {% endblock %}

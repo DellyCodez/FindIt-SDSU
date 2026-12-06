@@ -370,11 +370,11 @@ class SQLiteStore:
             """, (digest,)).fetchone()
             return dict(row) if row else None
 
-    def list_claims(self, status=None, limit=-1, offset=0):
-        where = " WHERE cl.stage = ?" if status else ""
+    def list_claims(self, status=None, limit=-1, offset=0, *, query=""):
+        stage = " AND cl.stage = ?" if status else ""
         params = (status,) if status else ()
         if status == "Needs review":
-            where = " WHERE cl.stage IN ('Submitted','In review')"
+            stage = " AND cl.stage IN ('Submitted','In review')"
             params = ()
         with self.connection() as connection:
             rows = connection.execute("""
@@ -392,10 +392,28 @@ class SQLiteStore:
                 LEFT JOIN inventory iv ON iv.item_id=i.id
                 LEFT JOIN items l ON l.id=cl.lost_item_id
                 LEFT JOIN item_photos AS cover ON cover.item_id = i.id AND cover.position = 1
-                """ + where + " ORDER BY cl.id DESC LIMIT ? OFFSET ?",
-                params + (limit, offset)).fetchall()
+                WHERE (?='' OR instr(lower(i.title),lower(?))>0 OR CAST(cl.id AS TEXT)=?)
+                """ + stage + " ORDER BY cl.id DESC LIMIT ? OFFSET ?",
+                (query, query, query.removeprefix("#")) + params + (limit, offset)).fetchall()
         return [dict(**{key: row[key] for key in row.keys() if key != "item_title"},
                      item={"title": row["item_title"]}) for row in rows]
+
+    def inventory_records(self, *, query="", state="", sort="newest", limit=13, offset=0):
+        order = "ASC" if sort == "oldest" else "DESC"
+        with self.connection() as db:
+            return db.execute(f"""
+                SELECT iv.*, i.title, i.status, l.name AS location, c.name AS category,
+                       CASE WHEN i.visibility='Visible' THEN p.id END AS photo_id
+                FROM inventory iv
+                JOIN items i ON i.id=iv.item_id JOIN locations l ON l.id=iv.location_id
+                JOIN categories c ON c.id=i.category_id
+                LEFT JOIN item_photos p ON p.item_id=i.id AND p.position=1
+                WHERE (?='' OR instr(lower(i.title||' '||iv.storage||' '||l.name||' INV-'||printf('%06d',i.id)),lower(?))>0)
+                  AND (?='' OR (?='Archived' AND iv.archived_at IS NOT NULL) OR
+                       (?='In custody' AND iv.archived_at IS NULL AND i.status='Open') OR
+                       (?='Collected' AND iv.archived_at IS NULL AND i.status='Returned'))
+                ORDER BY iv.received_at {order}, iv.item_id {order} LIMIT ? OFFSET ?
+            """, (query, query, state, state, state, state, limit, offset)).fetchall()
 
     def list_moderation_items(self, visibility=None, limit=-1, offset=0, *, kind="", query=""):
         with self.connection() as connection:

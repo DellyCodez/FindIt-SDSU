@@ -6,14 +6,15 @@
   <link rel="icon" href="{{ url_for('static',filename='favicon.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='styles.css') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='workspace.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='product.css') }}">
   <script defer src="{{ url_for('static',filename='site.js') }}"></script>
   <title>{% block title %}FindIt SDSU{% endblock %}</title>
   <meta name="description" content="Search for lost property, report an item, and find SDSU campus desks.">
 </head>
-<body>
+<body class="{{ 'staff-shell' if staff_surface else '' }}">
 <a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><div class="container nav-wrap">
-  <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home"><span class="brand-mark">{{ icon('pin',20) }}</span><span>FindIt <strong>SDSU</strong></span></a>
+  <a class="brand" href="{{ url_for('home') }}" aria-label="FindIt SDSU home"><span class="brand-mark">{{ icon('brand',21) }}</span><span>FindIt <strong>SDSU</strong></span></a>
   <nav class="main-nav" aria-label="Main navigation">
     {% for endpoint,label in [('items','Browse items'),('campus_locations','Campus locations'),('product','How it works')] %}
     <a href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page"{% endif %}>{{ label }}</a>
@@ -28,13 +29,13 @@
     <a class="button button-primary nav-report" href="{{ url_for('new_item') }}">{{ icon('plus',17) }} <span>Report<span class="wide-label"> item</span></span></a>
   </div>
 </div></header>
-{% if demo_mode %}<div class="demo-banner"><div class="container">Demonstration mode. Reports, claims, and inventory entries are fictional.</div></div>{% endif %}
+{% if demo_mode %}<div class="demo-banner"><div class="container"><strong>Demo</strong> Fictional reports, inventory and claims with illustrative photos.</div></div>{% endif %}
 <main id="main" tabindex="-1">
   {% with messages=get_flashed_messages(with_categories=true) %}{% if messages %}<div class="container flash-stack" role="status">{% for category,message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
   {% block content %}{% endblock %}
 </main>
 <footer class="site-footer"><div class="container footer-top">
-  <div><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">{{ icon('pin',20) }}</span><span>FindIt <strong>SDSU</strong></span></a><p>Independent campus lost &amp; found project.</p></div>
+  <div><a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">{{ icon('brand',21) }}</span><span>FindIt <strong>SDSU</strong></span></a><p>Independent campus lost &amp; found project.</p></div>
   <nav class="footer-links" aria-label="Footer">
     <a href="{{ url_for('campus_locations') }}">Campus locations</a><a href="{{ url_for('track_claim') }}">Track with a legacy code</a>
     <a href="{{ url_for('about') }}">About the team</a><a href="{{ url_for('resources') }}">Course project archive</a>

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="container detail-layout">
 <a class="back-link" href="{{ url_for('items') }}">Back to all items</a>
-{% if report_saved %}<div class="report-success" role="status">{{ icon('check',20) }} <div><strong>Report #{{ item.id }} posted</strong><p>Check below for possible matches or open My reports to manage this listing.</p></div></div>{% endif %}
+{% if report_saved %}<div class="report-success" role="status">{{ icon('check',20) }} <div><strong>Report #{{ item.id }} posted</strong><p>{{ 'We’ll add possible matches to your workspace when a new found report shares your clues.' if item.kind=='Lost' else 'Keep the item safe. Check the campus directory if you’d like to turn it in.' }}</p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}">Go to my reports {{ icon('arrow',15) }}</a></div></div>{% endif %}
 <div class="detail-grid"><div class="detail-gallery"><div class="detail-image">
 {% if photos %}<img class="item-photo gallery-main-image" src="{{ url_for('item_photo',photo_id=photos[0].id) }}" alt="Photo 1 of {{ item.title }}">
 {% elif item.image %}<img class="item-photo" src="{{ url_for('static',filename='images/'~item.image~'.webp') }}" alt="Fictional sample illustration">
@@ -21,15 +21,19 @@
   {% for label,value in [('Brand',item.brand),('Model or style',item.model),('Color',item.color)] if value %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
 </dl>
 {% if item.kind=='Found' and item.custody=='Turned in' and not item.in_inventory %}<p class="callout">The finder reported a drop-off at {{ item.custody_office }}. Check with the <a href="{{ url_for('campus_locations') }}">campus office</a> about pickup.</p>{% endif %}
+{% set claimable=item.kind=='Found' and item.recovery_status=='Open' and (not member or member.id!=item.account_id) %}
+{% set own_report=member and item.account_id==member.id %}
+{% if claimable or own_report or (staff and item.kind=='Found') or item.recovery_status in ['Awaiting collection','Recovery in progress','Recovered','Returned','Closed'] %}
 <div class="detail-cta">
-{% if item.kind=='Found' and item.recovery_status=='Open' and (not member or member.id!=item.account_id) %}
+{% if claimable %}
   <h2>Think it’s yours?</h2><p>Share an identifying detail privately. A reviewer will check your claim and tell you how to arrange pickup.</p><a class="button button-primary" href="{{ url_for('claim_item',item_id=item.id) }}">Claim this item {{ icon('arrow',17) }}</a>
 {% elif item.recovery_status=='Awaiting collection' %}<h2>Awaiting collection</h2><p>A reviewer has approved a claim. Check My claims if you’re the claimant.</p>
+{% elif item.recovery_status=='Recovery in progress' %}<h2>Recovery in progress</h2><p>A claim is being reviewed. Follow its updates in My claims if you submitted it.</p>
 {% elif item.recovery_status in ['Recovered','Returned','Closed'] %}<h2>{{ item.recovery_status }}</h2><p>This report is closed to new claims.</p>
 {% endif %}
 {% if staff and item.kind=='Found' %}<p><a class="text-link" href="{{ url_for('inventory_item',item_id=item.id) }}">{{ 'Open inventory record' if item.in_inventory else 'Record physical receipt' }}</a></p>{% endif %}
-{% if member and item.account_id==member.id %}<p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}">Manage my reports</a></p>{% endif %}
-</div></div></div>
+{% if own_report %}<p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}">Manage my reports</a></p>{% endif %}
+</div>{% endif %}</div></div>
 {% if item.recovery_status=='Open' %}<section class="matches-section"><div class="section-heading"><div><h2>Possible matches</h2><p>Compare public details before submitting a claim.</p></div><span class="match-disclaimer">Similar details are clues. Claims still require proof of ownership.</span></div>
 {% if matches %}<div class="matches-grid">{% for match in matches %}<article class="match-card"><div class="match-card-body">
 <p class="record-meta">{{ match.item.kind }} · {{ match.item.location }}</p><h3>{{ match.item.title }}</h3><ul class="match-reasons">{% for reason in match.reasons[:4] %}<li>{{ reason }}</li>{% endfor %}</ul><a class="text-link" href="{{ url_for('compare_reports',left_id=item.id,right_id=match.item.id) }}">Compare reports {{ icon('arrow',16) }}</a></div></article>{% endfor %}</div>

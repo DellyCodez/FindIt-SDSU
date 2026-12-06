@@ -161,3 +161,85 @@ if (campusLocation && locationGuide) {
   campusLocation.addEventListener('change', refreshLocation);
   refreshLocation();
 }
+
+const wizard = document.querySelector('.report-wizard');
+if (wizard) {
+  const steps = Array.from(wizard.querySelectorAll('[data-wizard-step]'));
+  const progress = wizard.querySelector('[data-wizard-progress]');
+  const next = wizard.querySelector('[data-wizard-next]');
+  const back = wizard.querySelector('[data-wizard-back]');
+  const summary = wizard.querySelector('[data-wizard-summary]');
+  const hints = {
+    Electronics: 'Mention the color, case or visible wear. Keep serial numbers private.',
+    Bags: 'Describe the material, straps, pockets or visible patches.',
+    Drinkware: 'Describe the lid, material or a visible sticker.',
+    Keys: 'Mention the fob or ring. Save a unique detail for a private claim.',
+    Clothing: 'Describe the fabric, color, or an identifiable design.',
+    Accessories: 'Describe the shape, color, or case.',
+  };
+  const hint = wizard.querySelector('[data-category-hint]');
+  function updateHint() {
+    hint.textContent = hints[categorySelect.value] || 'Include the color, material or a visible mark.';
+  }
+  function updateSummary() {
+    const fields = new FormData(wizard);
+    for (const field of summary.querySelectorAll('[data-review]')) {
+      const name = field.dataset.review;
+      if (name === 'photos') {
+        const count = ['photos', 'camera_photo'].flatMap((key) => fields.getAll(key)).filter((file) => file.size).length;
+        field.textContent = count ? String(count) : 'None selected';
+      } else {
+        field.textContent = fields.get(name) || (name === 'location' ? 'Unknown' : 'Unspecified');
+      }
+    }
+  }
+  let active = Math.max(0, steps.findIndex((step) => step.dataset.error === 'yes' || step.querySelector('[aria-invalid="true"], .field-error:not([hidden])')));
+  function showStep(focus = false) {
+    steps.forEach((step, index) => {
+      step.hidden = index !== active;
+      const marker = progress.children[index];
+      marker.classList.toggle('step-done', index < active);
+      if (index === active) marker.setAttribute('aria-current', 'step');
+      else marker.removeAttribute('aria-current');
+    });
+    back.hidden = active === 0;
+    next.hidden = active === steps.length - 1;
+    if (next.hidden) updateSummary();
+    if (focus) steps[active].querySelector('h2').focus();
+  }
+  function advance() {
+    const fields = Array.from(steps[active].querySelectorAll('input, select, textarea'));
+    const invalid = fields.find((field) => !field.closest('[hidden]') && !field.checkValidity());
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
+    active += 1;
+    showStep(true);
+  }
+  next.addEventListener('click', advance);
+  back.addEventListener('click', () => {
+    active -= 1;
+    showStep(true);
+  });
+  wizard.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || next.hidden || !event.target.matches('input:not([type=button]):not([type=file])')) return;
+    event.preventDefault();
+    advance();
+  });
+  categorySelect.addEventListener('change', updateHint);
+  updateHint();
+  progress.hidden = false;
+  summary.hidden = false;
+  showStep();
+}
+
+const moreFilters = document.querySelector('.compact-filter .extra-filters');
+if (moreFilters) {
+  moreFilters.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && moreFilters.open) {
+      moreFilters.open = false;
+      moreFilters.querySelector('summary').focus();
+    }
+  });
+}

@@ -6,6 +6,7 @@ from pathlib import Path
 import secrets
 
 from app.campus import campus_date
+from app.demo_catalog import catalog_reports
 from app.init_db import initialize_database
 from app.photo_uploads import prepare_photos
 from app.storage import PROJECT_ROOT, SQLiteStore
@@ -41,22 +42,35 @@ def populate(path, password):
                                       **fields), photo(image) if image else [], account_id=owner)
 
     lost = add("Lost", "Red trail bottle", "Matte red bottle with a black loop lid and crescent sticker.",
-               "Drinkware", "Water Bottle", "Library", 1, student, brand="Sierra", color="Red")
+               "Drinkware", "Water Bottle", "Library", 1, student, image="bottle", brand="Sierra", color="Red")
     found = add("Found", "Red trail bottle with black lid", "Matte red bottle with crescent sticker near the library.",
-                "Drinkware", "Water Bottle", "Library", 0, finder, image="bottle", brand="Sierra", color="Red", custody="With finder",
+                "Drinkware", "Water Bottle", "Library", 0, finder, image="demo/red-bottle", brand="Sierra", color="Red", custody="With finder",
                 private_details="Fictional demo clue: small engraving under the lid.")
     earbuds = add("Found", "Black wireless earbuds", "Black earbuds in a compact charging case.",
-                 "Electronics", "Earbuds", "Student Union", 0, staff, image="earbuds", color="Black", custody="Staff intake")
-    backpack = add("Found", "Olive canvas backpack", "Canvas backpack with a fabric zipper pull.",
-                   "Bags", "Backpack", "Engineering Building", 1, staff, image="backpack", color="Green", custody="Staff intake")
-    keys = add("Found", "Silver key ring", "Three silver keys with a round dark fob.",
-               "Keys", "Keys", "West Commons", 2, finder, custody="With finder")
-    returned = add("Found", "Blue field notebook", "Blue canvas notebook with folded inside cover.",
-                   "Other", "Notebook", "Campus Green", 3, staff, custody="Staff intake")
-    add("Lost", "Gray laptop sleeve", "Soft gray sleeve with a woven seam and flap.",
-        "Bags", "Other", "Aztec Recreation Center", 1, student)
-    for item, location, storage in ((earbuds, "Student Union", "Demo cabinet A2"), (backpack, "Engineering Building", "Demo shelf B1"),
-                                    (returned,"Campus Green","Demo bin C3")):
+                 "Electronics", "Earbuds", "Student Union", 0, staff, image="demo/black-earbuds", color="Black", custody="Staff intake")
+    backpack = add("Found", "Navy canvas backpack with front zip", "Canvas backpack with a fabric zipper pull.",
+                   "Bags", "Backpack", "Engineering Building", 1, staff, image="demo/navy-backpack", color="Blue", custody="Staff intake")
+    keys = add("Found", "Silver keys on a wrist loop", "Two silver keys on a red fabric wrist loop.",
+               "Keys", "Keys", "West Commons", 2, finder, image="demo/red-key-loop", custody="With finder")
+    returned = add("Found", "Green notebook with worn cover", "Green spiral notebook with a folded inside cover.",
+                   "Other", "Notebook", "Campus Green", 3, staff, image="demo/green-notebook", custody="Staff intake")
+    add("Lost", "Sage insulated water bottle", "Sage bottle with a locking flip-top cap.",
+        "Drinkware", "Water Bottle", "Aztec Recreation Center", 1, student, image="demo/sage-bottle", color="Green")
+    used = {"navy-backpack", "red-key-loop", "green-notebook", "sage-bottle"}
+    checked_in = {"demo/black-headphones": "Demo cabinet A3", "demo/silver-charger": "Demo cabinet A4",
+                  "demo/maroon-cap": "Demo shelf B2"}
+    receipts = [(earbuds, "Student Union", "Demo cabinet A2"), (backpack, "Engineering Building", "Demo shelf B1"),
+                (returned, "Campus Green", "Demo bin C3")]
+    for sample in catalog_reports():
+        image = sample.pop("image")
+        if image.removeprefix("demo/") in used:
+            continue
+        if sample["kind"] == "Found":
+            sample["custody"] = "With finder"
+        item = store.create_item(sample, photo(image), account_id=finder)
+        if image in checked_in:
+            receipts.append((item, sample["location"], checked_in[image]))
+    for item, location, storage in receipts:
         assert record_inventory(store, item["id"], staff, "save",
                                 dict(location=location, storage=storage, condition="Good", notes="Fictional demonstration entry."))
 
@@ -64,7 +78,7 @@ def populate(path, password):
         return store.submit_claim(item["id"], dict(name="Demo Student",contact="student@example.test",
                 explanation=explanation), account_id=student, lost_item_id=linked)["id"]
 
-    claim(keys, "The center key has a small mark under the plastic grip.")
+    claim(keys, "The shorter key has a small filed mark beside the hole.")
     question = claim(earbuds, "There is a small scratch on the charging case hinge.")
     awaiting = claim(backpack, "There is a stitched crescent on the inside pocket.")
     completed = claim(returned, "The inside cover has a small constellation drawn in pencil.")

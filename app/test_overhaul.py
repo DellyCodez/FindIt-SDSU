@@ -14,6 +14,7 @@ from app.init_db import execute_migration, initialize_database
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
 from app.test_support import signed_in
 from app.workspace import change_claim
+from tools.demo_overhaul import populate
 
 
 def form_token(client):
@@ -54,6 +55,35 @@ def own_id(client):
 def claim_id_at(response):
     assert response.status_code == 303, response.data
     return int(response.location.rsplit("/", 1)[1])
+
+
+def test_demo_catalog_has_public_photos_and_campus_discovery(tmp_path, monkeypatch):
+    monkeypatch.setenv("FINDIT_DEMO", "1")
+    monkeypatch.delenv("FINDIT_PUBLIC", raising=False)
+    store, seeds = populate(tmp_path / "polish.sqlite3", "fictional local preview password")
+    client = create_app(store).test_client()
+    reports = store.list_items({})
+    assert len(reports) >= 24
+    assert all(item["photo_id"] for item in reports)
+    assert client.get(f"/photos/{reports[0]['photo_id']}").mimetype == "image/webp"
+    assert client.get(f"/items/{seeds['lost']}").status_code == 200
+    library = client.get("/items?q=Love+Library")
+    assert b"Love Library Circulation Desk" in library.data
+    assert b"White wireless earbud case" in library.data
+    assert b"Maroon baseball cap" not in library.data
+
+
+def test_staff_claim_search_combines_id_title_and_stage_filters(setup):
+    app, store = setup
+    member, staff = user(app, store, "owner"), user(app, store, "reviewer", staff=True)
+    found = store.create_item(sample(title="Fictional silver calculator", category="Electronics", item_type="Other"))
+    claim = store.submit_claim(found["id"], dict(name="Owner", contact="owner@example.test", explanation="A mark on the back."),
+                               account_id=own_id(member))
+    url = f"/admin/claims/{claim['id']}".encode()
+    assert url in staff.get("/admin/claims?q=calculator&status=Needs+review").data
+    assert url in staff.get(f"/admin/claims?q=%23{claim['id']}").data
+    assert url not in staff.get(f"/admin/claims?q={claim['id']}&status=Collected").data
+    assert member.get("/admin/claims?q=calculator").status_code == 403
 
 
 def test_registration_logout_roles_and_legacy_isolation(setup):

@@ -34,7 +34,7 @@ A legacy presenter password hash remains supported for existing installations. C
 
 ## Fictional demonstration
 
-Use a fresh database path for each demonstration seed. The CLI prints the three demo emails and a generated password for that disposable database.
+Use a fresh database path for each demonstration seed. The CLI prints three demo emails and a generated password for that disposable database. The demo board contains 25 fictional lost and found reports with generated item photography across seven categories.
 
 ```bash
 .venv/bin/python -m tools.demo_overhaul --database instance/findit-2-demo.sqlite3
@@ -44,6 +44,7 @@ FINDIT_DB_PATH=instance/findit-2-demo.sqlite3 FINDIT_DEMO=1 .venv/bin/python run
 PowerShell startup:
 
 ```powershell
+.\.venv\Scripts\python.exe -m tools.demo_overhaul --database instance/findit-2-demo.sqlite3
 $env:FINDIT_DB_PATH = 'instance/findit-2-demo.sqlite3'
 $env:FINDIT_DEMO = '1'
 .\.venv\Scripts\python.exe run.py
@@ -60,7 +61,7 @@ Sign in as the demo student to see an open loss with a possible match, saved sea
 .venv/bin/python -m tools.verify_browser --channel msedge --screenshots build/overhaul-review
 ```
 
-The browser script uses a disposable database. It exercises registration, two different report owners, image preview, comparison, a private claim and reply, receipt and transfer, approval, and confirmed collection. The responsive matrix includes 1440, 1024, and 390 px and selected 320 px checks. See [database design](docs/database.md) for migration and privacy details.
+The browser script uses a disposable database. It exercises registration, compact search and bookmarking, two guided reports, image preview, report comparison, a private claim and reply, receipt and transfer, approval, and confirmed collection. The responsive matrix includes 1440, 1024, and 390 px and selected 320 px checks. See the [design review captures](docs/screenshots/polish/) and [database design](docs/database.md).
 
 ## Release notes
 

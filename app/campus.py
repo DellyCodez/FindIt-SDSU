@@ -16,11 +16,12 @@ LIBRARY = "https://libinfo.sdsu.edu/faq/354069"
 CARD = "https://sdsucard.sdsu.edu/lost"
 KEYS = "https://police.sdsu.edu/divisions-operations/access-control-key-issue"
 MAP = "https://map.sdsu.edu/"
+UNION = "https://as.sdsu.edu/union/infocenter/"
 
 OFFICES = (
     dict(key="union", name="Aztec Student Union Information Center", place="Conrad Prebys Aztec Student Union",
-         phone="619-594-6551", source=POLICE, site="https://as.sdsu.edu/union/",
-         guidance="Main campus lost and found for personal items such as phones, laptops, bags, books, sunglasses and personal keys."),
+         phone="619-594-6551", source=UNION, site=UNION,
+         guidance="The main campus lost and found is on the first floor near the College Avenue pedestrian footbridge. Check here for personal items such as bags, books and sunglasses."),
     dict(key="library", name="Love Library Circulation Desk", place="Just below the Library Dome entrance",
          phone="619-594-6793", source=LIBRARY, site="https://library.sdsu.edu/",
          guidance="Start here for items lost in the library. The library sends items to the Student Union desk weekly."),

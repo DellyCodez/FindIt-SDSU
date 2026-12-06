@@ -3,8 +3,13 @@
 {% block content %}
 <div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content">
 <header class="work-heading"><div><h1>Claims queue</h1><p>Compare reports, check evidence, and record each decision.</p></div></header>
-<form method="get" class="date-controls"><label>Claim stage<select name="status">{% for value in ['', 'Needs review']+stages|list %}<option value="{{ value }}" {% if status==value %}selected{% endif %}>{{ value or 'All stages' }}</option>{% endfor %}</select></label><button class="button button-outline" type="submit">Filter claims</button></form>
-{% if claims %}<div class="scroll-table responsive-table"><table class="workspace-table"><thead><tr><th scope="col">Found report</th><th scope="col">Submitted</th><th scope="col">Stage</th><th scope="col">Review</th></tr></thead><tbody>
-{% for claim in claims %}<tr><td data-label="Found report">{{ claim.item.title }}<small>Claim #{{ claim.id }}{% if claim.item_visibility=='Hidden' %} · Hidden report{% endif %}</small></td><td data-label="Submitted">{{ claim.created_at[:10] }}</td><td data-label="Stage"><span class="stage stage-{{ claim.status|lower|replace(' ','-') }}">{{ claim.status }}</span></td><td data-label="Review"><a href="{{ url_for('staff_claim',claim_id=claim.id) }}">Open claim</a></td></tr>{% endfor %}</tbody></table></div>
-{% else %}<div class="empty-state"><h2>No claims in this view</h2><p>Try a different stage.</p></div>{% endif %}
-{% include '_pagination.html' %}</div></div>{% endblock %}
+<form method="get" class="date-controls work-controls">
+  <label>Search claims<input type="search" name="q" value="{{ query }}" maxlength="120" placeholder="Item or claim number"></label>
+  <label>Claim stage<select name="status">{% for value in ['', 'Needs review']+stages|list %}<option value="{{ value }}" {% if status==value %}selected{% endif %}>{{ value or 'All stages' }}</option>{% endfor %}</select></label>
+  <button class="button button-outline" type="submit">Filter claims</button>
+  {% if status or query %}<a href="{{ url_for('review_claims') }}">Reset</a>{% endif %}
+</form>
+{% include '_claims_table.html' %}
+{% if not claims %}<div class="empty-state"><h2>No claims in this view</h2><p>Try a different stage or search term.</p></div>{% endif %}
+{% include '_pagination.html' %}</div></div>
+{% endblock %}

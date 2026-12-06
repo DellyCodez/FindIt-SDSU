@@ -107,12 +107,23 @@ def create_app(store=None):
             return value
         return f"{reported:%b} {reported.day}, {reported.year}"
 
+    @app.template_filter("campus_event_date")
+    def campus_event_date(value):
+        try:
+            stamp = datetime.fromisoformat(value)
+        except ValueError:
+            return value
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=UTC)
+        return readable_date(stamp.astimezone(campus.CAMPUS_ZONE).date().isoformat())
+
     @app.context_processor
     def shared_template_data():
         if "csrf_token" not in session:
             session["csrf_token"] = secrets.token_urlsafe(24)
         member = getattr(g, "member", None)
         return {"member": member, "staff": getattr(g, "staff", False),
+                "staff_surface": request.endpoint in STAFF_ENDPOINTS,
                 "demo_mode": os.environ.get("FINDIT_DEMO") == "1",
                 "unread_count": workspace.unread_notifications(store(), member["id"]) if member and not getattr(g, "error_page", False) else 0,
                 "item_type_choices": ITEM_TYPE_CHOICES,
@@ -247,6 +258,7 @@ def create_app(store=None):
                    ("q", "kind", "category", "location", "status", "from", "to", "sort", "brand", "color", "view")}
         raw_query = filters["q"]
         filters = normalize_filters(filters, campus.campus_date())
+        selected_sort = filters["sort"] if filters["sort"] in ("relevance", "newest", "oldest") else ""
         if filters["kind"] not in ("", "Lost", "Found"):
             filters["kind"] = ""
         if filters["sort"] not in ("newest", "oldest", "relevance") or (
@@ -263,9 +275,13 @@ def create_app(store=None):
         if filters["from"] and filters["to"] and filters["from"] > filters["to"]:
             date_error = "The start date must be on or before the end date."
         page = page_number()
-        args = {key: value for key, value in filters.items() if value}
+        link_filters = dict(filters, sort=selected_sort)
+        args = {key: value for key, value in link_filters.items() if value}
+        advanced_count = sum(bool(link_filters[key]) for key in ("status", "sort", "brand", "color", "from", "to"))
+        search_active = any(filters[key] for key in ("q", "kind", "category", "location", "status", "brand", "color", "from", "to"))
         results = [] if date_error else store().list_items(filters, limit=PAGE_SIZE + 1, offset=(page - 1) * PAGE_SIZE)
-        return render_template("items.html", items=results[:PAGE_SIZE], filters=filters, page=page,
+        return render_template("items.html", items=results[:PAGE_SIZE], filters=link_filters, page=page,
+                               selected_sort=selected_sort, advanced_count=advanced_count, search_active=search_active,
                                categories=store().list_categories(), locations=store().list_locations(),
                                count=0 if date_error else store().count_items(filters), raw_query=raw_query,
                                brands=store().brands(), office=campus.recommended_office(filters["location"]),
@@ -488,6 +504,8 @@ def create_app(store=None):
             flash("Choose a start date on or before the end date.", "error")
             return redirect(url_for("admin_dashboard"))
         return render_template("admin.html", stats=dashboard_data(store(), start, end),
+                               queue=store().list_claims("Needs review", limit=5),
+                               inventory=store().inventory_records(state="In custody", limit=4),
                                start="" if start == "0001-01-01" else start, end=end)
 
     @app.get("/review/claims")
@@ -497,10 +515,13 @@ def create_app(store=None):
         if status not in workspace.CLAIM_STAGES + ("Needs review",):
             status = ""
         page = page_number()
-        results = store().list_claims(status, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE)
-        return render_template("review.html", claims=results[:PAGE_SIZE], status=status, page=page, stages=workspace.CLAIM_STAGES,
-                               next_url=url_for("review_claims", status=status, page=page + 1) if len(results) > PAGE_SIZE else None,
-                               previous_url=url_for("review_claims", status=status, page=page - 1) if page > 1 else None)
+        query = request.args.get("q", "").strip()[:120]
+        results = store().list_claims(status, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE, query=query)
+        links = dict(status=status, q=query)
+        return render_template("review.html", claims=results[:PAGE_SIZE], status=status, query=query, page=page,
+                               stages=workspace.CLAIM_STAGES,
+                               next_url=url_for("review_claims", page=page + 1, **links) if len(results) > PAGE_SIZE else None,
+                               previous_url=url_for("review_claims", page=page - 1, **links) if page > 1 else None)
 
     @app.post("/review/claims/<int:claim_id>")
     @app.post("/admin/claims/<int:claim_id>")

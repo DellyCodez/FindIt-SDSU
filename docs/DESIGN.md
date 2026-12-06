@@ -1,14 +1,17 @@
-# FindIt 2.0 product interface
+# FindIt SDSU product interface
 
 FindIt is a campus search board with two private workspaces. Students arrive with an item and approximate location in mind. Staff arrive with a queue, a custody record, or a person ready to collect an item. Start each surface with its next action and keep supporting campus guidance close to that action.
 
-- The public board uses white and pale gray surfaces, charcoal DM Sans text, scarlet actions, and compact report cards. A campus illustration links to the verified directory and is identified as an illustration.
-- Browse keeps search, filters, counts, and the Lost/Found tabs together. A comparison uses shared attribute rows so details align despite different title lengths.
-- Member and staff workspaces share the same navigation rail, headings, badges, buttons and status language. Staff tables stack on narrow screens so the action stays available with its record.
+- The campus board uses warm paper, scarlet actions, charcoal DM Sans labels and DM Serif Display headings. The homepage draws on a lost-and-found service counter and labels its generated illustrative photo. Item images in the fictional demo are generated, bundled WebP files. Submitted photos use the existing upload pipeline.
+- Browse gives search, building selection and category shortcuts the first row of attention. Advanced criteria open from a compact disclosure, and result cards distinguish a confirmed FindIt receipt from a finder-reported drop-off. Comparison rows align details despite different title lengths and highlight shared attributes.
+- The student workspace starts with report photos, actual matches and the claim that needs attention. Staff use a charcoal operations sidebar, a searchable claim queue, current custody previews and date-filtered analytics. Staff tables stack on narrow screens so the action stays available with its record.
+- The reporting flow guides people through item, location, photos and review. Without JavaScript the sections remain available in one form. The review summary shows public fields and the new photo count. Server-side validation still governs all submissions.
 - Amber identifies requests and reservations. Green identifies completed recovery. Text conveys each status in addition to color.
 - Guest reporting and claim entry go through sign-in. Published office listings stay independent of FindIt’s confirmed inventory. Original course materials stay in the footer archive.
 
 ## Research decisions
+
+[Apple](https://www.apple.com/) informed the homepage's emphasis on recognizable objects and a clear first action. [Airbnb](https://www.airbnb.com/) informed category-led discovery and image-first results. [Linear](https://linear.app/) and [shadcn blocks](https://ui.shadcn.com/blocks) informed the staff rail, table density and spacing between operational sections.
 
 [Boomerang](https://thanksboomerang.com/boomerang/) informed side-by-side review, evidence questions, custody locations, QR labels, and the separate pickup action. Its public product page was accessible. Direct screenshot files returned HTTP 403 when fetched separately.
 

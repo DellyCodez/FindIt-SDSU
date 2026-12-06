@@ -104,22 +104,27 @@ def register_portal(app, store):
                     db.execute("UPDATE accounts SET name=? WHERE id=?", (name, owner))
                 flash("Account details updated.", "success")
                 return redirect(url_for("member_home", panel="settings"), code=303)
-        reports, saved, saved_queries, matches, notices, claims, counts = [], [], [], [], [], [], ()
+        reports, saved, saved_queries, matches, notices, claims = [], [], [], [], [], []
         if panel in ("overview", "reports", "matches"):
             reports = store().owned_items(owner)
         if panel in ("overview", "notifications"):
             notices = workspace.notifications(store(), owner, limit=5 if panel == "overview" else 100)
-        if panel == "overview":
-            counts = workspace.account_counts(store(), owner)
-        if panel == "claims":
+        if panel in ("overview", "claims"):
             with store().connection() as db:
-                claims = db.execute(workspace.CLAIM_SELECT + " WHERE c.account_id=? ORDER BY c.id DESC LIMIT 100",
+                claims = db.execute(workspace.CLAIM_SELECT + """ WHERE c.account_id=?
+                                    ORDER BY CASE c.stage WHEN 'Information requested' THEN 0
+                                    WHEN 'Awaiting collection' THEN 1 WHEN 'Submitted' THEN 2
+                                    WHEN 'In review' THEN 2 ELSE 3 END, c.id DESC LIMIT 100""",
                                     (owner,)).fetchall()
-        if panel == "matches":
+        if panel in ("overview", "matches"):
             from .matching import possible_matches
-            for report in reports:
-                if report["visibility"] == "Visible":
+            open_reports = (report for report in reports if report["visibility"] == "Visible"
+                            and report["recovery_status"] == "Open")
+            for report in open_reports:
+                if panel == "matches" or len(matches) < 3:
                     matches.extend((report, candidate) for candidate in possible_matches(store(), report))
+                else:
+                    break
         if panel == "saved":
             saved = store().saved_items(owner)
             with store().connection() as db:
@@ -127,7 +132,7 @@ def register_portal(app, store):
                     "SELECT id,criteria FROM saved_searches WHERE account_id=? ORDER BY id DESC", (owner,))]
         return render_template("workspace.html", panel=panel, panels=MEMBER_PANELS, reports=reports,
                                matches=matches, notices=notices, claims=claims, saved=saved,
-                               saved_queries=saved_queries, counts=counts, error=error)
+                               saved_queries=saved_queries, error=error)
 
     @app.post("/account/reports/<int:item_id>/close")
     def close_member_report(item_id):
@@ -246,17 +251,8 @@ def register_portal(app, store):
         if state not in ("In custody", "Collected", "Archived"):
             state = ""
         sort = request.args.get("sort", "newest")
-        order = "ASC" if sort == "oldest" else "DESC"
         page = max(1, min(request.args.get("page", 1, type=int), 100_000))
-        with store().connection() as db:
-            rows = db.execute(f"""SELECT iv.*, i.title,i.status, l.name AS location,c.name AS category,p.id AS photo_id
-                FROM inventory iv JOIN items i ON i.id=iv.item_id JOIN locations l ON l.id=iv.location_id
-                JOIN categories c ON c.id=i.category_id LEFT JOIN item_photos p ON p.item_id=i.id AND p.position=1
-                WHERE (?='' OR instr(lower(i.title||' '||iv.storage||' '||l.name||' INV-'||printf('%06d',i.id)),lower(?))>0)
-                AND (?='' OR (?='Archived' AND iv.archived_at IS NOT NULL) OR
-                     (?='In custody' AND iv.archived_at IS NULL AND i.status='Open') OR
-                     (?='Collected' AND iv.archived_at IS NULL AND i.status='Returned'))
-                ORDER BY iv.received_at {order}, iv.item_id {order} LIMIT 13 OFFSET ?""", (query,query,state,state,state,state,(page-1)*12)).fetchall()
+        rows = store().inventory_records(query=query, state=state, sort=sort, offset=(page-1)*12)
         return render_template("inventory.html", records=rows[:12], query=query, state=state, sort=sort, page=page,
                                previous_url=url_for("staff_inventory", q=query, state=state, sort=sort, page=page-1) if page > 1 else None,
                                next_url=url_for("staff_inventory", q=query, state=state, sort=sort, page=page+1) if len(rows)>12 else None)
