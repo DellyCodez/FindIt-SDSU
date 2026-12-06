@@ -29,6 +29,16 @@
   {% if lost.private_details %}<p class="wrapped-note private-note"><strong>Owner's private detail</strong><br>{{ lost.private_details }}</p>{% endif %}{% endif %}
   {% if record.private_details %}<p class="clue-check {{ 'has-clues' if clues else '' }}">{% if clues %}Matches the finder's private note: <strong>{{ clues|join(', ') }}</strong>{% else %}Nothing here matches the finder's private note yet.{% endif %}</p>{% endif %}
 </section></div>
+{% if item_photos and photo_sets %}<section class="photo-compare" aria-labelledby="photo-compare-title" data-photo-compare>
+  <div class="photo-compare-head"><h2 id="photo-compare-title">Compare photos</h2>
+    <div class="segmented" role="group" aria-label="Zoom both photos" data-zoom-controls hidden>{% for level in (1, 2, 3) %}<button type="button" data-zoom="{{ level }}" aria-pressed="{{ 'true' if level == 1 else 'false' }}">{{ level }}×</button>{% endfor %}</div></div>
+  <p class="field-hint">Look for the same scratch, sticker or mark in both. Zoom in, then move over either photo: the other follows, so you see the same spot on each. Similar photos support a claim but never prove it on their own.</p>
+  {% if photo_sets|length > 1 %}<div class="segmented compare-switch" role="group" aria-label="Whose photos to compare" data-compare-switch hidden>{% for set_id, name, _ in photo_sets %}<button type="button" data-compare-show="{{ set_id }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ name }}{% if set_id != claim.id %} (#{{ set_id }}){% endif %}</button>{% endfor %}</div>{% endif %}
+  <div class="photo-compare-grid">
+    <figure><figcaption>Found item</figcaption>{% for photo in item_photos %}<div class="compare-frame" tabindex="0" aria-label="Found item photo {{ loop.index }}. Arrow keys move the zoomed spot."><img src="{{ url_for('item_photo',photo_id=photo.id) }}" alt="Found item photo {{ loop.index }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></div>{% endfor %}</figure>
+    {% for set_id, name, set_photos in photo_sets %}<figure data-compare-set="{{ set_id }}"><figcaption>{{ name }}'s earlier photo{{ 's' if set_photos|length != 1 }}{% if set_id != claim.id %} · claim #{{ set_id }}{% endif %}</figcaption>{% for photo in set_photos %}<div class="compare-frame" tabindex="0" aria-label="Earlier photo {{ loop.index }} from {{ name }}. Arrow keys move the zoomed spot."><img src="{{ url_for('claim_evidence_photo',photo_id=photo.id) }}" alt="Earlier photo {{ loop.index }} from {{ name }}" width="{{ photo.width }}" height="{{ photo.height }}" loading="lazy"></div>{% endfor %}</figure>{% endfor %}
+  </div>
+</section>{% endif %}
 <section class="attribute-check" aria-labelledby="attributes-title"><h2 id="attributes-title">What fits and what doesn't</h2>
   <p class="field-hint">A guide to read alongside the evidence, not a verdict. A missing receipt or serial number is normal.</p>
   <div class="attribute-columns">

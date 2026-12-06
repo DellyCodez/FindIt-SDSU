@@ -361,3 +361,60 @@ if (nav) {
   addEventListener('resize', () => moveGlide(resting()));
   document.fonts.ready.then(() => { glide.classList.add('no-anim'); moveGlide(resting()); glide.offsetWidth; glide.classList.remove('no-anim'); });
 }
+
+// Staff photo comparison: one zoom level and one focus point shared by every frame,
+// so moving over the found item's photo shows the same spot in the claimant's photo.
+document.querySelectorAll('[data-photo-compare]').forEach((compare) => {
+  const controls = compare.querySelector('[data-zoom-controls]');
+  const frames = compare.querySelectorAll('.compare-frame');
+  let x = 50;
+  let y = 50;
+  const focusAt = (nextX, nextY) => {
+    x = Math.min(100, Math.max(0, nextX));
+    y = Math.min(100, Math.max(0, nextY));
+    compare.style.setProperty('--zx', `${x}%`);
+    compare.style.setProperty('--zy', `${y}%`);
+  };
+  const setZoom = (level) => {
+    compare.style.setProperty('--zoom', String(level));
+    compare.classList.toggle('is-zoomed', level > 1);
+    controls.querySelectorAll('[data-zoom]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(Number(button.dataset.zoom) === level));
+    });
+  };
+  controls.hidden = false;
+  controls.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-zoom]');
+    if (button) setZoom(Number(button.dataset.zoom));
+  });
+  const steps = { ArrowLeft: [-10, 0], ArrowRight: [10, 0], ArrowUp: [0, -10], ArrowDown: [0, 10] };
+  frames.forEach((frame) => {
+    frame.addEventListener('pointermove', (event) => {
+      if (!compare.classList.contains('is-zoomed')) return;
+      const box = frame.getBoundingClientRect();
+      focusAt(((event.clientX - box.left) / box.width) * 100, ((event.clientY - box.top) / box.height) * 100);
+    });
+    frame.addEventListener('keydown', (event) => {
+      const step = steps[event.key];
+      if (!step || !compare.classList.contains('is-zoomed')) return;
+      event.preventDefault();
+      focusAt(x + step[0], y + step[1]);
+    });
+  });
+  const switcher = compare.querySelector('[data-compare-switch]');
+  if (switcher) {
+    const sets = compare.querySelectorAll('[data-compare-set]');
+    const show = (id) => {
+      sets.forEach((set) => { set.hidden = set.dataset.compareSet !== id; });
+      switcher.querySelectorAll('[data-compare-show]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.compareShow === id));
+      });
+    };
+    switcher.hidden = false;
+    switcher.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-compare-show]');
+      if (button) show(button.dataset.compareShow);
+    });
+    show(sets[0].dataset.compareSet);
+  }
+});

@@ -346,6 +346,10 @@ def register_portal(app, store):
                                candidates=candidates, claimed_reports=claimed_reports,
                                check=workspace.verification(store(), claim_id),
                                history=workspace.claim_history(store(), claim_id),
+                               item_photos=store().list_photos(claim["item_id"]) if claim["visibility"] == "Visible" else [],
+                               # Earlier photos from this claimant first, then from each competing claimant.
+                               photo_sets=([(claim_id, owner["name"], photos)] if photos else [])
+                               + [(rival["id"], rival["name"], rival["photos"]) for rival in rivals if rival["photos"]],
                                dispute=workspace.open_dispute(store(), claim["item_id"]),
                                past_disputes=workspace.dispute_history(store(), claim["item_id"]))
 

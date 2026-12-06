@@ -81,11 +81,11 @@ def populate(path, password):
         assert record_inventory(store, item["id"], staff, "save",
                                 dict(location=location, storage=storage, condition="Good", notes="Fictional demonstration entry."))
 
-    def claim(item, explanation, linked=None, owner=student, answers=(), evidence=None):
+    def claim(item, explanation, linked=None, owner=student, answers=(), evidence=None, photos=None):
         name, email, _ = people[owner]
         checks = item_checks(store, item["id"], answers=False)
         return store.submit_claim(item["id"], dict(name=name, contact=email, explanation=explanation),
-                                  account_id=owner, lost_item_id=linked, evidence=evidence,
+                                  account_id=owner, lost_item_id=linked, evidence=evidence, photos=photos,
                                   answers={check["id"]: text for check, text in zip(checks, answers)})["id"]
 
     def shelve(item, location, storage):
@@ -113,9 +113,11 @@ def populate(path, password):
         (where, "Second floor study tables by the windows, turned in around 11 am")])
     owner_claim = claim(pods_found, "Mine have a Padres sticker on the back.", pods_a["id"],
                         answers=("A little Padres sticker on the back", "The hinge is loose so the lid wobbles",
-                                 "Second floor by the windows, about 10:30"))
+                                 "Second floor by the windows, about 10:30"),
+                        photos=photo("demo/airpods-lost-a"))  # an older photo from their own phone
     other_claim = claim(pods_found, "They are white AirPods Pro and I lost them in the library yesterday.", pods_b["id"], student2,
-                        answers=("Nothing, it's plain white", "One earbud tip is torn", "By the printers downstairs, mid afternoon"))
+                        answers=("Nothing, it's plain white", "One earbud tip is torn", "By the printers downstairs, mid afternoon"),
+                        photos=photo("demo/airpods-lost-b"))
     assert change_claim(store, owner_claim, "review", actor=staff)
     assert change_claim(store, other_claim, "request",
                         "Your answers don't match the pair we're holding. Is there anything else on your case or earbuds we could check?", staff)

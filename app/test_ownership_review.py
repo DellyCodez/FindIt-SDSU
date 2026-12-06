@@ -315,3 +315,44 @@ def test_a_first_time_claimant_shows_a_clean_history(pods):
     app, store, s = pods
     claim_a = claim(s["a"], s["pair_1"]["id"], "Padres sticker", "Loose hinge")
     assert b"First claim by this person" in s["staff"].get(f"/admin/claims/{claim_a}").data
+
+
+def webp_photo():
+    data = BytesIO()
+    Image.new("RGB", (40, 30), (240, 240, 240)).save(data, "WEBP")
+    raw = data.getvalue()
+    return dict(data=raw, mime_type="image/webp", width=40, height=30, byte_count=len(raw))
+
+
+def test_staff_compare_found_and_earlier_photos_side_by_side(setup):
+    app, store = setup
+    a, b, staff = (user(app, store, name, staff=name == "staff") for name in ("alex", "blair", "staff"))
+    found = store.create_item(sample(**PODS), [webp_photo()], account_id=own_id(staff))
+    why = dict(explanation="Mine has a small scratch near the hinge of the case.")
+    claim_a = claim(a, found["id"], earlier_photos=photo_upload(), **why)
+    claim_b = claim(b, found["id"], earlier_photos=photo_upload("b.jpg"), **why)
+    review = staff.get(f"/admin/claims/{claim_a}").data.decode()
+    assert "data-photo-compare" in review and "Compare photos" in review
+    photo_ids = {}
+    with store.connection() as db:
+        for claim_id in (claim_a, claim_b):
+            photo_ids[claim_id] = db.execute("SELECT id FROM claim_photos WHERE claim_id=?", (claim_id,)).fetchone()[0]
+        item_photo = db.execute("SELECT id FROM item_photos WHERE item_id=?", (found["id"],)).fetchone()[0]
+    assert f"/photos/{item_photo}" in review
+    # This claimant's photos first, then the competing claimant's, behind a switch.
+    assert review.index(f"/claims/photos/{photo_ids[claim_a]}") < review.index(f"/claims/photos/{photo_ids[claim_b]}")
+    assert 'data-compare-show="%d"' % claim_b in review
+    # Claimants never get the comparison or each other's photos.
+    for client, own, other in ((a, claim_a, claim_b), (b, claim_b, claim_a)):
+        response = client.get(f"/account/claims/{own}")
+        assert response.status_code == 200
+        page = response.data.decode()
+        assert f"/claims/photos/{photo_ids[own]}" in page  # their own photo is there
+        assert "data-photo-compare" not in page and f"/claims/photos/{photo_ids[other]}" not in page
+        assert client.get(f"/claims/photos/{photo_ids[other]}").status_code == 404
+
+
+def test_no_comparison_without_claimant_photos(pods):
+    app, store, s = pods
+    claim_a = claim(s["a"], s["pair_1"]["id"], "Padres sticker", "Loose hinge")
+    assert "data-photo-compare" not in s["staff"].get(f"/admin/claims/{claim_a}").data.decode()

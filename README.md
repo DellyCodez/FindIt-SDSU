@@ -24,7 +24,7 @@ The demo has 54 fictional reports with photos. Open **Browse > Matched pairs** t
 
 It also walks through how FindIt handles identical items. Matching only suggests candidates. Staff decide ownership from the evidence, and approving a claim is separate from handing the item over.
 
-- **Two pairs of white AirPods Pro** lost in Love Library, and two identical pairs handed in. Each pair has its own inventory reference, both match both lost reports, and the hidden owner questions tell them apart.
+- **Two pairs of white AirPods Pro** lost in Love Library, and two identical pairs handed in. Each pair has its own inventory reference, both match both lost reports, and the hidden owner questions tell them apart. Both claimants added an older photo, and staff compare it with the found item side by side, with zoom that stays in sync.
 - **Two identical black backpacks** that differ only in what's inside. One has a contradicting claim that was rejected, and the other is marked as disputed until staff see both claimants in person.
 - **Two silver MacBook Airs**. One is matched by its serial number. The other owner has no receipt, so they unlocked it in front of staff.
 - **Two black bottles** at the gym, a claim with too little evidence, and a completed recovery.
