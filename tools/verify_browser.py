@@ -1,5 +1,6 @@
 """Exercise FindIt in Edge or Chrome with isolated fictional data and capture key screens."""
 import argparse
+import os
 from pathlib import Path
 import secrets
 from tempfile import TemporaryDirectory
@@ -89,7 +90,7 @@ def verify(origin, output, channel, password, seeds):
         public = context.new_page()
         public.on("pageerror", lambda error: errors.append(str(error)))
         public.goto(origin)
-        expect(public.get_by_role("heading", name="Lost something? Let’s find it.")).to_be_visible()
+        expect(public.get_by_role("heading", name="Lost on campus? Start here.")).to_be_visible()
         public.keyboard.press("Tab")
         expect(public.get_by_role("link",name="Skip to content")).to_be_focused()
         public.keyboard.press("Enter")
@@ -128,6 +129,7 @@ def verify(origin, output, channel, password, seeds):
                 surface.set_viewport_size({"width":width,"height":height})
             routes = [
                 (guest,"/","home"), (guest,"/items","browse"), (guest,"/locations","locations"),
+                (guest,"/demo/comparisons","examples"),
                 (guest,"/sign-in","sign-in"), (guest,"/register","registration"),
                 (guest,"/product",None), (guest,"/resources",None), (guest,"/about",None),
                 (guest,"/blog",None), (guest,"/claims/track",None),
@@ -152,13 +154,24 @@ def verify(origin, output, channel, password, seeds):
                     surface.locator(".operations-analytics").evaluate("(section) => section.scrollIntoView()")
                     capture(surface, output, f"staff-analytics-{width}")
 
-        for surface, routes in ((guest, ("/","/items","/locations")), (member, ("/account","/account/reports")), (staff, ("/admin","/admin/inventory","/admin/claims"))):
-            surface.set_viewport_size({"width":320,"height":800})
-            for route in routes:
-                assert surface.goto(origin + route).ok
-                assert surface.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), route
+        for width in (320, 768, 850, 900):
+            for surface, routes in ((guest, ("/","/items","/locations")),
+                                    (member, ("/account","/account/reports","/items/new")),
+                                    (staff, ("/admin","/admin/inventory","/admin/claims"))):
+                surface.set_viewport_size({"width":width,"height":800})
+                for route in routes:
+                    assert surface.goto(origin + route).ok
+                    assert surface.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), (width, route)
+        guest.set_viewport_size({"width":390,"height":844})
+        guest.goto(origin + "/items?category=Accessories")
+        expect(guest.get_by_role("link", name="Accessories", exact=True)).to_be_in_viewport()
         staff.set_viewport_size({"width":390,"height":844})
         public.set_viewport_size({"width":390,"height":844})
+        guest.goto(origin + "/demo/comparisons")
+        expect(guest.locator(".example-card")).to_have_count(10)
+        guest.get_by_role("link", name="Red vs. pink bottle").click()
+        expect(guest.get_by_text("These reports aren’t suggested as a match.", exact=False)).to_be_visible()
+        expect(guest.get_by_role("heading", name="Differences to check")).to_be_visible()
         member.goto(origin+"/items")
         member.get_by_label("Search reports", exact=True).fill("Library")
         member.get_by_role("button", name="Search", exact=True).click()
@@ -235,7 +248,7 @@ def verify(origin, output, channel, password, seeds):
         public.get_by_role("button",name="Mark all as read").click()
         assert not errors, errors
         browser.close()
-    print("Browser suite passed: 29 routes at 1440, 1024 and 390 px; selected narrow checks at 320 px; keyboard focus; registration; browse filters and bookmarks; claim search; guided reports, image preview, matches, private replies, custody transfers and confirmed collection.")
+    print("Browser suite passed: 30 routes at 1440, 1024 and 390 px; narrow and keyboard checks; comparison examples; guided reports, image preview, claims, private replies, custody transfers and confirmed collection.")
 
 
 def main():
@@ -245,6 +258,7 @@ def main():
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True,exist_ok=True)
+    os.environ["FINDIT_DEMO"] = "1"
     with TemporaryDirectory(prefix="findit-2-browser-") as directory:
         password = secrets.token_urlsafe(16)
         store, seeds = populate(Path(directory) / "browser.sqlite3", password)

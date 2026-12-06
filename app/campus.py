@@ -48,7 +48,11 @@ OFFICES = (
          guidance="Report lost academic-building keys to Key Issue. Personal key rings go to the Student Union Information Center."),
 )
 
-OFFICE_NAMES = tuple(office["name"] for office in OFFICES)
+OFFICES_BY_NAME = {office["name"]: office for office in OFFICES}
+OFFICE_NAMES = tuple(OFFICES_BY_NAME)
+OFFICES_BY_KEY = {office["key"]: office for office in OFFICES}
+DIRECTORY_KEYS = ("union", "police", "card", "library")
+DIRECTORY = tuple(OFFICES_BY_KEY[key] for key in DIRECTORY_KEYS)
 LOCATION_TO_OFFICE = {
     "Library": "library", "Student Union": "union", "Aztec Recreation Center": "arc",
     "Viejas Arena": "arena", "Residence Halls": "housing", "Aztec Shops": "shops", "West Commons": "shops",
@@ -56,5 +60,4 @@ LOCATION_TO_OFFICE = {
 
 
 def recommended_office(location):
-    key = LOCATION_TO_OFFICE.get(location)
-    return next((office for office in OFFICES if office["key"] == key), None)
+    return OFFICES_BY_KEY[LOCATION_TO_OFFICE.get(location, "union")] if location and location != "Other" else None

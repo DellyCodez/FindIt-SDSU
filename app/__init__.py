@@ -45,14 +45,15 @@ def page_number():
 def create_app(store=None):
     app = Flask(__name__)
     public = os.environ.get("FINDIT_PUBLIC") == "1"
+    demo_mode = os.environ.get("FINDIT_DEMO") == "1"
     secret_key = os.environ.get("SECRET_KEY")
     password_hash = os.environ.get("PRESENTER_PASSWORD_HASH")
-    if public and os.environ.get("FINDIT_DEMO") == "1":
+    if public and demo_mode:
         raise RuntimeError("Use a separate local database for demonstration mode.")
     if public and not secret_key:
         raise RuntimeError("Public mode requires SECRET_KEY")
     app.secret_key = secret_key or secrets.token_hex(32)
-    app.config.update(PRESENTER_AUTH_ENABLED=bool(password_hash),
+    app.config.update(DEMO_MODE=demo_mode, PRESENTER_AUTH_ENABLED=bool(password_hash),
                       PRESENTER_PASSWORD_HASH=password_hash,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=public,
@@ -124,7 +125,7 @@ def create_app(store=None):
         member = getattr(g, "member", None)
         return {"member": member, "staff": getattr(g, "staff", False),
                 "staff_surface": request.endpoint in STAFF_ENDPOINTS,
-                "demo_mode": os.environ.get("FINDIT_DEMO") == "1",
+                "demo_mode": demo_mode,
                 "unread_count": workspace.unread_notifications(store(), member["id"]) if member and not getattr(g, "error_page", False) else 0,
                 "item_type_choices": ITEM_TYPE_CHOICES,
                 "item_type_categories": ITEM_TYPE_CATEGORIES, "colors": COLORS,
@@ -228,8 +229,16 @@ def create_app(store=None):
     @app.get("/")
     def home():
         return render_template("home.html", items=store().list_items({"status": "Open"}, limit=4),
-                               offices=campus.OFFICES, categories=store().list_categories(),
+                               offices=campus.DIRECTORY, categories=store().list_categories(),
                                saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set())
+
+    def campus_help_url(office):
+        directory = url_for("campus_locations")
+        if not office:
+            return directory
+        if office["key"] in campus.DIRECTORY_KEYS:
+            return url_for("campus_locations", _anchor=office["key"])
+        return office["site"]
 
     @app.get("/about")
     def about():
@@ -280,11 +289,12 @@ def create_app(store=None):
         advanced_count = sum(bool(link_filters[key]) for key in ("status", "sort", "brand", "color", "from", "to"))
         search_active = any(filters[key] for key in ("q", "kind", "category", "location", "status", "brand", "color", "from", "to"))
         results = [] if date_error else store().list_items(filters, limit=PAGE_SIZE + 1, offset=(page - 1) * PAGE_SIZE)
+        office = campus.recommended_office(filters["location"])
         return render_template("items.html", items=results[:PAGE_SIZE], filters=link_filters, page=page,
                                selected_sort=selected_sort, advanced_count=advanced_count, search_active=search_active,
                                categories=store().list_categories(), locations=store().list_locations(),
                                count=0 if date_error else store().count_items(filters), raw_query=raw_query,
-                               brands=store().brands(), office=campus.recommended_office(filters["location"]),
+                               brands=store().brands(), office=office, office_url=campus_help_url(office),
                                saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set(),
                                next_url=url_for("items", page=page + 1, **args) if len(results) > PAGE_SIZE else None,
                                previous_url=url_for("items", page=page - 1, **args) if page > 1 else None,
@@ -307,7 +317,10 @@ def create_app(store=None):
         errors = {}
         photos = []
         choices = dict(categories=store().list_categories(), locations=store().list_locations(),
-                       offices=campus.OFFICE_NAMES, office_keys=campus.LOCATION_TO_OFFICE, editing=edit_id,
+                       offices=campus.OFFICE_NAMES,
+                       office_urls={location: campus_help_url(campus.OFFICES_BY_KEY[key])
+                                    for location, key in campus.LOCATION_TO_OFFICE.items()},
+                       editing=edit_id,
                        current_photos=store().list_photos(edit_id) if edit_id else [])
         if request.method == "POST":
             values = {key: request.form.get(key, "").strip() for key in
@@ -409,7 +422,9 @@ def create_app(store=None):
     def item_detail(item_id):
         item = item_or_404(item_id)
         report_saved = session.pop("report_receipt_item_id", None) == item_id
+        office = campus.OFFICES_BY_NAME.get(item["custody_office"])
         return render_template("detail.html", item=item, photos=store().list_photos(item_id),
+                               custody_url=campus_help_url(office),
                                matches=possible_matches(store(), item), report_saved=report_saved,
                                saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set())
 

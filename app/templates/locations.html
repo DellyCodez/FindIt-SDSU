@@ -1,19 +1,21 @@
 {% extends 'base.html' %}{% from '_icons.html' import icon %}
-{% block title %}Campus lost and found locations | FindIt SDSU{% endblock %}
+{% block title %}Campus directory | FindIt SDSU{% endblock %}
 {% block content %}
-<header class="page-intro"><div class="container"><h1>Campus lost &amp; found locations</h1><p>Use these published SDSU contacts if a report is missing or an item needs to be turned in. The directory lists official campus services independently of FindIt.</p><p><a class="text-link" href="{{ map_url }}">Open the official campus map {{ icon('up-right',16) }}</a></p></div></header>
-<div class="container directory">
-<section id="sensitive" class="directory-guide"><h2>For IDs, wallets and keys</h2><div>
-  <p><strong>Red ID.</strong> Report a lost card in GET and follow the <a href="{{ card }}">SDSU Card Office instructions</a>.</p>
-  <p><strong>Wallets with cards, passports or sensitive documents.</strong> Contact <a href="{{ police }}">University Police Property &amp; Evidence</a>. Keep images and numbers off public reports.</p>
-  <p><strong>Campus keys.</strong> Call <a href="{{ key_issue }}">Key Issue</a> for academic-building keys. Personal key rings go to the Student Union desk.</p>
-</div></section>
-<div class="office-list">
-{% for office in offices %}<article class="office-row" id="{{ office.key }}">
-  <div><h2>{{ office.name }}</h2><p>{{ icon('pin',16) }} {{ office.place }}</p></div>
-  <div><p>{{ office.guidance }}</p><small>Published campus service · FindIt participation unconfirmed</small></div>
-  <div class="office-links">{% if office.phone %}<a href="tel:+1{{ office.phone|replace('-','') }}">{{ office.phone }}</a>{% endif %}{% if office.email %}<a href="mailto:{{ office.email }}">{{ office.email }}</a>{% endif %}
-  <a href="{{ office.site }}">Office website {{ icon('up-right',14) }}</a><a href="{{ office.source }}">Published guidance {{ icon('up-right',14) }}</a></div>
-</article>{% endfor %}
-</div></div>
+<div class="container directory directory-v2">
+  <header class="page-heading"><div><h1>Where should I go?</h1><p>Official SDSU offices for lost property, organized by what you need to recover.</p></div><a class="button button-outline" href="{{ map_url }}">{{ icon('pin',18) }} Campus map {{ icon('up-right',14) }}</a></header>
+  <div class="directory-choices">
+    {% for office in offices %}
+    {% set purpose={'union':'Everyday belongings','police':'Wallets, valuables and sensitive property','card':'A missing Red ID','library':'Items lost in Love Library'} %}
+    {% set glyph={'union':'pin','police':'lock','card':'file','library':'box'} %}
+    <article class="directory-entry directory-{{ office.key }}" id="{{ office.key }}">
+      <div class="directory-icon"{% if office.key=='police' %} id="sensitive"{% endif %}>{{ icon(glyph[office.key],24) }}</div>
+      <div><h2>{{ purpose[office.key] }}</h2><p class="directory-office">{{ office.name }}</p><p>{{ office.guidance }}</p></div>
+      <div class="directory-contact"><p>{{ icon('pin',16) }} {{ office.place }}</p>{% if office.phone %}<a href="tel:+1{{ office.phone|replace('-','') }}">{{ office.phone }}</a>{% endif %}
+      {% if office.email %}<a href="mailto:{{ office.email }}">{{ office.email }}</a>{% endif %}
+      <a class="text-link" href="{{ office.source }}">Office guidance {{ icon('up-right',15) }}</a></div>
+    </article>
+    {% endfor %}
+  </div>
+  <aside class="directory-note"><div><strong>Lost a campus building key?</strong> Contact <a href="{{ key_issue }}">SDSU Key Issue</a>. For a personal key ring, check the Student Union.</div><p>FindIt is an independent student project. Contact each office directly about items it may hold.</p></aside>
+</div>
 {% endblock %}

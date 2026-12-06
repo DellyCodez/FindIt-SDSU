@@ -4,6 +4,12 @@ from datetime import timedelta
 
 from .campus import campus_date
 
+DEMO_ACCOUNTS = (
+    ("Demo Student", "student@example.test", False),
+    ("Demo Finder", "finder@example.test", False),
+    ("Demo Staff", "staff@example.test", True),
+)
+
 
 # Each filename corresponds to an original generated illustration.
 CATALOG = (
@@ -29,6 +35,50 @@ CATALOG = (
     ("cream-calculator", "Found", "Cream pocket calculator", "Electronics", "Other", "Library", "Cream", "Small calculator with black numeric keys."),
     ("red-lunch-bag", "Found", "Red insulated lunch bag", "Bags", "Other", "Student Union", "Red", "Fabric lunch bag with a short handle and black edging."),
     ("black-sunglasses", "Lost", "Black sunglasses and case", "Accessories", "Other", "Viejas Arena", "Black", "Black frames with dark lenses in a textured zip case."),
+)
+
+# These paired records feed the ordinary reporting and comparison screens.
+# The annotations describe the fictional scenario, independently of any score.
+COMPARISON_CASES = (
+    ("Red trail bottle", "Strong clues", "Same crescent sticker, cap, and campus location.",
+     "Red trail bottle", "Red trail bottle with black lid"),
+    ("Black wireless earbuds", "Strong clues", "Same case, color, and Student Union location.",
+     "Black earbuds in compact case", "Black wireless earbuds"),
+    ("Olive canvas backpack", "Strong clues", "Both reports describe olive canvas and a front zipper. The lost report also shows a notebook.",
+     "Olive backpack with calculus notebook", "Olive canvas backpack"),
+    ("Silver MacBook", "Strong clues", "Both reports describe a silver 13-inch laptop in a gray sleeve at Love Library.",
+     "13-inch silver MacBook in gray sleeve", "Silver laptop in gray sleeve"),
+    ("Toyota keys", "Worth checking", "The fob and red strap agree. The finder gives a different location and an approximate date.",
+     "Toyota keys on red SDSU lanyard", "Toyota keys with red strap"),
+    ("Black hoodie", "Worth checking", "Both describe a black hoodie near campus benches. Only the owner mentions a chest logo.",
+     "Black hoodie with white chest logo", "Dark hoodie from campus bench"),
+    ("Black vs. navy backpack", "Conflicting clues", "Similar shape and front pocket, but the stated colors disagree.",
+     "Black backpack with front pocket", "Navy canvas backpack with front zip"),
+    ("Red vs. pink bottle", "Conflicting clues", "Both have loop lids. The pink bottle has no crescent sticker.",
+     "Red trail bottle", "Pink trail bottle with black lid"),
+    ("Toyota vs. Honda keys", "Conflicting clues", "Both have red straps. The fobs are for different makes.",
+     "Toyota keys on red SDSU lanyard", "Honda keys with red strap"),
+    ("Two leather wallets", "Conflicting clues", "Both are bifolds. Their color and locations differ.",
+     "Tan leather wallet at Love Library", "Black leather wallet at Student Union"),
+)
+
+# (image, kind, title, description, category, type, site, days ago, public attributes).
+COMPARISON_REPORTS = (
+    ("buds-lost","Lost","Black earbuds in compact case","Matte black wireless earbuds in a compact charging case, left near the Student Union seating.","Electronics","Earbuds","Student Union",1,{"color":"Black"}),
+    ("olive-lost","Lost","Olive backpack with calculus notebook","Olive canvas backpack with a front zipper pocket. A spiral calculus notebook was inside.","Bags","Backpack","Engineering Building",2,{"color":"Green"}),
+    ("olive-found","Found","Olive canvas backpack","Olive canvas backpack with a front zipper pocket, found outside the Engineering Building.","Bags","Backpack","Engineering Building",1,{"color":"Green"}),
+    ("laptop-lost","Lost","13-inch silver MacBook in gray sleeve","Closed silver 13-inch MacBook inside a gray fabric zip sleeve. Last seen at a Love Library study desk.","Electronics","Laptop","Library",3,{"brand":"Apple","model":"MacBook 13-inch","color":"Silver"}),
+    ("laptop-found","Found","Silver laptop in gray sleeve","A silver 13-inch laptop inside a gray fabric zip sleeve was left at a Library study desk.","Electronics","Laptop","Library",2,{"brand":"Apple","model":"13-inch","color":"Silver"}),
+    ("toyota-lost","Lost","Toyota keys on red SDSU lanyard","Black Toyota fob and two keys on a red fabric SDSU lanyard. Last seen by the parking structure.","Keys","Keys","Parking Structures",5,{"brand":"Toyota","color":"Black"}),
+    ("toyota-found","Found","Toyota keys with red strap","A Toyota fob and two keys on a red woven strap, found along the Student Union walkway toward the parking structure.","Keys","Keys","Student Union",3,{"brand":"Toyota","color":"Black","precision":"Approximate"}),
+    ("hoodie-lost","Lost","Black hoodie with white chest logo","Black medium hoodie with a small white stitched chest logo. Left near the Library benches.","Clothing","Clothing","Library",6,{"color":"Black"}),
+    ("hoodie-found","Found","Dark hoodie from campus bench","Dark pullover hoodie left on a campus bench by the lawn.","Clothing","Clothing","Campus Green",5,{"precision":"Approximate"}),
+    ("black-backpack","Lost","Black backpack with front pocket","Black canvas backpack with a rectangular front zipper pocket, left near Engineering.","Bags","Backpack","Engineering Building",2,{"color":"Black"}),
+    ("pink-trail","Found","Pink trail bottle with black lid","Pastel pink trail bottle with a black loop lid. There is no sticker on the body.","Drinkware","Water Bottle","Library",1,{"color":"Pink"}),
+    ("honda-keys","Found","Honda keys with red strap","A black Honda key and a red woven strap near the campus parking structure.","Keys","Keys","Parking Structures",2,{"brand":"Honda","color":"Black"}),
+    ("wallet-tan","Lost","Tan leather wallet at Love Library","Tan bifold with stitched edging, last seen in the library. No identifying details are public.","Accessories","Wallet","Library",8,{"color":"Brown"}),
+    ("wallet-black","Found","Black leather wallet at Student Union","Black leather bifold found near the upper level seating area. No contents are shown.","Accessories","Wallet","Student Union",7,{"color":"Black"}),
+    ("yellow-bottle","Found","Mustard bottle with flip top","Mustard sports bottle with a black flip-top lid near the recreation center.","Drinkware","Water Bottle","Aztec Recreation Center",9,{"color":"Yellow"}),
 )
 
 

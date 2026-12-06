@@ -15,6 +15,6 @@
     <div class="market-meta"><span>{{ item.category }}</span><span class="listing-state">{{ item.recovery_status or item.status }}{% if item.image %} · Sample{% endif %}</span></div>
     <h3><a href="{{ url_for('item_detail',item_id=item.id) }}">{{ item.title }}</a></h3>
     <div class="market-meta"><span>{{ icon('pin',15) }} {{ item.location if item.location!='Other' else 'Location unknown' }}</span><time datetime="{{ item.report_date }}">{{ 'Around ' if item.precision=='Approximate' }}{{ item.report_date|readable_date }}</time></div>
-    {% if item.in_inventory %}<p class="intake-marker">{{ icon('check',15) }} FindIt inventory recorded</p>{% elif item.custody=='Turned in' %}<p class="intake-marker">Finder reports a campus drop-off</p>{% endif %}
+    {% if item.in_inventory %}<p class="intake-marker">{{ icon('check',15) }} In FindIt inventory</p>{% elif item.custody=='Turned in' %}<p class="intake-marker">Finder reports a campus drop-off</p>{% endif %}
   </div>
 </article>

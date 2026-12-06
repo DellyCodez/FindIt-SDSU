@@ -155,11 +155,23 @@ const locationGuide = document.querySelector('[data-location-guide]');
 if (campusLocation && locationGuide) {
   const directory = locationGuide.href;
   const refreshLocation = () => {
-    const office = campusLocation.selectedOptions[0]?.dataset.office;
-    locationGuide.href = office ? directory + '#' + office : directory;
+    locationGuide.href = campusLocation.selectedOptions[0]?.dataset.officeUrl || directory;
   };
   campusLocation.addEventListener('change', refreshLocation);
   refreshLocation();
+}
+
+const categoryRail = document.querySelector('.catalog-categories .category-index');
+const selectedCategory = categoryRail?.querySelector('[aria-current="page"]');
+if (selectedCategory) {
+  const revealCategory = () => {
+    const rail = categoryRail.getBoundingClientRect();
+    const selected = selectedCategory.getBoundingClientRect();
+    if (selected.left < rail.left) categoryRail.scrollLeft += selected.left - rail.left;
+    else if (selected.right > rail.right) categoryRail.scrollLeft += selected.right - rail.right;
+  };
+  revealCategory();
+  window.matchMedia('(max-width: 800px)').addEventListener('change', revealCategory);
 }
 
 const wizard = document.querySelector('.report-wizard');

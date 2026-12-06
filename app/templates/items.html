@@ -3,10 +3,12 @@
 {% block title %}Browse items | FindIt SDSU{% endblock %}
 {% block content %}
 <div class="container market-body">
-  <header class="market-title"><div><h1>Browse lost &amp; found</h1><p>Search the campus board by item, clue or location.</p></div><a class="text-link" href="{{ url_for('campus_locations') }}">{{ icon('pin',18) }} Campus desk directory {{ icon('up-right',15) }}</a></header>
+  <header class="market-title"><div><h1>Campus lost &amp; found</h1><p>Search the board by item, clue, or the place you last saw it.</p></div><a class="text-link" href="{{ url_for('campus_locations') }}">{{ icon('pin',18) }} Campus directory {{ icon('up-right',15) }}</a></header>
   {% include '_filters.html' %}
   {% if date_error %}<p class="error-summary" role="alert">{{ date_error }}</p>{% endif %}
-  {% include '_category_nav.html' %}
+  <div class="catalog-layout">
+  <aside class="catalog-categories"><h2>Categories</h2>{% include '_category_nav.html' %}</aside>
+  <section class="catalog-results" aria-label="Search results">
   <div class="market-toolbar">
     <nav class="kind-tabs" aria-label="Report type">{% for value,label in [('', 'All reports'), ('Found','Found items'), ('Lost','Lost items')] %}
       <a {{ 'aria-current=page' if filters.kind==value }} href="{{ url_for('items',q=filters.q,kind=value,category=filters.category,location=filters.location,status=filters.status,brand=filters.brand,color=filters.color,view=filters.view,sort=filters.sort, **{'from': filters['from'],'to':filters.to}) }}">{{ label }}</a>
@@ -24,9 +26,10 @@
   {% if items %}<div class="market-grid {{ 'list-view' if filters.view=='list' else '' }}">{% for item in items %}{% include '_card.html' %}{% endfor %}</div>
   {% elif not date_error %}<div class="empty-state search-empty">{{ icon('search',30) }}<h2>No items found</h2><p>Try the item type on its own, remove a filter, or check a nearby campus location. If you’re still looking, post a lost report to get possible matches.</p>
     <a class="button button-primary" href="{{ url_for('new_item',kind='Lost') }}">Create a lost report</a>
-    <a class="text-link" href="{{ url_for('campus_locations') }}{% if office %}#{{ office.key }}{% endif %}">{{ office.name if office else 'Check campus lost and found desks' }}</a>
+    <a class="text-link" href="{{ office_url }}">{{ office.name if office else 'Check campus lost and found desks' }}</a>
   </div>{% endif %}
   {% include '_pagination.html' %}
-  {% if office %}<aside class="discovery-desk">{{ icon('pin',21) }} <div><strong>Checking {{ filters.location }}?</strong><p>Campus desks may have items that haven’t been posted on FindIt.</p></div><a class="text-link" href="{{ url_for('campus_locations') }}#{{ office.key }}">{{ office.name }} {{ icon('arrow',16) }}</a></aside>{% endif %}
+  {% if office %}<aside class="discovery-desk">{{ icon('pin',21) }} <div><strong>Checking {{ filters.location }}?</strong><p>Campus desks may have items that haven’t been posted on FindIt.</p></div><a class="text-link" href="{{ office_url }}">{{ office.name }} {{ icon('arrow',16) }}</a></aside>{% endif %}
+  </section></div>
 </div>
 {% endblock %}

@@ -2,43 +2,42 @@
 {% from '_icons.html' import icon %}
 {% block title %}FindIt SDSU | Campus lost &amp; found{% endblock %}
 {% block content %}
-<section class="reunion">
-  <div class="container reunion-grid">
-    <div class="reunion-copy">
-      <p class="reunion-location">{{ icon('pin',15) }} SDSU campus lost &amp; found</p>
-      <h1>Lost something?<br>Let’s find it.</h1>
-      <p>Search campus reports or tell us what you lost. Found something? Help get it back to its owner.</p>
-      <form class="report-search reunion-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search reports">
-        {{ icon('search') }}<label class="sr-only" for="hero-q">What did you lose?</label>
-        <input id="hero-q" name="q" type="search" maxlength="120" placeholder="What did you lose?" list="item-suggestions">
-        <button class="button button-primary" type="submit">Search {{ icon('arrow',16) }}</button>
-      </form>
-      {% include '_search_suggestions.html' %}
-      <div class="reunion-actions">
-        <a href="{{ url_for('new_item',kind='Lost') }}">{{ icon('search',18) }} I lost something {{ icon('arrow',15) }}</a>
-        <a href="{{ url_for('new_item',kind='Found') }}">{{ icon('box',18) }} I found something {{ icon('arrow',15) }}</a>
-      </div>
+<section class="container arrival">
+  <div class="arrival-copy">
+    <h1>Lost on campus?<br>Start here.</h1>
+    <p>Search the SDSU lost-and-found board for what you left behind, or post an item you picked up.</p>
+    <form class="report-search arrival-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search reports">
+      {{ icon('search',22) }}<label class="sr-only" for="hero-q">What did you lose?</label>
+      <input id="hero-q" name="q" type="search" maxlength="120" placeholder="Earbuds or Library" list="item-suggestions">
+      <button class="button button-primary" type="submit">Search {{ icon('arrow',16) }}</button>
+    </form>
+    {% include '_search_suggestions.html' %}
+    <div class="arrival-actions">
+      <a href="{{ url_for('new_item',kind='Lost') }}">{{ icon('file',20) }} <span>I lost something<small>Post a lost report</small></span>{{ icon('arrow',16) }}</a>
+      <a href="{{ url_for('new_item',kind='Found') }}">{{ icon('box',20) }} <span>I found something<small>Post a found report</small></span>{{ icon('arrow',16) }}</a>
     </div>
-    <figure class="reunion-photo">
-      <img src="{{ url_for('static',filename='images/recovery-counter.webp') }}" width="1280" height="853" alt="A red bottle, keys and earbuds on a lost-and-found counter" fetchpriority="high">
-      <figcaption><span>Illustrative photo</span><a href="{{ url_for('campus_locations') }}">Campus desk directory {{ icon('up-right',15) }}</a></figcaption>
-    </figure>
   </div>
+  <figure class="arrival-photo">
+    <img src="{{ url_for('static',filename='images/campus-still-life.webp') }}" width="1280" height="960" alt="Illustrative still life of a red bottle, an earbud case and keys" fetchpriority="high">
+    <figcaption><span>Illustrative photo</span><a href="{{ url_for('campus_locations') }}">Where to turn in an item {{ icon('up-right',14) }}</a></figcaption>
+  </figure>
 </section>
 <section class="container board-section" aria-labelledby="recent-heading">
-  <div class="section-heading"><h2 id="recent-heading">Recent reports</h2><a class="text-link" href="{{ url_for('items') }}">Browse all items {{ icon('arrow',17) }}</a></div>
+  <div class="section-heading"><h2 id="recent-heading">On the board</h2><a class="text-link" href="{{ url_for('items') }}">Browse all reports {{ icon('arrow',17) }}</a></div>
   {% include '_category_nav.html' %}
   {% if items %}<div class="market-grid">{% for item in items %}{% include '_card.html' %}{% endfor %}</div>
   {% else %}<div class="empty-state"><p>New lost and found reports will appear here.</p><a class="text-link" href="{{ url_for('new_item') }}">Post a report</a></div>{% endif %}
 </section>
-<section class="campus-band"><div class="container campus-band-grid">
-  <div><h2>Left it on campus?</h2><p>Start with the desk nearest where you last had the item. These offices maintain their own lost-and-found records.</p><a class="text-link" href="{{ url_for('campus_locations') }}">See all campus locations {{ icon('arrow',16) }}</a></div>
-  <div class="desk-links">
-    {% for office in offices[:3] %}<a href="{{ url_for('campus_locations') }}#{{ office.key }}">{{ icon('pin',17) }} <span><strong>{{ office.name }}</strong><small>{{ office.phone }}</small></span>{{ icon('up-right',15) }}</a>{% endfor %}
+<section class="campus-help"><div class="container campus-help-grid">
+  <div><h2>Check with<br>a campus desk.</h2><p>SDSU offices keep their own lost-and-found records. Start with the Student Union for everyday belongings.</p><a class="text-link" href="{{ url_for('campus_locations') }}">Open campus directory {{ icon('arrow',16) }}</a></div>
+  <div class="campus-shortcuts">
+    {% for office,glyph,label in [(offices[0],'pin','Everyday belongings'),(offices[1],'lock','Wallets and sensitive property'),(offices[2],'file','Lost Red ID')] %}
+    <a href="{{ url_for('campus_locations') }}#{{ office.key }}">{{ icon(glyph,22) }}<span><strong>{{ label }}</strong><small>{{ office.name }}</small></span>{{ icon('up-right',16) }}</a>
+    {% endfor %}
   </div>
 </div></section>
-<section class="container help-floor">
-  <div><h2>From report to pickup</h2><ol class="recovery-instructions"><li>Post a report and keep one identifying clue private.</li><li>Compare possible matches and submit a private claim.</li><li>Wait for collection instructions from a reviewer.</li></ol><a class="text-link" href="{{ url_for('product') }}">How recovery works {{ icon('arrow',15) }}</a></div>
-  <div><h2>IDs, wallets and keys</h2><p>Use the campus directory for a missing Red ID, financial cards, and campus keys. Keep documents and card numbers off the public board.</p><a class="text-link" href="{{ url_for('campus_locations') }}#sensitive">Find the right office {{ icon('arrow',15) }}</a></div>
+<section class="container recovery-guide">
+  <div><h2>From report to pickup</h2><a class="text-link" href="{{ url_for('product') }}">How FindIt works {{ icon('arrow',16) }}</a></div>
+  <ol><li><strong>Post what you know</strong><p>Add the place, date, and a visible clue. Keep one detail private.</p></li><li><strong>Check possible matches</strong><p>Compare the reports and submit a private claim if you recognize the item.</p></li><li><strong>Wait for pickup instructions</strong><p>Follow your claim in your workspace. A reviewer will explain where to collect it.</p></li></ol>
 </section>
 {% endblock %}

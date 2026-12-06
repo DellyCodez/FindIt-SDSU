@@ -10,7 +10,9 @@ import pytest
 from app import create_app
 from app.campus import campus_date
 from app.claim_tracking import new_receipt
+from app.demo_catalog import COMPARISON_CASES
 from app.init_db import execute_migration, initialize_database
+from app.matching import possible_matches
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
 from app.test_support import signed_in
 from app.workspace import change_claim
@@ -63,7 +65,7 @@ def test_demo_catalog_has_public_photos_and_campus_discovery(tmp_path, monkeypat
     store, seeds = populate(tmp_path / "polish.sqlite3", "fictional local preview password")
     client = create_app(store).test_client()
     reports = store.list_items({})
-    assert len(reports) >= 24
+    assert len(reports) >= 40
     assert all(item["photo_id"] for item in reports)
     assert client.get(f"/photos/{reports[0]['photo_id']}").mimetype == "image/webp"
     assert client.get(f"/items/{seeds['lost']}").status_code == 200
@@ -71,6 +73,33 @@ def test_demo_catalog_has_public_photos_and_campus_discovery(tmp_path, monkeypat
     assert b"Love Library Circulation Desk" in library.data
     assert b"White wireless earbud case" in library.data
     assert b"Maroon baseball cap" not in library.data
+    examples = client.get("/demo/comparisons")
+    assert examples.status_code == 200
+    by_title = {item["title"]: item for item in reports}
+    for name, signal, _, lost_title, found_title in COMPARISON_CASES:
+        lost, found = by_title[lost_title], by_title[found_title]
+        route = f"/reports/{lost['id']}/compare/{found['id']}"
+        assert route.encode() in examples.data, name
+        match_ids = {match["item"]["id"] for match in possible_matches(store, lost, limit=20)}
+        assert (found["id"] in match_ids) == (signal != "Conflicting clues"), name
+        assert client.get(route).status_code == 200
+    monkeypatch.delenv("FINDIT_DEMO")
+    assert create_app(store).test_client().get("/demo/comparisons").status_code == 404
+
+
+def test_directory_keeps_essential_offices_without_removing_report_locations(setup):
+    app, store = setup
+    directory = app.test_client().get("/locations").data
+    for key in ("union", "police", "card", "library"):
+        assert f'id="{key}"'.encode() in directory
+    for key in ("arc", "shops", "arena", "housing"):
+        assert f'id="{key}"'.encode() not in directory
+    assert "Aztec Recreation Center" in store.list_locations()
+    found = store.create_item(sample(location="Aztec Recreation Center", custody="Turned in",
+                                     custody_office="Aztec Recreation Center"))
+    client = app.test_client()
+    assert b'href="https://arc.sdsu.edu/"' in client.get(f"/items/{found['id']}").data
+    assert b'href="https://arc.sdsu.edu/"' in client.get("/items?location=Aztec+Recreation+Center").data
 
 
 def test_staff_claim_search_combines_id_title_and_stage_filters(setup):

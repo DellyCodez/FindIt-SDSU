@@ -8,6 +8,7 @@ from flask import abort, flash, g, redirect, render_template, request, send_file
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import campus, workspace
+from .demo_catalog import COMPARISON_CASES, DEMO_ACCOUNTS
 from .search import normalize_filters
 
 
@@ -83,7 +84,7 @@ def register_portal(app, store):
 
     @app.get("/locations")
     def campus_locations():
-        return render_template("locations.html", offices=campus.OFFICES, map_url=campus.MAP,
+        return render_template("locations.html", offices=campus.DIRECTORY, map_url=campus.MAP,
                                police=campus.POLICE, key_issue=campus.KEYS, card=campus.CARD)
 
     @app.route("/account", defaults={"panel": "overview"}, methods=["GET", "POST"])
@@ -118,11 +119,16 @@ def register_portal(app, store):
                                     (owner,)).fetchall()
         if panel in ("overview", "matches"):
             from .matching import possible_matches
-            open_reports = (report for report in reports if report["visibility"] == "Visible"
-                            and report["recovery_status"] == "Open")
+            open_reports = [report for report in reports if report["visibility"] == "Visible"
+                            and report["recovery_status"] == "Open"]
+            if panel == "overview":
+                open_reports.sort(key=lambda report: report["report_date"], reverse=True)
+                open_reports.sort(key=lambda report: report["kind"] != "Lost")
             for report in open_reports:
                 if panel == "matches" or len(matches) < 3:
-                    matches.extend((report, candidate) for candidate in possible_matches(store(), report))
+                    candidates = possible_matches(store(), report)
+                    matches.extend((report, candidate) for candidate in
+                                   (candidates if panel == "matches" else candidates[:1]))
                 else:
                     break
         if panel == "saved":
@@ -202,15 +208,35 @@ def register_portal(app, store):
             flash("Claim updated.", "success")
         return redirect(url_for("member_claim", claim_id=claim_id), code=303)
 
+    @app.get("/demo/comparisons")
+    def demo_comparisons():
+        if not app.config["DEMO_MODE"]:
+            abort(404)
+        titles = {title for _, _, _, lost, found in COMPARISON_CASES for title in (lost, found)}
+        reports = {}
+        for _, email, _ in DEMO_ACCOUNTS:
+            owner = workspace.account(store(), email=email)
+            if owner:
+                for item in store().owned_items(owner["id"]):
+                    if item["visibility"] == "Visible" and item["title"] in titles:
+                        reports[item["title"]] = item
+        cases = [
+            (name, signal, note, reports[lost], reports[found])
+            for name, signal, note, lost, found in COMPARISON_CASES
+            if lost in reports and found in reports
+        ]
+        return render_template("demo_comparisons.html", cases=cases)
+
     @app.get("/reports/<int:left_id>/compare/<int:right_id>")
     def compare_reports(left_id, right_id):
-        from .matching import possible_matches
+        from .matching import possible_matches, same_attribute
         left, right = store().get_item(left_id), store().get_item(right_id)
         if not left or not right or left["kind"] == right["kind"]:
             abort(404)
         match = next((match for match in possible_matches(store(), left, limit=20)
                       if match["item"]["id"] == right_id), None)
         return render_template("compare.html", left=left, right=right, match=match,
+                               same_model=same_attribute(left, right, "model"),
                                found=left if left["kind"] == "Found" else right,
                                lost=left if left["kind"] == "Lost" else right)
 
