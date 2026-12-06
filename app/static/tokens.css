@@ -1,0 +1,115 @@
+/*
+  FindIt SDSU design tokens: the single source of truth for color, type,
+  radius, elevation and motion. Every other stylesheet reads these variables
+  and must not redefine them. Light is the default; dark follows the OS
+  setting unless the visitor picks a theme (html[data-theme]).
+
+  Brand: SDSU Scarlet (#A6192E) and black. Neutrals are tinted very slightly
+  toward the scarlet hue instead of toward cream.
+*/
+:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --paper: #f7f5f3;          /* page */
+  --white: #fffefd;          /* raised surface: cards, inputs, panels */
+  --quiet: #eeebe8;          /* subtle fill: hover rows, table heads */
+  --photo-mat: #ebe7e3;      /* behind item photos */
+  --line: #dcd7d2;
+  --line-strong: #8f8780;
+
+  /* Text */
+  --ink: #1d1b1a;
+  --muted: #5b5652;
+  --placeholder: #6b645e;
+
+  /* Brand + actions */
+  --red: #a6192e;            /* SDSU Scarlet */
+  --red-dark: #7f1323;
+  --wine: var(--red-dark);
+  --on-action: #ffffff;      /* text on scarlet */
+  --rose: #f6e4e6;
+  --selection: #f0c9cf;
+  --error-line: #c9858f;
+
+  /* Semantic states (text always accompanies color) */
+  --green: #2f5a45;
+  --green-light: #e2ece4;
+  --success-line: #9cb8a7;
+  --amber: #6e4712;
+  --amber-light: #f5e8d3;
+  --amber-line: #e6d3b2;
+
+  /* Campus help (official SDSU offices) */
+  --forest: #2b4535;
+  --sage-bg: #e6ebe4;
+  --sage-strong: #d6e0d2;
+  --sage-line: #b9c7b6;
+  --sage-ink: #3f5848;
+
+  /* Dark chrome: footer, staff rail, photo captions. Dark in both themes. */
+  --dark-surface: #1e1b1a;
+  --dark-hover: #36302d;
+  --dark-line: #4f4844;
+  --on-dark: #f6f1ec;
+  --on-dark-muted: #cfc6bd;
+  --on-dark-accent: #f6c2ca;
+
+  /* Staff workspace surfaces */
+  --staff-paper: #f1f0ee;
+  --staff-surface: #fffefd;
+  --staff-quiet: #ebe9e6;
+  --staff-line: #d8d4cf;
+
+  --chart: #5b6f62;
+
+  /* Shape, elevation, motion, layers */
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow-1: 0 1px 2px rgb(40 20 22 / .06), 0 1px 1px rgb(40 20 22 / .04);
+  --shadow-2: 0 10px 28px -12px rgb(60 22 28 / .22), 0 2px 6px rgb(40 20 22 / .06);
+  --ease-out: cubic-bezier(.22, 1, .36, 1);
+  --dur-fast: 140ms;
+  --dur: 220ms;
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-toast: 40;
+}
+
+/* Dark theme values. Duplicated in two selectors so the OS preference and
+   an explicit choice both work without JavaScript. Keep the blocks in sync. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: #141312; --white: #1d1b1a; --quiet: #262321; --photo-mat: #24211f;
+    --line: #35312e; --line-strong: #6f6762;
+    --ink: #ede9e5; --muted: #b3aca5; --placeholder: #958d86;
+    --red: #ee6b7c; --red-dark: #f5a0ab; --on-action: #1c0a0d;
+    --rose: #3a1d22; --selection: #5a2630; --error-line: #7a3540;
+    --green: #93d1ae; --green-light: #1b2e24; --success-line: #3e6150;
+    --amber: #ecc07a; --amber-light: #33281a; --amber-line: #574428;
+    --forest: #a9c9b4; --sage-bg: #18221c; --sage-strong: #22302a; --sage-line: #33463a; --sage-ink: #a9c2b1;
+    --dark-surface: #0d0c0c; --dark-hover: #2a2624; --dark-line: #3c3633;
+    --staff-paper: #121110; --staff-surface: #1b1918; --staff-quiet: #24211f; --staff-line: #33302d;
+    --chart: #8fb3a0;
+    --shadow-1: 0 1px 2px rgb(0 0 0 / .5);
+    --shadow-2: 0 14px 30px -12px rgb(0 0 0 / .7), 0 2px 6px rgb(0 0 0 / .4);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #141312; --white: #1d1b1a; --quiet: #262321; --photo-mat: #24211f;
+  --line: #35312e; --line-strong: #6f6762;
+  --ink: #ede9e5; --muted: #b3aca5; --placeholder: #958d86;
+  --red: #ee6b7c; --red-dark: #f5a0ab; --on-action: #1c0a0d;
+  --rose: #3a1d22; --selection: #5a2630; --error-line: #7a3540;
+  --green: #93d1ae; --green-light: #1b2e24; --success-line: #3e6150;
+  --amber: #ecc07a; --amber-light: #33281a; --amber-line: #574428;
+  --forest: #a9c9b4; --sage-bg: #18221c; --sage-strong: #22302a; --sage-line: #33463a; --sage-ink: #a9c2b1;
+  --dark-surface: #0d0c0c; --dark-hover: #2a2624; --dark-line: #3c3633;
+  --staff-paper: #121110; --staff-surface: #1b1918; --staff-quiet: #24211f; --staff-line: #33302d;
+  --chart: #8fb3a0;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / .5);
+  --shadow-2: 0 14px 30px -12px rgb(0 0 0 / .7), 0 2px 6px rgb(0 0 0 / .4);
+}

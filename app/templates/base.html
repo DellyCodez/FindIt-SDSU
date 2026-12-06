@@ -2,12 +2,16 @@
 <!doctype html><html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f3ea">
+  <meta name="theme-color" content="#f7f5f3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141312" media="(prefers-color-scheme: dark)">
+  <script src="{{ url_for('static',filename='theme-init.js') }}"></script>
   <link rel="icon" href="{{ url_for('static',filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='tokens.css') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='styles.css') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='workspace.css') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='product.css') }}">
   <link rel="stylesheet" href="{{ url_for('static',filename='editorial.css') }}">
+  {% block head %}{% endblock %}
   <script defer src="{{ url_for('static',filename='site.js') }}"></script>
   <title>{% block title %}FindIt SDSU{% endblock %}</title>
   <meta name="description" content="Search for lost property, report an item, and find SDSU campus desks.">
@@ -22,6 +26,7 @@
     {% endfor %}
   </nav>
   <div class="nav-actions">
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark theme" title="Switch theme"><span class="theme-icon-dark">{{ icon('moon',19) }}</span><span class="theme-icon-light">{{ icon('sun',19) }}</span></button>
     {% if not (staff_surface and staff) %}
     {% if member %}
       <a class="notice-link" href="{{ url_for('member_home',panel='notifications') }}" aria-label="Notifications{% if unread_count %}, {{ unread_count }} unread{% endif %}">{{ icon('bell',20) }}{% if unread_count %}<span>{{ unread_count }}</span>{% endif %}</a>
@@ -42,7 +47,8 @@
   <nav class="footer-links" aria-label="Footer">
     <a href="{{ url_for('campus_locations') }}">Campus directory</a><a href="{{ url_for('track_claim') }}">Track with a legacy code</a>
     <a href="{{ url_for('about') }}">About the team</a><a href="{{ url_for('resources') }}">Course project archive</a>
-    <a href="{{ url_for('blog') }}">Team blog</a><a href="{{ url_for('admin_dashboard') }}">Staff access</a>
+    <a href="{{ url_for('blog') }}">Team blog</a><a href="{{ url_for('database_showcase') }}">Inside the database</a>
+    <a href="{{ url_for('admin_dashboard') }}">Staff access</a>
   </nav>
 </div><div class="container footer-bottom">Built independently by students. Campus office listings point to published SDSU procedures.</div></footer>
 </body></html>

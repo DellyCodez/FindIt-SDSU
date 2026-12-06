@@ -23,6 +23,7 @@ from .privacy import contains_contact
 from . import campus, workspace
 from .portal import MEMBER_ENDPOINTS, STAFF_ENDPOINTS, register_portal, safe_next
 from .search import normalize_filters
+from .showcase import build_tour
 
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
@@ -260,6 +261,18 @@ def create_app(store=None):
     @app.get("/contributions")
     def contributions():
         return render_template("contributions.html")
+
+    @app.get("/favicon.ico")
+    def favicon():
+        # Browsers request /favicon.ico even when a <link rel="icon"> exists; avoid a console 404.
+        return redirect(url_for("static", filename="favicon.svg"), code=301)
+
+    @app.get("/database")
+    def database_showcase():
+        path = getattr(store(), "path", None)
+        if path is None:
+            abort(404)
+        return render_template("database.html", tour=build_tour(path))
 
     @app.get("/items")
     def items():

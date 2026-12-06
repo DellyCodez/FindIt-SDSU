@@ -15,6 +15,15 @@ These references identify work visible in Git history. Earlier application commi
 - Added regression and browser checks, incorporated independent QA, and captured the synthetic benchmark and demonstration screenshots.
 - Drafted the website content, individual blog entries, editable technical report, presentation, and speaking notes.
 
+## Where Claude assisted (interface polish pass)
+
+A second assistant, Claude (Anthropic), was used for a final polish pass on the `phase-2-polish` branch. The team chose what to keep. Each item below lists the files involved so reviewers can check it.
+
+- Moved every colour into one token file (`app/static/tokens.css`) and migrated the four stylesheets onto it. This removed conflicting overrides left by earlier redesigns and made a dark theme possible. The theme follows the device setting and has a toggle in the header (`app/static/theme-init.js`, `site.js`).
+- Built the **Inside the database** page (`/database`, `app/showcase.py`, `app/templates/database.html`, `app/static/database.css`). It reads the live schema, draws the ER diagram from `PRAGMA foreign_key_list`, runs six fixed course-concept queries with their query plans, and attempts four invalid writes plus one failing transaction on an in-memory copy, so real data is never changed.
+- Added small interaction details: card and button feedback, a page entrance that respects reduced-motion settings, a "/" shortcut that focuses search, and keyboard-operable query tabs.
+- Added `app/test_showcase.py` (10 tests). They cover the read-only guarantee, the strict Content Security Policy, private-field exclusion, and fresh and empty databases.
+
 ## Team review
 
 The group’s pre-existing source and commits provide the evidence listed above. This draft does not assign the new AI-assisted code to individual teammates. Each member should record their own review, corrections, extensions, and original code by linking the relevant commit or file and explaining what they changed. Confirm this record before submission and be ready to explain the behavior demonstrated in the report and slides.

@@ -1,6 +1,6 @@
 <form class="market-filter compact-filter" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search and filter reports">
   <div class="compact-filter-row">
-    <div class="report-search">{{ icon('search') }}<label class="sr-only" for="browse-q">Search reports</label><input id="browse-q" name="q" value="{{ filters.q }}" type="search" maxlength="120" placeholder="Item or campus place" list="item-suggestions"><button type="submit" class="button button-primary">Search</button></div>
+    <div class="report-search">{{ icon('search') }}<label class="sr-only" for="browse-q">Search reports</label><input id="browse-q" name="q" aria-keyshortcuts="/" value="{{ filters.q }}" type="search" maxlength="120" placeholder="Item or campus place" list="item-suggestions"><button type="submit" class="button button-primary">Search</button></div>
     <label class="inline-select">{{ icon('pin',18) }}<span class="sr-only">Location</span><select name="location"><option value="">All locations</option>{% for value in locations %}<option value="{{ value }}" {% if filters.location==value %}selected{% endif %}>{{ value if value!='Other' else 'Other / unsure' }}</option>{% endfor %}</select></label>
     <details class="extra-filters" {% if date_error %}open{% endif %}>
       <summary>{{ icon('sliders',18) }} Filters{% if advanced_count %} <span class="filter-count">{{ advanced_count }}</span>{% endif %}</summary>

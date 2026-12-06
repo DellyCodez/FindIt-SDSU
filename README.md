@@ -42,6 +42,19 @@ $env:FINDIT_DEMO = "1"
 python run.py
 ```
 
+## Inside the database
+
+Open [/database](http://127.0.0.1:5000/database) (footer link **Inside the database**) for a live tour of the SQLite design:
+
+- An ER diagram drawn from the running schema. Hover or tab to a table to trace its links.
+- Six real queries with their results, timings and query plans: joins, aggregates, a self-join, a view, a correlated subquery and FTS5 search.
+- Four invalid writes refused by triggers, CHECK and foreign keys, and a transaction that rolls back.
+- A reference for every table, column and key.
+
+The demonstrations run on an in-memory copy, so the page never changes real records.
+
+The site follows the device's light or dark setting. The moon or sun button in the header overrides it. Press <kbd>/</kbd> on any page with a search box to jump to it.
+
 ## Tests and project notes
 
 ```sh
@@ -49,4 +62,4 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-[Screenshots](docs/screenshots/editorial/) · [Database notes](docs/database.md) · [Team contributions](docs/phase2-contributions.md)
+[Screenshots](docs/screenshots/editorial/) · [Database notes](docs/database.md) · [Design notes](docs/DESIGN.md) · [Team contributions and AI assistance](docs/phase2-contributions.md)

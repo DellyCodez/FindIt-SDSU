@@ -255,3 +255,84 @@ if (moreFilters) {
     }
   });
 }
+
+// Theme toggle: explicit choice is remembered; otherwise the OS setting wins.
+const themeToggle = document.querySelector('[data-theme-toggle]');
+if (themeToggle) {
+  const root = document.documentElement;
+  const systemDark = matchMedia('(prefers-color-scheme: dark)');
+  const current = () => root.dataset.theme || (systemDark.matches ? 'dark' : 'light');
+  const label = () => {
+    const next = current() === 'dark' ? 'light' : 'dark';
+    themeToggle.setAttribute('aria-label', `Switch to ${next} theme`);
+  };
+  themeToggle.addEventListener('click', () => {
+    const next = current() === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try { localStorage.setItem('findit-theme', next); } catch (error) { /* private mode: choice lasts for this page */ }
+    label();
+  });
+  systemDark.addEventListener('change', label);
+  label();
+}
+
+// Press "/" anywhere to jump to the search box, like most search-first tools.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+  const target = event.target;
+  if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
+  const search = document.querySelector('input[type="search"], input[name="q"]');
+  if (!search) return;
+  event.preventDefault();
+  search.focus();
+  search.select();
+});
+
+// Query explorer on the database page: accessible tabs (arrow keys move between questions).
+const explorer = document.querySelector('[data-query-explorer]');
+if (explorer) {
+  const tabs = [...explorer.querySelectorAll('[role="tab"]')];
+  const select = (tab, focus) => {
+    for (const other of tabs) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', String(selected));
+      other.tabIndex = selected ? 0 : -1;
+      document.getElementById(other.getAttribute('aria-controls')).hidden = !selected;
+    }
+    if (focus) tab.focus();
+  };
+  explorer.classList.add('is-enhanced');
+  select(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0], false);
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => select(tab, false));
+    tab.addEventListener('keydown', (event) => {
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+      if (step) { event.preventDefault(); select(tabs[(index + step + tabs.length) % tabs.length], true); }
+      if (event.key === 'Home') { event.preventDefault(); select(tabs[0], true); }
+      if (event.key === 'End') { event.preventDefault(); select(tabs[tabs.length - 1], true); }
+    });
+  });
+}
+
+// ER diagram: hovering or focusing a table dims everything it is not linked to.
+(() => {
+  const diagram = document.querySelector('[data-er]');
+  if (!diagram) return;
+  const tables = [...diagram.querySelectorAll('.er-table')];
+  const edges = [...diagram.querySelectorAll('.er-edge')];
+  const trace = (name) => {
+    diagram.classList.toggle('is-focus', Boolean(name));
+    tables.forEach((table) => {
+      const linked = Boolean(name) && (table.dataset.table === name || table.dataset.links.split(' ').includes(name));
+      table.classList.toggle('is-active', linked);
+      table.toggleAttribute('data-current', table.dataset.table === name);
+    });
+    edges.forEach((edge) => edge.classList.toggle('is-active', Boolean(name) && (edge.dataset.from === name || edge.dataset.to === name)));
+  };
+  tables.forEach((table) => {
+    table.addEventListener('pointerenter', () => trace(table.dataset.table));
+    table.addEventListener('focus', () => trace(table.dataset.table));
+    table.addEventListener('pointerleave', () => trace(null));
+    table.addEventListener('blur', () => trace(null));
+  });
+})();

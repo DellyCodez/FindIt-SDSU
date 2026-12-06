@@ -8,7 +8,7 @@
     <p>Search the SDSU lost-and-found board for what you left behind, or post an item you picked up.</p>
     <form class="report-search arrival-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search reports">
       {{ icon('search',22) }}<label class="sr-only" for="hero-q">What did you lose?</label>
-      <input id="hero-q" name="q" type="search" maxlength="120" placeholder="Earbuds or Library" list="item-suggestions">
+      <input id="hero-q" name="q" type="search" aria-keyshortcuts="/" maxlength="120" placeholder="Earbuds or Library" list="item-suggestions">
       <button class="button button-primary" type="submit">Search {{ icon('arrow',16) }}</button>
     </form>
     {% include '_search_suggestions.html' %}
