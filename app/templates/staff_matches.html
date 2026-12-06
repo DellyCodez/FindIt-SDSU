@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
-{% block title %}Potential matches | FindIt SDSU staff{% endblock %}
+{% block title %}Possible matches | FindIt SDSU staff{% endblock %}
 {% block content %}<div class="container work-layout">{% include '_staff_nav.html' %}<div class="work-content">
-<header class="work-heading"><div><h1>Potential matches</h1><p>Compare plausible links for the most recent open lost reports. A match is a lead, never a decision about who owns an item.</p></div></header>
+<header class="work-heading"><div><h1>Possible matches</h1><p>Lost reports that might go with a found item. A match is only a hint. It never decides who owns something.</p></div></header>
 {% for report, match in matches %}<article class="work-row"><div><p class="record-meta">Lost #{{ report.id }} · {{ report.title }}</p><h2>{{ match.item.title }} <span class="record-meta">Found #{{ match.item.id }}</span></h2><p>{{ match.reasons[:3]|join(' · ') }}</p>{% if fits.get(match.item.id, 0) > 1 %}<p class="badge-note">Ambiguous: this found item fits {{ fits[match.item.id] }} lost reports. Ownership needs proof, not a score.</p>{% endif %}</div><a class="button button-outline button-small" href="{{ url_for('compare_reports',left_id=report.id,right_id=match.item.id) }}">Compare reports</a></article>
 {% else %}<div class="empty-state"><h2>No possible matches in this view</h2><p>New reports and updated details can produce new suggestions.</p></div>{% endfor %}
 {% include '_pagination.html' %}</div></div>{% endblock %}

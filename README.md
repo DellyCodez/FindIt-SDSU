@@ -106,4 +106,4 @@ The same tests run on GitHub Actions on every push.
 - The 3D objects floating on the home page were rendered in Blender.
 - The database design, queries and integrity rules are explained in the technical report.
 
-[Screenshots](docs/screenshots/editorial/) · [Database notes](docs/database.md) · [Design notes](docs/DESIGN.md) · [Who did what, and how we used AI](docs/phase2-contributions.md)
+[Screenshots](docs/screenshots/editorial/) · [AirPods walkthrough screenshots](docs/screenshots/ownership/) · [Database notes](docs/database.md) · [Design notes](docs/DESIGN.md) · [Who did what, and how we used AI](docs/phase2-contributions.md)
