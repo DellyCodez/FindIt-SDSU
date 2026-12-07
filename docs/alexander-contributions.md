@@ -48,4 +48,4 @@ Each of us is turning in our own ER diagram, test evidence and presentation piec
 
 ## AI assistance
 
-I used AI assistants for parts of the code, design and tests. My role was to decide the requirements, integrate and check the work, manage GitHub and deploy the app.
+I used AI tools to help with development, design and testing. I directed the requirements, integrated and checked the work, and handled deployment.

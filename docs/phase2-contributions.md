@@ -8,8 +8,8 @@
 
 These roles and links show the work recorded in Git. They do not assign every line of code to a particular person.
 
-## Development assistance
+## AI assistance
 
-Codex assisted with Phase 2 schema changes, search and triggers, guest claim tracking, analytics, UI changes, tests, benchmark screenshots and drafts of website content, blogs, reports and slides. Claude assisted with styling, dark mode, navigation, home page, Blender assets, ownership questions, competing claims, private evidence, disputes, handover checks, messages, claim limits, photo comparison, tests and documentation. The ownership changes are in `database/schema.sql` and `app/workspace.py`. UI ideas from 21st.dev and Magic UI were adapted into plain CSS and JavaScript. The team selected which changes to retain.
+We used AI tools to develop and refine our ideas and help with code, design, testing and documentation. We selected and reviewed the changes. Our individual contributions are listed above.
 
-Each member should verify their own contribution and record how they reviewed, corrected or extended assisted work before submitting.
+Each member should confirm their own contributions and review before submission.
