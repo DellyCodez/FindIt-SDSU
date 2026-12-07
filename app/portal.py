@@ -26,7 +26,7 @@ STAFF_ENDPOINTS = {
 }
 SEARCH_FIELDS = ("q", "kind", "category", "location", "status", "from", "to", "brand", "color")
 MEMBER_PANELS = {
-    "overview": "Overview", "reports": "My reports", "matches": "Potential matches", "claims": "My claims",
+    "overview": "Overview", "reports": "My reports", "matches": "Possible matches", "claims": "My claims",
     "saved": "Saved items", "notifications": "Notifications", "settings": "Settings",
 }
 

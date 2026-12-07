@@ -2,9 +2,11 @@
   "rows": 12000,
   "repeats": 40,
   "sqlite": "3.49.1",
+  "python": "3.12.10",
+  "machine": "Windows AMD64",
   "search": {
-    "before_ms": 11.0495,
-    "after_ms": 0.2105,
+    "before_ms": 10.8664,
+    "after_ms": 0.1129,
     "result_count": 13,
     "before_plan": [
       "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
@@ -17,8 +19,8 @@
     ]
   },
   "browse": {
-    "before_ms": 0.0852,
-    "after_ms": 0.0719,
+    "before_ms": 0.0878,
+    "after_ms": 0.0728,
     "result_count": 13,
     "before_plan": [
       "SEARCH i USING INDEX idx_items_visibility_date (visibility=? AND report_date>?)"
@@ -26,5 +28,283 @@
     "after_plan": [
       "SEARCH i USING COVERING INDEX idx_items_browse_kind_status_date (visibility=? AND kind=? AND status=? AND report_date>?)"
     ]
+  },
+  "sizes": {
+    "3000": {
+      "rows": 3000,
+      "claims": 19,
+      "search": {
+        "before_ms": 4.428,
+        "after_ms": 0.1153,
+        "result_count": 4,
+        "before_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "after_plan": [
+          "SCAN report_search VIRTUAL TABLE INDEX 0:M9",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      "browse": {
+        "before_ms": 0.0928,
+        "after_ms": 0.0756,
+        "result_count": 13,
+        "before_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=? AND report_date>?)"
+        ],
+        "after_plan": [
+          "SEARCH i USING COVERING INDEX idx_items_browse_kind_status_date (visibility=? AND kind=? AND status=? AND report_date>?)"
+        ]
+      },
+      "match_candidates": {
+        "before_ms": 0.2299,
+        "after_ms": 0.0799,
+        "result_count": 6,
+        "before_plan": [
+          "SCAN i",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "after_plan": [
+          "SEARCH i USING INDEX idx_items_match_candidates (kind=? AND status=? AND category_id=? AND report_date>? AND report_date<?)"
+        ]
+      },
+      "status_page": {
+        "before_ms": 0.5003,
+        "after_ms": 0.1374,
+        "result_count": 24,
+        "before_plan": [
+          "SCAN i",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 4",
+          "SEARCH c USING COVERING INDEX idx_claims_item_stage (item_id=? AND stage=?)",
+          "CORRELATED SCALAR SUBQUERY 5",
+          "SEARCH c USING COVERING INDEX idx_claims_lost_item (lost_item_id=? AND stage=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "after_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 4",
+          "SEARCH c USING COVERING INDEX idx_claims_item_stage (item_id=? AND stage=?)",
+          "CORRELATED SCALAR SUBQUERY 5",
+          "SEARCH c USING COVERING INDEX idx_claims_lost_item (lost_item_id=? AND stage=?)"
+        ]
+      },
+      "staff_queue": {
+        "before_ms": 0.0888,
+        "after_ms": 0.0884,
+        "result_count": 19,
+        "before_plan": [
+          "SCAN cl",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "after_plan": [
+          "SCAN cl",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      "integrity": {
+        "integrity_check": "ok",
+        "foreign_key_violations": 0,
+        "fts_integrity_check": "ok",
+        "fts_rows_match_items": true
+      }
+    },
+    "12000": {
+      "rows": 12000,
+      "claims": 76,
+      "search": {
+        "before_ms": 10.8664,
+        "after_ms": 0.1129,
+        "result_count": 13,
+        "before_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "after_plan": [
+          "SCAN report_search VIRTUAL TABLE INDEX 0:M9",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      "browse": {
+        "before_ms": 0.0878,
+        "after_ms": 0.0728,
+        "result_count": 13,
+        "before_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=? AND report_date>?)"
+        ],
+        "after_plan": [
+          "SEARCH i USING COVERING INDEX idx_items_browse_kind_status_date (visibility=? AND kind=? AND status=? AND report_date>?)"
+        ]
+      },
+      "match_candidates": {
+        "before_ms": 0.6576,
+        "after_ms": 0.0878,
+        "result_count": 19,
+        "before_plan": [
+          "SCAN i",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "after_plan": [
+          "SEARCH i USING INDEX idx_items_match_candidates (kind=? AND status=? AND category_id=? AND report_date>? AND report_date<?)"
+        ]
+      },
+      "status_page": {
+        "before_ms": 1.5005,
+        "after_ms": 0.1349,
+        "result_count": 24,
+        "before_plan": [
+          "SCAN i",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 4",
+          "SEARCH c USING COVERING INDEX idx_claims_item_stage (item_id=? AND stage=?)",
+          "CORRELATED SCALAR SUBQUERY 5",
+          "SEARCH c USING COVERING INDEX idx_claims_lost_item (lost_item_id=? AND stage=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "after_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 4",
+          "SEARCH c USING COVERING INDEX idx_claims_item_stage (item_id=? AND stage=?)",
+          "CORRELATED SCALAR SUBQUERY 5",
+          "SEARCH c USING COVERING INDEX idx_claims_lost_item (lost_item_id=? AND stage=?)"
+        ]
+      },
+      "staff_queue": {
+        "before_ms": 0.0878,
+        "after_ms": 0.0871,
+        "result_count": 25,
+        "before_plan": [
+          "SCAN cl",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "after_plan": [
+          "SCAN cl",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      "integrity": {
+        "integrity_check": "ok",
+        "foreign_key_violations": 0,
+        "fts_integrity_check": "ok",
+        "fts_rows_match_items": true
+      }
+    },
+    "48000": {
+      "rows": 48000,
+      "claims": 302,
+      "search": {
+        "before_ms": 12.6122,
+        "after_ms": 0.1413,
+        "result_count": 13,
+        "before_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "after_plan": [
+          "SCAN report_search VIRTUAL TABLE INDEX 0:M9",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      "browse": {
+        "before_ms": 0.0986,
+        "after_ms": 0.0757,
+        "result_count": 13,
+        "before_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=? AND report_date>?)"
+        ],
+        "after_plan": [
+          "SEARCH i USING COVERING INDEX idx_items_browse_kind_status_date (visibility=? AND kind=? AND status=? AND report_date>?)"
+        ]
+      },
+      "match_candidates": {
+        "before_ms": 7.0571,
+        "after_ms": 0.1436,
+        "result_count": 68,
+        "before_plan": [
+          "SCAN i",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "after_plan": [
+          "SEARCH i USING INDEX idx_items_match_candidates (kind=? AND status=? AND category_id=? AND report_date>? AND report_date<?)"
+        ]
+      },
+      "status_page": {
+        "before_ms": 12.0651,
+        "after_ms": 0.3263,
+        "result_count": 24,
+        "before_plan": [
+          "SCAN i",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 4",
+          "SEARCH c USING COVERING INDEX idx_claims_item_stage (item_id=? AND stage=?)",
+          "CORRELATED SCALAR SUBQUERY 5",
+          "SCAN c USING COVERING INDEX idx_claims_lost_item",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "after_plan": [
+          "SEARCH i USING INDEX idx_items_visibility_date (visibility=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH c USING INTEGER PRIMARY KEY (rowid=?)",
+          "SEARCH l USING INTEGER PRIMARY KEY (rowid=?)",
+          "CORRELATED SCALAR SUBQUERY 4",
+          "SEARCH c USING COVERING INDEX idx_claims_item_stage (item_id=? AND stage=?)",
+          "CORRELATED SCALAR SUBQUERY 5",
+          "SCAN c USING COVERING INDEX idx_claims_lost_item"
+        ]
+      },
+      "staff_queue": {
+        "before_ms": 0.0959,
+        "after_ms": 0.0932,
+        "result_count": 25,
+        "before_plan": [
+          "SCAN cl",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)"
+        ],
+        "after_plan": [
+          "SCAN cl",
+          "SEARCH i USING INTEGER PRIMARY KEY (rowid=?)"
+        ]
+      },
+      "integrity": {
+        "integrity_check": "ok",
+        "foreign_key_violations": 0,
+        "fts_integrity_check": "ok",
+        "fts_rows_match_items": true
+      }
+    }
   }
 }

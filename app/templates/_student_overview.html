@@ -14,10 +14,10 @@
         <div class="record-summary"><p class="record-meta">{{ item.kind }} · {{ item.location }}</p><h3>{% if item.visibility=='Visible' %}<a href="{{ url_for('item_detail',item_id=item.id) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h3></div>
         <span class="stage stage-{{ item.recovery_status|lower|replace(' ','-') }}">{{ item.recovery_status if item.visibility=='Visible' else 'Hidden' }}</span>
       </article>
-      {% else %}<p class="workspace-empty">No active reports. Post what you lost or found to see potential matches here.</p><a class="button button-outline button-small" href="{{ url_for('new_item') }}">Start a report</a>{% endfor %}
+      {% else %}<p class="workspace-empty">No active reports. Post what you lost or found to see possible matches here.</p><a class="button button-outline button-small" href="{{ url_for('new_item') }}">Start a report</a>{% endfor %}
     </section>
     <section class="workspace-section matches-panel">
-      <div class="panel-heading"><h2>Potential matches</h2><a class="text-link" href="{{ url_for('member_home',panel='matches') }}">All matches {{ icon('arrow',15) }}</a></div>
+      <div class="panel-heading"><h2>Possible matches</h2><a class="text-link" href="{{ url_for('member_home',panel='matches') }}">All matches {{ icon('arrow',15) }}</a></div>
       {% for report,match in matches[:3] %}
       <article class="workspace-record">
         <div class="record-image">{{ item_image(match.item) }}</div>

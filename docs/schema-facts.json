@@ -1,0 +1,67 @@
+{
+  "schema_version": 13,
+  "sqlite": "3.49.1",
+  "tables": 26,
+  "table_names": [
+    "accounts",
+    "categories",
+    "claim_answers",
+    "claim_events",
+    "claim_evidence",
+    "claim_messages",
+    "claim_photos",
+    "claim_reads",
+    "claim_receipts",
+    "claim_verifications",
+    "claims",
+    "inventory",
+    "inventory_events",
+    "item_checks",
+    "item_photos",
+    "items",
+    "locations",
+    "moderation_events",
+    "notifications",
+    "ownership_disputes",
+    "recoveries",
+    "report_deduplication",
+    "saved_items",
+    "saved_searches",
+    "submission_attempts",
+    "users"
+  ],
+  "fts5_tables": [
+    "report_search"
+  ],
+  "views": [
+    "report_2_status",
+    "report_dimensions",
+    "report_search_content"
+  ],
+  "foreign_keys": 45,
+  "check_constraints": 72,
+  "indexes": 26,
+  "partial_unique_indexes": [
+    "one_active_claim_per_account",
+    "one_open_dispute",
+    "one_reserved_claim",
+    "one_reserved_lost_report"
+  ],
+  "triggers": 45,
+  "guard_triggers": 34,
+  "sync_triggers": 11,
+  "migrations": [
+    "002_match_candidates.sql",
+    "003_item_photos.sql",
+    "004_item_attributes.sql",
+    "005_private_report_contact.sql",
+    "006_distinguishing_features.sql",
+    "007_submission_attempts.sql",
+    "008_report_visibility.sql",
+    "009_phase_two.sql",
+    "010_recovery_workspace.sql",
+    "011_owner_verification.sql",
+    "012_ownership_review.sql",
+    "013_final_integration.sql"
+  ]
+}

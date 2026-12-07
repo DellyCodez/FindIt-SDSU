@@ -11,7 +11,7 @@ from database.matching_evaluation import run
 def test_final_matching_beats_or_equals_both_older_approaches_on_the_labeled_set():
     results = run()["results"]
     final, alexander, andy, listing = (results[name] for name in ("final", "alexander", "andy_alerts", "andy_listing"))
-    # Measured values, recorded in docs/matching.md. A change that lowers them should be a decision.
+    # Measured values, recorded in docs/database-evaluation.md. A change that lowers them should be a decision.
     assert final["recall_at_3"] == 1.0 and final["top1_exact"] == 1.0
     assert final["wrong_suggestions"] == 0 and final["suggestions_for_lost_reports_with_no_match"] == 0
     for older in (alexander, andy):

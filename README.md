@@ -4,7 +4,7 @@ FindIt SDSU is our final project for CS 514 (Database Systems) at San Diego Stat
 
 Team: **Alexander Hills**, **Andy Thai** and **Samuel Shadi**. This is a student project, not an official SDSU service.
 
-Built with Flask and SQLite (with FTS5 for search).
+Built with Flask and SQLite (with FTS5 for search). The final version is on the `final-phase` branch: Alexander's `phase-2-polish` work with Andy's `test/database-tests` branch merged in.
 
 ![FindIt SDSU homepage](docs/screenshots/editorial/home-1440.webp)
 
@@ -33,7 +33,7 @@ We made a demo database with 54 fake reports and photos so there's something to 
 python -m tools.demo_overhaul --database instance/demo.sqlite3
 ```
 
-That prints the demo logins and a password. If you already have a demo database, pick a new filename.
+That prints the demo logins and a password. To start over, run it again with `--replace`. That only works on a file the demo tool made, so it can't wipe a real database.
 
 Run the site against it:
 
@@ -61,6 +61,7 @@ After Phase 1 our TA asked: what happens if two people lose the exact same AirPo
 - For phones and earbuds, staff can ask the person to prove it at the desk, like playing a sound from Find My on their own phone. We never ask for passwords.
 - Approving a claim only reserves the item. It counts as returned once staff actually hand it over.
 - One account can't have more than three open claims in the same category, so nobody can claim every pair of black earbuds.
+- If two people really can't be told apart, staff mark the item **disputed**. The database then refuses to release it to anyone until staff settle it.
 
 The demo has a few of these cases set up:
 
@@ -78,6 +79,12 @@ The demo has a few of these cases set up:
 5. Open the **White AirPods Pro** claim to see the answers, the photo comparison and the in-person check.
 6. Under **Ready for pickup**, hand over the **Burgundy cap**.
 
+## The database
+
+Schema version 13 has 26 tables, 45 foreign keys, 45 triggers, 26 indexes and 3 views (counted by `python -m tools.schema_facts`). Open **Inside the database** in the footer to see the live ER diagram, real queries with their query plans, and the database refusing bad writes on a throwaway copy.
+
+Setting up never deletes anything. `python -m app.init_db` creates a new database, or backs up an older FindIt one and upgrades it in one transaction. If anything fails it rolls back. It refuses files it doesn't recognise. More in [docs/database.md](docs/database.md).
+
 ## How the code is laid out
 
 | Folder | What's in it |
@@ -85,8 +92,8 @@ The demo has a few of these cases set up:
 | `app/` | The Flask app. `__init__.py` and `portal.py` have the routes, `storage.py` and `workspace.py` talk to the database, `matching.py` and `search.py` do matching and search. |
 | `app/templates/` | Jinja pages. Files starting with `_` are pieces shared between pages. |
 | `app/static/` | CSS, JavaScript, fonts and images. All the colors live in `tokens.css`. |
-| `app/test_*.py` | Our tests (pytest). |
-| `database/` | `schema.sql`, the numbered migrations, and our benchmark script. |
+| `tests/` | Our tests (pytest), including database, migration, concurrency and browser tests. |
+| `database/` | `schema.sql`, the numbered migrations (002 to 013), the benchmark and the matching evaluation. |
 | `tools/` | Scripts for the demo data, staff accounts, screenshots and the slides. |
 | `deployment/` | Setup for PythonAnywhere. |
 | `docs/` | Our notes, screenshots and the contributions page. |
@@ -98,7 +105,9 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-The same tests run on GitHub Actions on every push.
+The browser tests need Chromium for Playwright (`python -m playwright install chromium`) and skip themselves without it. GitHub Actions runs the app and database tests and the browser tests in separate jobs on every push.
+
+Benchmarks and the matching comparison: `python -m database.benchmark_phase2` and `python -m database.matching_evaluation`. Results and what they mean are in [docs/database-evaluation.md](docs/database-evaluation.md).
 
 ## Other stuff
 
@@ -106,4 +115,4 @@ The same tests run on GitHub Actions on every push.
 - The 3D objects floating on the home page were rendered in Blender.
 - The database design, queries and integrity rules are explained in the technical report.
 
-[Screenshots](docs/screenshots/editorial/) · [AirPods walkthrough screenshots](docs/screenshots/ownership/) · [Database notes](docs/database.md) · [Design notes](docs/DESIGN.md) · [Who did what, and how we used AI](docs/phase2-contributions.md)
+[Screenshots](docs/screenshots/editorial/) · [AirPods walkthrough screenshots](docs/screenshots/ownership/) · [Database notes](docs/database.md) · [Evaluation](docs/database-evaluation.md) · [ER diagram](docs/er-diagram.svg) · [Design notes](docs/DESIGN.md) · [Who did what, and how we used AI](docs/phase2-contributions.md)

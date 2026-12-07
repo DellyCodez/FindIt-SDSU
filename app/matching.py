@@ -76,7 +76,7 @@ def days_apart(when, other):
     return abs((when - date.fromisoformat(other["report_date"])).days)
 
 
-# Score thresholds, chosen with database/matching_evaluation.py (see docs/matching.md).
+# Score thresholds, chosen with database/matching_evaluation.py (see docs/database-evaluation.md).
 SHOW_AT = 45   # item pages, the post-report dialog and the compare page
 ALERT_AT = 55  # workspace alerts and the staff "Possible matches" queue
 

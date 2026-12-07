@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1230 1422" width="1230" height="1422" font-family="Arial, sans-serif">
+<title>FindIt SDSU schema version 13: 26 tables, 45 foreign keys</title>
+<defs><marker id="many" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path d="M2 7 13 1M2 7 13 13M2 7h11" fill="none" stroke="#6b6460" stroke-width="1.3"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 58.5 1004.0 58.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 311.0 C939.1 311.0 950.9 79.5 1004.0 79.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C576.1 779.5 653.9 1058.5 1004.0 1058.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 1037.5 1004.0 1037.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 725.5 1004.0 725.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C576.1 779.5 653.9 1183.5 1004.0 1183.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 1162.5 1004.0 1162.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 850.5 1004.0 850.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C576.1 779.5 653.9 1287.5 1004.0 1287.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 1266.5 1004.0 1266.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 933.5 1004.0 933.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C576.1 779.5 653.9 1391.5 1004.0 1391.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 1370.5 1004.0 1370.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C427.6 779.5 472.4 631.5 674.0 631.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 589.5 674.0 589.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 652.5 674.0 652.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M226.0 696.5 C427.6 696.5 472.4 610.5 674.0 610.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C427.6 779.5 472.4 485.5 674.0 485.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 443.5 674.0 443.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 530.5 C427.6 530.5 472.4 464.5 674.0 464.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C576.1 779.5 653.9 204.5 1004.0 204.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M886.0 415.0 C939.1 415.0 950.9 183.5 1004.0 183.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 530.5 C576.1 530.5 653.9 225.5 1004.0 225.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 360.5 674.0 360.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 756.5 674.0 756.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C279.1 779.5 290.9 715.0 344.0 715.0" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M226.0 613.5 C279.1 613.5 290.9 673.0 344.0 673.0" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 530.5 C279.1 530.5 290.9 694.0 344.0 694.0" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 696.5 C279.1 696.5 290.9 652.0 344.0 652.0" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 350.5 1004.0 350.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C757.6 602.5 802.4 329.5 1004.0 329.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C576.1 779.5 653.9 454.5 1004.0 454.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 517.5 1004.0 517.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C757.6 602.5 802.4 475.5 1004.0 475.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C757.6 602.5 802.4 496.5 1004.0 496.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C427.6 779.5 472.4 1089.5 674.0 1089.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C427.6 779.5 472.4 1110.5 674.0 1110.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 1068.5 674.0 1068.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C576.1 779.5 653.9 642.5 1004.0 642.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M886.0 540.0 C939.1 540.0 950.9 621.5 1004.0 621.5" fill="none" stroke="#9a928d" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C757.6 602.5 802.4 600.5 1004.0 600.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 860.5 674.0 860.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C427.6 779.5 472.4 943.5 674.0 943.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M556.0 602.5 C609.1 602.5 620.9 964.5 674.0 964.5" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<path d="M226.0 779.5 C279.1 779.5 290.9 819.0 344.0 819.0" fill="none" stroke="#9a928d" stroke-width="1.2" marker-end="url(#many)"/>
+<g transform="translate(14.0 514.5)">
+<rect width="212" height="61" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">locations</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+</g>
+<g transform="translate(14.0 597.5)">
+<rect width="212" height="61" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">categories</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+</g>
+<g transform="translate(14.0 680.5)">
+<rect width="212" height="61" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">users</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+</g>
+<g transform="translate(14.0 763.5)">
+<rect width="212" height="61" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">accounts</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+</g>
+<g transform="translate(14.0 846.5)">
+<rect width="212" height="61" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">submission_attempts</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+</g>
+<g transform="translate(344.0 586.5)">
+<rect width="212" height="145" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">items</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">reporter_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">category_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="111.5" font-size="12" fill="#2b2624">location_id</text><text x="200" y="111.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="132.5" font-size="12" fill="#2b2624">account_id</text><text x="200" y="132.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(344.0 753.5)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">saved_searches</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">account_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(674.0 295.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">item_checks</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(674.0 399.0)">
+<rect width="212" height="103" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">inventory</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">location_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">received_by</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(674.0 524.0)">
+<rect width="212" height="145" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claims</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">claimant_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="111.5" font-size="12" fill="#2b2624">account_id</text><text x="200" y="111.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="132.5" font-size="12" fill="#2b2624">lost_item_id</text><text x="200" y="132.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(674.0 691.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">item_photos</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(674.0 795.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">report_deduplication</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">digest</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(674.0 899.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">saved_items</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">account_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+</g>
+<g transform="translate(674.0 1003.0)">
+<rect width="212" height="124" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">ownership_disputes</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">opened_by</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="111.5" font-size="12" fill="#2b2624">resolved_by</text><text x="200" y="111.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 14.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_answers</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">check_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+</g>
+<g transform="translate(1004.0 118.0)">
+<rect width="212" height="124" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">inventory_events</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">actor_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="111.5" font-size="12" fill="#2b2624">location_id</text><text x="200" y="111.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 264.0)">
+<rect width="212" height="103" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">moderation_events</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 389.0)">
+<rect width="212" height="145" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">notifications</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">account_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="111.5" font-size="12" fill="#2b2624">related_item_id</text><text x="200" y="111.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="132.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="132.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 556.0)">
+<rect width="212" height="103" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">recoveries</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">item_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">actor_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 681.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_evidence</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">kind</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+</g>
+<g transform="translate(1004.0 785.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_photos</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 889.0)">
+<rect width="212" height="61" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_receipts</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+</g>
+<g transform="translate(1004.0 972.0)">
+<rect width="212" height="103" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_events</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">actor_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 1097.0)">
+<rect width="212" height="103" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_messages</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+<text x="12" y="90.5" font-size="12" fill="#2b2624">author_id</text><text x="200" y="90.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+<g transform="translate(1004.0 1222.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_reads</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">account_id</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+</g>
+<g transform="translate(1004.0 1326.0)">
+<rect width="212" height="82" rx="8" fill="#ffffff" stroke="#c9c1bc"/><path d="M0 8a8 8 0 0 1 8-8h196a8 8 0 0 1 8 8v24H0z" fill="#a6192e"/>
+<text x="12" y="21" fill="#ffffff" font-size="13" font-weight="700">claim_verifications</text>
+<text x="12" y="48.5" font-size="12" fill="#2b2624">claim_id</text><text x="200" y="48.5" font-size="11" text-anchor="end" fill="#6b6460">PK FK</text>
+<text x="12" y="69.5" font-size="12" fill="#2b2624">arranged_by</text><text x="200" y="69.5" font-size="11" text-anchor="end" fill="#6b6460">FK</text>
+</g>
+</svg>
