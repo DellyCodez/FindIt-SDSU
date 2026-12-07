@@ -55,7 +55,8 @@ def create_app(store=None):
     if public and not secret_key:
         raise RuntimeError("Public mode requires SECRET_KEY")
     app.secret_key = secret_key or secrets.token_hex(32)
-    app.config.update(DEMO_MODE=demo_mode, PRESENTER_AUTH_ENABLED=bool(password_hash),
+    app.config.update(DEMO_MODE=demo_mode, DATABASE_TOUR_ENABLED=not public,
+                      PRESENTER_AUTH_ENABLED=bool(password_hash),
                       PRESENTER_PASSWORD_HASH=password_hash,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=public,
@@ -277,7 +278,9 @@ def create_app(store=None):
 
     @app.get("/database")
     def database_showcase():
-        """Read-only tour of the live schema. Demonstrations run on an in-memory copy."""
+        """Local-only schema tour. Demonstrations run on an in-memory copy."""
+        if not app.config["DATABASE_TOUR_ENABLED"]:
+            abort(404)
         path = getattr(store(), "path", None)
         if path is None:
             abort(404)

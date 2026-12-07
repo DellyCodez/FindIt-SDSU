@@ -61,7 +61,7 @@
   <nav class="footer-links" aria-label="Footer">
     <a href="{{ url_for('items') }}">Browse items</a><a href="{{ url_for('campus_locations') }}">Campus directory</a>
     <a href="{{ url_for('track_claim') }}">Track with a code</a><a href="{{ url_for('about') }}">About</a>
-    <a href="{{ url_for('resources') }}">Project documents</a><a href="{{ url_for('database_showcase') }}">Inside the database</a>
+    <a href="{{ url_for('resources') }}">Project documents</a>{% if config.DATABASE_TOUR_ENABLED %}<a href="{{ url_for('database_showcase') }}">Inside the database</a>{% endif %}
     <a href="{{ url_for('blog') }}">Blog</a>
     <a href="{{ url_for('admin_dashboard') }}">Staff sign in</a>
   </nav>

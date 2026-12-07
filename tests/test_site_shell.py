@@ -26,9 +26,23 @@ def test_pages_have_no_inline_scripts_or_cdns(client, page):
     assert "cdn." not in html
 
 
-def test_database_tour_is_linked_from_every_page(client):
+def test_database_tour_is_linked_in_local_mode(client):
     assert client.get("/database").status_code == 200
     assert 'href="/database"' in client.get("/").get_data(as_text=True)
+
+
+def test_database_tour_is_unavailable_in_public_mode(tmp_path, monkeypatch):
+    monkeypatch.setenv("FINDIT_PUBLIC", "1")
+    monkeypatch.setenv("FINDIT_DEMO", "0")
+    monkeypatch.setenv("SECRET_KEY", "test-only-secret")
+    monkeypatch.setenv("FINDIT_ALLOWED_HOSTS", "localhost")
+    path = initialize_database(tmp_path / "public.sqlite3", seed_demo=False)
+    client = create_app(SQLiteStore(path)).test_client()
+    assert client.get("/database", base_url="https://localhost").status_code == 404
+    for url in ("/", "/items", "/resources"):
+        response = client.get(url, base_url="https://localhost")
+        assert response.status_code == 200
+        assert 'href="/database"' not in response.get_data(as_text=True)
 
 
 def test_favicon_request_redirects_to_the_svg_icon(client):

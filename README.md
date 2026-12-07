@@ -6,7 +6,7 @@ Team: **Alexander Hills**, **Andy Thai** and **Samuel Shadi**. This is a student
 
 Built with Flask and SQLite (with FTS5 for search). **This `main` branch is the final version**: Alexander's `phase-2-polish` work with Andy's `test/database-tests` branch merged in. The merge was done on the `final-phase` branch, which is kept for reference.
 
-The app includes campus search, a reporting form with a map, student accounts, private ownership checks, staff inventory and a database tour.
+The app includes campus search, a reporting form with a map, student accounts, private ownership checks, and staff inventory. A database tour is available when running locally.
 
 [Live site](https://finditsdsu.pythonanywhere.com/) (it runs whatever was last deployed, so it can lag behind this branch) · [Technical report](app/static/docs/phase2-technical-report.pdf) · [Database notes](docs/database.md) · [Evaluation](docs/database-evaluation.md)
 
@@ -63,7 +63,7 @@ See the [demo walkthrough](docs/phase2-demo.md) for examples and the presentatio
 
 ## The database
 
-Schema version 13 has 26 tables, 45 foreign keys, 45 triggers, 26 indexes and 3 views (counted by `python -m tools.schema_facts`). Open **Inside the database** in the footer to see the live ER diagram, real queries with their query plans, and the database refusing bad writes on a throwaway copy.
+Schema version 13 has 26 tables, 45 foreign keys, 45 triggers, 26 indexes and 3 views (counted by `python -m tools.schema_facts`). When running locally, open **Inside the database** in the footer to see the live ER diagram, real queries with their query plans, and the database refusing bad writes on a throwaway copy.
 
 The initializer does not automatically delete existing databases. `python -m app.init_db` creates a new database, or backs up an older FindIt one and upgrades it in one transaction. If anything fails it rolls back. It refuses files it doesn't recognise. More in [docs/database.md](docs/database.md).
 

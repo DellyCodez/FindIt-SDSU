@@ -25,7 +25,7 @@ To reset it after a practice run, add `--replace`. The reset is restricted to da
 4. Under **Claims > Needs a decision**, open the **Black Sierra bottle**. Two people claimed the same plain bottle: one matches 0 of 2 answers, the other 2 of 2. The site points it out; staff still decide.
 5. Open the **White AirPods Pro** claim: the answers, the photo comparison (click 2x and move over a photo) and the Find My check at the desk.
 6. Under **Ready for pickup**, open the **Burgundy cap**, pick how they proved it, tick the box and click **Confirm handover**. That writes the recovery row and returns the item in one transaction.
-7. **Inside the database** (footer). Show the live ER diagram, then **Rules the database enforces itself**: a second approval refused by `one_reserved_claim`, a disputed item that cannot be released, and the handover that rolls back halfway. Finish on the index comparison.
+7. **Inside the database** (footer, local demo only). Show the live ER diagram, then **Rules the database enforces itself**: a second approval refused by `one_reserved_claim`, a disputed item that cannot be released, and the handover that rolls back halfway. Finish on the index comparison.
 
 Step 6 completes the claim. The **Silver MacBook Air** is a second pickup you can use for another run. Step 7 never changes anything: every demonstration runs on an in-memory copy.
 
