@@ -48,4 +48,4 @@ The team's full deliverables should include the actual ER diagram, test evidence
 
 ## AI assistance
 
-AI coding assistants supported implementation, visual design iteration, and automated test drafting. Alexander directed the requirements and integration, checked the results, managed the GitHub workflow, and performed deployment. This record does **not** claim every code line was manually authored without AI assistance.
+I used AI tools to help with development, design and testing. I directed the requirements, integrated and checked the work, and handled deployment.
