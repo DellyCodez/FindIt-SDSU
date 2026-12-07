@@ -1,6 +1,6 @@
 # CS 514 Phase 2 submission
 
-Source: the professor's six-page *Final Database Product Project* PDF, especially pages 2–3 and 5–6. The expanded redesign, analytics, tracking, benchmark, report outline, and slide count come from the project implementation brief.
+Based on the course project instructions (pages 2–3 and 5–6) and our implementation plan.
 
 ## Final project webpage and individual evaluation
 
@@ -24,6 +24,6 @@ The confidential evaluation uses five equally weighted, 1–10 ratings for parti
 
 ## Before submission
 
-- Each member should personalize and approve their blog entry, verify the contribution summary in `docs/phase2-contributions.md`, and record their own AI-assisted edits or extensions.
+- Each member should check their blog entry and the contribution record, including their own review and changes, before submitting.
 - Rehearse the demonstration and agree on the handoffs. Confirm that the final public link opens the Phase 2 site and that its downloads work.
 - Submit the site URL as directed in Canvas. Submit peer evaluations individually and complete the separate discussion requirements.

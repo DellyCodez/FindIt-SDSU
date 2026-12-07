@@ -15,7 +15,7 @@ Make a fresh demo database. It is all fake data, and the command prints the demo
 python -m tools.demo_overhaul --database instance/final-demo.sqlite3
 ```
 
-To reset it after a practice run, add `--replace`. That only works on a file the demo tool made (every address in it ends in `@example.test`), so it can never wipe the real database. Then run the site against it (the README has the commands), sign out, and practice locally even if the live site is working.
+To reset it after a practice run, add `--replace`. The reset is restricted to databases recognized as demo data; do not use it on a real database. Then run the site against it (the README has the commands), sign out, and practice locally even if the live site is working.
 
 ## Live demo (about 2 minutes)
 
@@ -27,6 +27,6 @@ To reset it after a practice run, add `--replace`. That only works on a file the
 6. Under **Ready for pickup**, open the **Burgundy cap**, pick how they proved it, tick the box and click **Confirm handover**. That writes the recovery row and returns the item in one transaction.
 7. **Inside the database** (footer). Show the live ER diagram, then **Rules the database enforces itself**: a second approval refused by `one_reserved_claim`, a disputed item that cannot be released, and the handover that rolls back halfway. Finish on the index comparison.
 
-Step 6 really closes that claim. The **Silver MacBook Air** is a second pickup you can use for another run. Step 7 never changes anything: every demonstration runs on an in-memory copy.
+Step 6 completes the claim. The **Silver MacBook Air** is a second pickup you can use for another run. Step 7 never changes anything: every demonstration runs on an in-memory copy.
 
 If the browser or Wi-Fi breaks, use the screenshots in the slides and the technical PDF and say which steps you're showing from pictures.

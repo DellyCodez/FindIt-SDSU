@@ -48,4 +48,4 @@ Each of us is turning in our own ER diagram, test evidence and presentation piec
 
 ## AI assistance
 
-I used AI coding assistants for parts of the code, trying out visual designs and writing tests. I decided what we needed, put the pieces together, checked the results, handled GitHub and did the deployment. I'm **not** saying I wrote every line by hand without AI.
+I used AI assistants for parts of the code, design and tests. My role was to decide the requirements, integrate and check the work, manage GitHub and deploy the app.
