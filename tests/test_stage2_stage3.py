@@ -12,7 +12,6 @@ from werkzeug.security import generate_password_hash
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.legacy_test_fixture import remove_phase_two
 from app.test_support import signed_in
 from app.matching import possible_matches, same_model
 from app.storage import SQLiteStore, connect
@@ -46,49 +45,6 @@ def report_data(csrf, kind, **changes):
 # SECTION: SCHEMA EVOLUTION & MIGRATIONS
 # ==============================================================================
 
-# Migration: verifies upgrading v4 database preserves photo metadata, claims, and column renames.
-def test_published_v4_layout_migrates_without_losing_photos_or_claims(tmp_path):
-    path = initialize_database(tmp_path / "published-v4.sqlite3")
-    store = SQLiteStore(path)
-    encoded = BytesIO()
-    Image.new("RGB", (80, 80), "red").save(encoded, "WEBP")
-    data = report_data("", "Found")
-    created = store.create_item(data, [dict(data=encoded.getvalue(), mime_type="image/webp",
-                                            width=80, height=80, byte_count=len(encoded.getvalue()))])
-    claim = store.submit_claim(created["id"], dict(name="Fictional Owner", contact="owner@example.test",
-                                                   explanation="A hidden scratch is under the black lid."))
-    photo = store.list_photos(created["id"])[0]
-    with closing(connect(path)) as connection:
-        remove_phase_two(connection)
-        connection.execute("ALTER TABLE items ADD COLUMN primary_color TEXT")
-        connection.execute("UPDATE items SET primary_color = color WHERE id = ?", (created["id"],))
-        connection.execute("ALTER TABLE items DROP COLUMN color")
-        connection.execute("ALTER TABLE items DROP COLUMN contact_email")
-        connection.execute("DROP INDEX idx_items_match_type")
-        connection.execute("ALTER TABLE item_photos RENAME COLUMN file_name TO filename")
-        connection.execute("ALTER TABLE item_photos RENAME COLUMN byte_count TO byte_size")
-        connection.execute("ALTER TABLE item_photos DROP COLUMN mime_type")
-        connection.execute("PRAGMA user_version = 4")
-        before = {table: [tuple(row) for row in connection.execute(f"SELECT * FROM {table} ORDER BY id")]
-                  for table in ("users", "categories", "locations", "claims")}
-    initialize_database(path)
-    upgraded = SQLiteStore(path)
-    assert upgraded.get_item(created["id"])["color"] == "Red"
-    assert upgraded.get_item(created["id"])["model"] == "Trail 32"
-    assert upgraded.get_photo(photo["id"])["mime_type"] == "image/webp"
-    assert (upgraded.upload_dir / upgraded.get_photo(photo["id"])["file_name"]).is_file()
-    assert upgraded.list_claims()[0]["id"] == claim["id"]
-    with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(f"SELECT * FROM {table} ORDER BY id")]
-                for table in before} == before
-    initialize_database(path)
-    assert len(SQLiteStore(path).list_photos(created["id"])) == 1
-
-
-# Migration: verifies upgrading v6 database restores submission attempts table without affecting existing rows.
-def test_version_six_migration_preserves_reports_and_claims(tmp_path):
     path = initialize_database(tmp_path / "version-six.sqlite3")
     store = SQLiteStore(path)
     created = store.create_item(report_data("", "Found"))
@@ -108,26 +64,6 @@ def test_version_six_migration_preserves_reports_and_claims(tmp_path):
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         assert connection.execute("SELECT COUNT(*) FROM submission_attempts").fetchone()[0] == 0
 
-
-# Migration: verifies upgrading v7 database applies report visibility column and indexes cleanly.
-def test_version_seven_migration_preserves_claims_and_visibility_defaults(tmp_path):
-    path = initialize_database(tmp_path / "version-seven.sqlite3")
-    store = SQLiteStore(path)
-    item = store.create_item(report_data("", "Found"))
-    store.submit_claim(item["id"], dict(name="Fictional Owner", contact="owner@example.test",
-                                         explanation="A tiny painted star is underneath."))
-    with closing(connect(path)) as connection:
-        before = [tuple(row) for row in connection.execute("SELECT * FROM claims")]
-        connection.execute("DROP INDEX idx_items_visibility_date")
-        connection.execute("ALTER TABLE items DROP COLUMN visibility")
-        connection.execute("PRAGMA user_version = 7")
-    initialize_database(path)
-    initialize_database(path)
-    with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
-        assert [tuple(row) for row in connection.execute("SELECT * FROM claims")] == before
-        assert connection.execute("SELECT visibility FROM items WHERE id = ?", (item["id"],)).fetchone()[0] == "Visible"
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 # ==============================================================================
@@ -290,33 +226,6 @@ def test_public_forms_reject_bots_and_limit_attempts_across_app_instances(tmp_pa
     assert len(SQLiteStore(path).list_items()) == 6
 
 
-# ==============================================================================
-# SECTION: MODERATION & CONTENT PRIVACY
-# ==============================================================================
-def test_version_six_migration_preserves_reports_and_claims(tmp_path):
-    path = initialize_database(tmp_path / "version-six.sqlite3")
-    store = SQLiteStore(path)
-    created = store.create_item(report_data("", "Found"))
-    store.submit_claim(created["id"], dict(name="Fictional Owner", contact="owner@example.test",
-                                           explanation="The underside has a tiny painted star."))
-    with closing(connect(path)) as connection:
-        before = {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                  for table in ("users", "categories", "locations", "items", "item_photos", "claims")}
-        remove_phase_two(connection)
-        connection.execute("DROP TABLE submission_attempts")
-        connection.execute("PRAGMA user_version = 6")
-    initialize_database(path)
-    initialize_database(path)
-    with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
-        assert {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                for table in before} == before
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert connection.execute("SELECT COUNT(*) FROM submission_attempts").fetchone()[0] == 0
-
-
-# Moderation: verifies that an admin can toggle item visibility to hide reports, photos, and match results from public views.
-def test_admin_moderation_hides_reports_photos_and_matches(tmp_path, monkeypatch):
     path = initialize_database(tmp_path / "moderation.sqlite3")
     store = SQLiteStore(path)
     data = report_data("", "Found")
@@ -353,22 +262,3 @@ def test_admin_moderation_hides_reports_photos_and_matches(tmp_path, monkeypatch
     assert visitor.get(f"/photos/{photo_id}", base_url=PUBLIC_ORIGIN).status_code == 200
 
 
-def test_version_seven_migration_preserves_claims_and_visibility_defaults(tmp_path):
-    path = initialize_database(tmp_path / "version-seven.sqlite3")
-    store = SQLiteStore(path)
-    item = store.create_item(report_data("", "Found"))
-    store.submit_claim(item["id"], dict(name="Fictional Owner", contact="owner@example.test",
-                                         explanation="A tiny painted star is underneath."))
-    with closing(connect(path)) as connection:
-        before = [tuple(row) for row in connection.execute("SELECT * FROM claims")]
-        remove_phase_two(connection)
-        connection.execute("DROP INDEX idx_items_visibility_date")
-        connection.execute("ALTER TABLE items DROP COLUMN visibility")
-        connection.execute("PRAGMA user_version = 7")
-    initialize_database(path)
-    initialize_database(path)
-    with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
-        assert [tuple(row) for row in connection.execute("SELECT * FROM claims")] == before
-        assert connection.execute("SELECT visibility FROM items WHERE id = ?", (item["id"],)).fetchone()[0] == "Visible"
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

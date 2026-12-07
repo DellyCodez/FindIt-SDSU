@@ -57,7 +57,7 @@ PY
 cp deployment/pythonanywhere_wsgi.py /var/www/finditsdsu_pythonanywhere_com_wsgi.py
 ```
 
-If no named staff account exists, run `FINDIT_DB_PATH="$db" "$py" -m tools.create_staff "Staff Name" staff-address` with the authorized reviewer's actual address. It prompts privately for the password and refuses to reassign an existing email. The migration deliberately leaves legacy contacts and guest reports unowned by newly created accounts. It also preserves historical Returned statuses without creating new handover events.
+If no named staff account exists, run `FINDIT_DB_PATH="$db" "$py" -m tools.create_staff "Staff Name" staff-address` with the authorized reviewer's actual address. It prompts privately for the password and refuses to reassign an existing email. The schema deliberately leaves legacy contacts and guest reports unowned by newly created accounts. It also preserves historical Returned statuses without creating new handover events.
 
 ## Reload and verify
 

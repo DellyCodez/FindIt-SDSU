@@ -11,7 +11,7 @@ from app import create_app
 from app.campus import campus_date
 from app.claim_tracking import new_receipt
 from app.demo_catalog import COMPARISON_CASES
-from app.init_db import execute_migration, initialize_database
+from app.init_db import initialize_database
 from app.matching import possible_matches
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
 from app.test_support import signed_in
@@ -271,35 +271,6 @@ def test_natural_search_synonyms_dates_and_pagination(setup):
     assert b"No items found" in client.get(query + "&color=Blue").data
     assert client.get("/items?q=%22%27%20OR%20%2A").status_code == 200
 
-
-def test_v9_return_and_old_code_are_preserved_without_new_handover(tmp_path):
-    path = tmp_path / "v9.sqlite3"
-    code, digest = new_receipt()
-    with closing(connect(path)) as db:
-        db.executescript((PROJECT_ROOT / "database/schema.sql").read_text(encoding="utf-8"))
-        execute_migration(db, PROJECT_ROOT / "database/migrations/009_phase_two.sql")
-        db.executescript("""
-        PRAGMA user_version=9;
-        INSERT INTO users(name,email) VALUES ('Fictional old user','old@example.test');
-        INSERT INTO categories(name) VALUES ('Bags');
-        INSERT INTO locations(name) VALUES ('Library');
-        INSERT INTO items(reporter_id,category_id,location_id,title,description,kind,report_date)
-          VALUES (1,1,1,'Historical bag','Canvas bag with a white zipper.','Found','2025-01-01');
-        INSERT INTO claims(item_id,claimant_id,explanation) VALUES(1,1,'Historical evidence about the bag.');
-        UPDATE claims SET status='Approved' WHERE id=1;
-        """)
-        db.execute("INSERT INTO claim_receipts VALUES (1,?)",(digest,))
-    initialize_database(path)
-    store = SQLiteStore(path)
-    assert store.get_claim_receipt(digest)["stage"] == "Legacy returned"
-    assert store.get_item(1)["status"] == "Returned"
-    with store.connection() as db:
-        assert db.execute("SELECT count(*) FROM recoveries").fetchone()[0] == 0
-        assert db.execute("SELECT count(*) FROM accounts").fetchone()[0] == 0
-    assert len(list(tmp_path.glob("*.before-v9-*.sqlite3"))) == 1
-    client = create_app(store).test_client()
-    assert post(client, "/claims/track", code=code).status_code == 303
-    assert b"A separate handover was not recorded" in client.get("/claims/track").data
 
 
 def test_sensitive_reports_and_withdrawal(setup):

@@ -6,7 +6,6 @@ from datetime import timedelta
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.legacy_test_fixture import remove_phase_two
 from app.test_support import signed_in
 from app.workspace import change_claim
 from app.matching import possible_matches, words
@@ -167,46 +166,3 @@ def test_relevance_sort_and_active_filters(tmp_path):
 # SECTION: SCHEMA MIGRATION & BACKWARD COMPATIBILITY
 # ==============================================================================
 
-# Migration: verifies that migrating older database schema versions preserves all existing reports, claims, and indexes.
-def test_existing_database_upgrades_without_losing_records(tmp_path):
-    path = initialize_database(tmp_path / "upgrade.sqlite3")
-    store = SQLiteStore(path)
-    added = report(store, "Found", "Green notebook",
-                   "A green notebook with a paper bookmark.", category="Other")
-    store.submit_claim(added["id"], dict(name="Fictional Student",
-                       contact="fictional@example.test",
-                       explanation="There is a small drawing on page three."))
-    with closing(connect(path)) as connection:
-        tables = ("users", "categories", "locations", "items", "claims")
-        before = {table: [tuple(row) for row in connection.execute(
-            f"SELECT * FROM {table} ORDER BY id")] for table in tables}
-        remove_phase_two(connection)
-        connection.execute("DROP TABLE item_photos")
-        connection.execute("DROP INDEX idx_items_match_candidates")
-        connection.execute("DROP INDEX idx_items_match_type")
-        for column in ("item_type", "brand", "model", "color", "contact_email", "distinguishing_features"):
-            connection.execute(f"ALTER TABLE items DROP COLUMN {column}")
-        before = {table: [tuple(row) for row in connection.execute(
-            f"SELECT * FROM {table} ORDER BY id")] for table in tables}
-        connection.execute("PRAGMA user_version = 1")
-    initialize_database(path)
-    upgraded = SQLiteStore(path)
-    assert upgraded.get_item(added["id"])["title"] == "Green notebook"
-    assert len(upgraded.list_claims()) == 1
-    initialize_database(path)  # repeat setup must not duplicate fixtures or claims
-    assert len(upgraded.list_items()) == 7
-    with closing(connect(path)) as connection:
-        assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(
-            f"SELECT * FROM {table} ORDER BY id")] for table in tables} == before
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        indexes = {row[1] for row in connection.execute("PRAGMA index_list(items)")}
-        assert "idx_items_match_candidates" in indexes
-        assert "item_photos" in {row[0] for row in connection.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'")}
-        plan = " ".join(row[3] for row in connection.execute("""
-            EXPLAIN QUERY PLAN SELECT id FROM items
-            WHERE kind = ? AND status = 'Open' AND category_id = ?
-              AND report_date BETWEEN ? AND ?
-        """, ("Lost", 3, "2026-01-01", "2026-12-31")))
-        assert "idx_items_match_candidates" in plan

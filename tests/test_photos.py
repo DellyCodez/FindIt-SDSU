@@ -10,9 +10,8 @@ import pytest
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.legacy_test_fixture import remove_phase_two
 from app.test_support import signed_in
-from app.storage import SQLiteStore, connect
+from app.storage import SCHEMA_VERSION, SQLiteStore, connect
 
 
 def picture(format="PNG", color="red"):
@@ -119,7 +118,7 @@ def test_photo_relationship_constraints_and_repeatable_setup(tmp_path):
     store, _, _ = setup(tmp_path)
     initialize_database(store.path)
     with closing(connect(store.path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         with pytest.raises(sqlite3.IntegrityError):
@@ -138,27 +137,3 @@ def test_photo_relationship_constraints_and_repeatable_setup(tmp_path):
 # SECTION: SCHEMA UPGRADES & DATA RETENTION
 # ==============================================================================
 
-# Migration: verifies that migrating from schema version 4 preserves uploaded photos on disk and associated claims.
-def test_v4_upgrade_preserves_uploaded_photos_and_claims(tmp_path):
-    store, client, csrf = setup(tmp_path)
-    client.post("/items/new", data=form(csrf, [(picture(), "bottle.png")]),
-                content_type="multipart/form-data")
-    item = store.list_items({"q": "Fictional red bottle"})[0]
-    store.submit_claim(item["id"], dict(name="Fictional Student", contact="student@example.test",
-                                        explanation="A small scratch is hidden under its lid."))
-    before_photos = store.list_photos(item["id"])
-    with closing(connect(store.path)) as connection:
-        before_claims = [tuple(row) for row in connection.execute("SELECT * FROM claims ORDER BY id")]
-        remove_phase_two(connection)
-        connection.execute("ALTER TABLE items DROP COLUMN contact_email")
-        connection.execute("ALTER TABLE items DROP COLUMN distinguishing_features")
-        connection.execute("PRAGMA user_version = 4")
-    initialize_database(store.path)
-    upgraded = SQLiteStore(store.path)
-    assert upgraded.list_photos(item["id"]) == before_photos
-    assert (upgraded.upload_dir / upgraded.get_photo(before_photos[0]["id"])["file_name"]).is_file()
-    with closing(connect(store.path)) as connection:
-        assert [tuple(row)[:6] for row in connection.execute("SELECT * FROM claims ORDER BY id")] == [row[:6] for row in before_claims]
-        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-    initialize_database(store.path)
-    assert len(upgraded.list_photos(item["id"])) == 1

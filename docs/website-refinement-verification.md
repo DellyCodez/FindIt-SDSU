@@ -16,7 +16,7 @@ This is what we tested before turning in Phase 1 (October 19, 2026, on the `work
 .venv/bin/python -m pytest -q
 ```
 
-**24 passed.** These cover reports, claims, form validation, CSRF, the private admin page, uploads, matching, moderation, migrations, foreign keys, two people claiming the same item, data surviving a restart, and the PDF link on the Resources page.
+**24 passed** at the time of this pass (the suite now covers both `tests/` and `app/test_*.py` and is larger). These cover reports, claims, form validation, CSRF, the private admin page, uploads, matching, moderation, schema constraints, foreign keys, two people claiming the same item, data surviving a restart, and the PDF link on the Resources page.
 
 ## Checking it in a browser
 

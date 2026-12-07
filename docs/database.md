@@ -1,6 +1,6 @@
 # FindIt SDSU database design
 
-The application uses SQLite 3 with FTS5 and foreign keys enabled on each connection. `database/schema.sql` defines the original tables. [Migration 010](../database/migrations/010_recovery_workspace.sql) extends schema version 9 without rebuilding or reassigning existing records. [Migration 011](../database/migrations/011_owner_verification.sql) adds hidden owner questions and blind claim answers, claim messages, the ownership check recorded at each handover, and desk check-in alerts. [Migration 012](../database/migrations/012_ownership_review.sql) adds category evidence and earlier photos for claims, in-person ownership checks, item-level ownership disputes, typed claim messages and read markers. The initializer uses a SQLite-native backup before modifying an older database and checks foreign keys before commit.
+The application uses SQLite 3 with FTS5 and foreign keys enabled on each connection. `database/schema.sql` is the only schema file: it defines every table, index, view and trigger in one place and is applied as schema version 1. The project has not been deployed, so there is no upgrade path for older databases. `python -m app.init_db` deletes and rebuilds any database whose version is not current, then re-seeds the fictional demo rows; the initializer checks foreign keys before it commits. Export anything you want to keep before rebuilding.
 
 ## Logical relations
 
@@ -20,7 +20,7 @@ The application uses SQLite 3 with FTS5 and foreign keys enabled on each connect
 
 ## Lifecycle and transactions
 
-The legacy `claims.status` value records the historical decision at migration time. The current workflow reads `claims.stage`. A new claim moves through Submitted, In review, optional Information requested, Awaiting collection, and Collected. Rejection or withdrawal ends an eligible claim. A reviewer can release an uncollected reservation. An earlier Approved claim becomes Legacy returned and has no synthetic recovery event.
+The legacy `claims.status` column is kept only for the Phase 1 rows that already use it. The current workflow reads `claims.stage`. A new claim moves through Submitted, In review, optional Information requested, Awaiting collection, and Collected. Rejection or withdrawal ends an eligible claim. A reviewer can release an uncollected reservation. An earlier Approved claim becomes Legacy returned and has no synthetic recovery event.
 
 A staff action acquires an SQLite write reservation with `BEGIN IMMEDIATE`. Approval changes the claim stage and stores private collection instructions. Partial unique indexes reserve at most one claim per found report and one per linked lost report. Collection inserts a recovery record, completes the claim, updates the found report and any linked lost report, closes competing claims, logs custody activity, and commits together. Database triggers prevent incompatible stage transitions, returned items without a recorded handover, and reopening collected items. An owner can independently resolve an eligible lost report. Competing writes that lose the reservation or collection race do not create a second return. Matching never approves anyone: the highest similarity score or best answer set only informs the reviewer, and identical reports stay separate rows with their own inventory references. A finder's reported drop-off (`custody = 'Turned in'`) is not a receipt; only an `inventory` row is.
 
@@ -33,3 +33,16 @@ FTS5 builds from the external-content `report_search_content` view. Postings fol
 `report_2_status` joins the reporting dimensions to canonical claim and report states. Dashboard counts and charts use date filters, grouped SQL and snapshot reads. A confirmed handover rate divides eligible found reports with a recovery event by all found reports in that report-date cohort. Claim totals use the submission date and current stage. Inventory receipts and recovery activity use their recorded dates. Average time to handover uses calendar dates for reports marked exact. Historical Returned reports are retained but excluded from handover numerators.
 
 The [Phase 2 query benchmark](phase2-benchmark.json) is a historical measurement. Run `python -m database.benchmark_phase2` for a new disposable synthetic run and `python -m database.evaluate` to check candidate index plans and claim integrity.
+
+## Local setup and tests
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m app.init_db        # rebuilds the file from schema.sql and seeds demo rows
+.venv/bin/python -m app.init_db --no-demo
+.venv/bin/python -m pytest -q          # runs tests/ and app/test_*.py
+.venv/bin/python run.py
+```
+
+Re-running the initializer on a database that is already at the current version keeps its rows; a database from an older version is rebuilt from scratch.

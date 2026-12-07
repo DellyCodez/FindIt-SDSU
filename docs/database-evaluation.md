@@ -46,8 +46,7 @@ One measured run on 2026-10-18 in the cloud workspace used Python 3.12 and SQLit
 | iPhone versus earbuds false positive | Excluded |
 | Claim consistency | Returned item, competing claim Rejected, second approval blocked |
 
-These figures are the latest measured run on synthetic data after the version 8
-migration. Timings vary by
+These figures are the latest measured run on synthetic data built from the current schema. Timings vary by
 machine and cache state. The six pairs check that the known examples are found;
 they are **not** an estimate of real-world matching precision or recall. Similar
 items, incorrect categories, incomplete descriptions, and the 45-day window

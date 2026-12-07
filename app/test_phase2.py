@@ -156,30 +156,3 @@ def test_admin_analytics_requires_login_and_sets_privacy_headers(store, monkeypa
     assert response.headers["Strict-Transport-Security"]
 
 
-def test_v8_migration_backup_preserves_wal_data_and_is_repeatable(tmp_path):
-    db_path = tmp_path / "legacy.sqlite3"
-    with closing(connect(db_path)) as legacy:
-        legacy.execute("PRAGMA journal_mode = WAL")
-        legacy.executescript((PROJECT_ROOT / "database/schema.sql").read_text(encoding="utf-8"))
-        legacy.executescript("""
-            PRAGMA user_version = 8;
-            INSERT INTO users VALUES (1, 'Fictional Reporter', 'reporter@example.test');
-            INSERT INTO categories VALUES (1, 'Bags');
-            INSERT INTO locations VALUES (1, 'Library');
-            INSERT INTO items(id,reporter_id,category_id,location_id,title,description,kind,report_date)
-            VALUES (1,1,1,1,'Canvas schoolbag','Two patches and a side pocket.','Found','2025-01-01');
-            INSERT INTO claims(item_id,claimant_id,explanation) VALUES (1,1,'Has a hidden pencil mark.');
-        """)
-        initialize_database(db_path)
-    [backup] = list(tmp_path.glob("legacy.sqlite3.before-v8-*.sqlite3"))
-    with closing(connect(backup)) as before, closing(connect(db_path)) as after:
-        assert before.execute("PRAGMA user_version").fetchone()[0] == 8
-        assert after.execute("PRAGMA user_version").fetchone()[0] == 12
-        for table in ("items", "claims"):
-            original = [tuple(row) for row in before.execute(f"SELECT * FROM {table}")]
-            upgraded = [tuple(row)[:len(original[0])] for row in after.execute(f"SELECT * FROM {table}")]
-            assert original == upgraded
-        assert not after.execute("PRAGMA foreign_key_check").fetchall()
-    assert SQLiteStore(db_path).list_items({"q": "canvas patches"})[0]["id"] == 1
-    initialize_database(db_path)
-    assert list(tmp_path.glob("legacy.sqlite3.before-v8-*.sqlite3")) == [backup]

@@ -16,7 +16,7 @@ from .workspace import OPEN_CLAIM_LIMIT, claim_event, change_claim, eligible_rep
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE = PROJECT_ROOT / "instance" / "findit.sqlite3"
 DEMO_REPORTER_EMAIL = "reporter@example.test"
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 1
 
 
 def database_path():

@@ -15,7 +15,7 @@ I led building and putting together the working FindIt app. That included:
 - Listing items from SQLite, keyword search, filters for lost/found, category and location, and item detail pages.
 - Possible-match suggestions between lost and found reports, with a short explanation of why they match.
 - Private claims, with a password-protected admin page to review them, checks inside a transaction, and status updates when an item gets approved or returned.
-- Schema migrations, photo upload handling, form validation, CSRF protection and rate limits on public forms.
+- The SQLite schema, photo upload handling, form validation, CSRF protection and rate limits on public forms.
 - Putting the app on PythonAnywhere and checking that the public link opens in an incognito window.
 
 ## Where to find it
@@ -25,7 +25,7 @@ I led building and putting together the working FindIt app. That included:
 | Routes, public forms and the admin area | [`app/__init__.py`](../app/__init__.py) |
 | Database access, search, photos, claims and moderation | [`app/storage.py`](../app/storage.py) |
 | Matching | [`app/matching.py`](../app/matching.py), [database notes](database.md) |
-| Schema, foreign keys, constraints and migrations | [`database/schema.sql`](../database/schema.sql), [`database/migrations/`](../database/migrations/) |
+| Schema, foreign keys and constraints | [`database/schema.sql`](../database/schema.sql) |
 | Pages and styling | [`app/templates/`](../app/templates/), [`app/static/styles.css`](../app/static/styles.css) |
 | Tests | [`app/test_web.py`](../app/test_web.py), [`app/test_photos.py`](../app/test_photos.py), [`app/test_matching.py`](../app/test_matching.py), [`app/test_stage2_stage3.py`](../app/test_stage2_stage3.py) |
 | Benchmark on fake data | [database evaluation](database-evaluation.md) |

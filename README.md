@@ -86,7 +86,7 @@ The demo has a few of these cases set up:
 | `app/templates/` | Jinja pages. Files starting with `_` are pieces shared between pages. |
 | `app/static/` | CSS, JavaScript, fonts and images. All the colors live in `tokens.css`. |
 | `app/test_*.py` | Our tests (pytest). |
-| `database/` | `schema.sql`, the numbered migrations, and our benchmark script. |
+| `database/` | `schema.sql` (the whole schema in one file) and our benchmark and evaluation scripts. |
 | `tools/` | Scripts for the demo data, staff accounts, screenshots and the slides. |
 | `deployment/` | Setup for PythonAnywhere. |
 | `docs/` | Our notes, screenshots and the contributions page. |
