@@ -1,10 +1,8 @@
 # Design notes
 
-These are our notes on how the site looks and why.
-
 ## The basic idea
 
-Two kinds of people use FindIt. Students show up because they lost something (or found something) and want to deal with it fast. Staff show up with a pile of claims and items on a shelf. So every page tries to put the one thing you probably want to do next at the top, and hides the rest until you need it.
+Students need to report or find items quickly. Staff need to manage claims and inventory. We put the main action near the top of each page and keep extra options out of the way.
 
 - **Colors and fonts:** off-white background, near-black text, and SDSU scarlet (`#a6192e`) for buttons. Headings use Newsreader and everything else uses DM Sans. The logo is a scarlet luggage tag with a check mark cut out of it.
 - **Photos:** the demo items use made-up photos we generated. Item pages keep the original shape of whatever photo someone uploads.
@@ -25,7 +23,7 @@ Two kinds of people use FindIt. Students show up because they lost something (or
 
 ## Sites we looked at
 
-We looked at a bunch of real lost-and-found products and other sites before designing ours:
+We used these sites as design references:
 
 - [Apple](https://www.apple.com/) for showing objects big and having one clear first button, and [Airbnb](https://www.airbnb.com/) for browsing by category with photos first.
 - [Linear](https://linear.app/) and [shadcn blocks](https://ui.shadcn.com/blocks) for the staff sidebar and tables.

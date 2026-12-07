@@ -1,6 +1,6 @@
 # CS 514 Phase 2 submission
 
-Source: the professor's six-page *Final Database Product Project* PDF, especially pages 2–3 and 5–6. The expanded redesign, analytics, tracking, benchmark, report outline, and slide count come from the project implementation brief.
+Based on the course project instructions (pages 2–3 and 5–6) and our implementation plan.
 
 ## Final project webpage and individual evaluation
 
