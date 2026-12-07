@@ -1,6 +1,6 @@
 # FindIt SDSU
 
-FindIt SDSU is our final project for CS 514 (Database Systems) at San Diego State. It's a lost-and-found site for campus: you can post something you lost or found, search by building, and send a private claim when you spot your stuff. Staff get their own side of the app to review claims and hand items back.
+FindIt SDSU is our campus lost-and-found project for CS 514 at San Diego State University. Students can post and search reports, find possible matches and submit private claims. Staff review claims and record when items are returned.
 
 Team: **Alexander Hills**, **Andy Thai** and **Samuel Shadi**. This is a student project, not an official SDSU service.
 
@@ -51,23 +51,9 @@ $env:FINDIT_DEMO = "1"
 python run.py
 ```
 
-## The identical items problem
+## Ownership verification
 
-After Phase 1 our TA asked: what happens if two people lose the exact same AirPods? Matching can't tell them apart, so we changed how claims work:
-
-- Matching only **suggests** possible matches. It never decides who owns something.
-- Whoever turns in an item answers a few private questions about it (what's inside, any stickers or scratches). Claimants answer the same questions without seeing the real answers, and staff compare the two.
-- Claimants can add an older photo. Staff see it next to the found item with zoom that moves on both photos at once.
-- For phones and earbuds, staff can ask the person to prove it at the desk, like playing a sound from Find My on their own phone. We never ask for passwords.
-- Approving a claim only reserves the item. It counts as returned once staff actually hand it over.
-- One account can't have more than three open claims in the same category, so nobody can claim every pair of black earbuds.
-
-The demo has a few of these cases set up:
-
-- **Two identical white AirPods Pro** turned in at Love Library, each claimed by different students.
-- **Two identical black bottles** at the ARC. One claimant says "water", the other says "cold brew", and the bottle had iced coffee in it.
-- **Two black backpacks** that only differ by what's inside. One pair is marked as disputed.
-- **Two silver MacBook Airs**. One owner had a serial number, the other unlocked it in front of staff.
+Our TA asked how we would handle two students losing identical AirPods. Matching suggests possible items but does not prove ownership. Staff compare private answers and photos, ask for more evidence when needed, and confirm collection separately from approval. Accounts are limited to three open claims in the same category. The fictional demo includes similar AirPods, bottles, backpacks and laptops.
 
 ## Quick walkthrough (about 3 minutes)
 
@@ -100,10 +86,10 @@ python -m pytest -q
 
 The same tests run on GitHub Actions on every push.
 
-## Other stuff
+## Other details
 
 - The site follows your phone or laptop's light or dark setting, and the moon/sun button in the header switches it. Press <kbd>/</kbd> to jump to the search box.
 - The 3D objects floating on the home page were rendered in Blender.
 - The database design, queries and integrity rules are explained in the technical report.
 
-[Screenshots](docs/screenshots/editorial/) · [AirPods walkthrough screenshots](docs/screenshots/ownership/) · [Database notes](docs/database.md) · [Design notes](docs/DESIGN.md) · [Who did what, and how we used AI](docs/phase2-contributions.md)
+[Screenshots](docs/screenshots/editorial/) · [AirPods walkthrough screenshots](docs/screenshots/ownership/) · [Database notes](docs/database.md) · [Design notes](docs/DESIGN.md) · [Team contributions](docs/phase2-contributions.md)
