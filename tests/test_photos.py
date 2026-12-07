@@ -78,6 +78,7 @@ def test_three_supported_photo_formats_are_reencoded_shown_and_persist(tmp_path)
 # Security: verifies rejection of non-images, mismatched extensions, oversized files (>5MB), and excess photos (>3).
 def test_bad_photos_do_not_create_reports_or_files(tmp_path):
     store, client, csrf = setup(tmp_path)
+    baseline = len(store.list_items())
     bad_inputs = [
         [(BytesIO(b"not a picture"), "malware.exe")],
         [(BytesIO(b"not a picture"), "fake.png")],
@@ -90,7 +91,7 @@ def test_bad_photos_do_not_create_reports_or_files(tmp_path):
                                content_type="multipart/form-data")
         assert response.status_code == 200
         assert b'"photos-error"' in response.data
-        assert len(store.list_items()) == 6
+        assert len(store.list_items()) == baseline
         assert not list(store.upload_dir.glob("*.webp"))
 
 
@@ -131,9 +132,4 @@ def test_photo_relationship_constraints_and_repeatable_setup(tmp_path):
                 INSERT INTO item_photos(item_id,file_name,position,mime_type,width,height,byte_count)
                 VALUES(1,?,?,?,?,?,?)
             """, ("b" * 32 + ".webp", 4, "image/webp", 80, 60, 100))
-
-
-# ==============================================================================
-# SECTION: SCHEMA UPGRADES & DATA RETENTION
-# ==============================================================================
 

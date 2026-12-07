@@ -70,9 +70,12 @@ def test_structured_phone_matching_rejects_earbuds_and_generic_case(tmp_path):
 
 # Heuristics: verifies score explanations, category/location weights, and exclusion of stale or opposite-category items.
 def test_known_pair_reasons_and_false_leads(tmp_path):
-    path = initialize_database(tmp_path / "matching.sqlite3")
+    # Seed no demo rows: this test owns every report it reasons about, so the
+    # assertions do not drift when the demo catalog changes.
+    path = initialize_database(tmp_path / "matching.sqlite3", seed_demo=False)
     store = SQLiteStore(path)
-    lost = store.get_item(1)  # fictional red water bottle in Library
+    lost = report(store, "Lost", "Red water bottle",
+                  "A matte red bottle with a dark loop lid.")
     found = report(store, "Found", "Red water bottle",
                    "A matte red bottle with a dark loop lid.")
     report(store, "Found", "Blue water bottle",
@@ -169,9 +172,4 @@ def test_relevance_sort_and_active_filters(tmp_path):
     assert b"Showing:" in page.data
     assert b"Best match" in page.data
     assert page.data.index(b"Canvas camera pouch") < page.data.index(b"Black tote bag")
-
-
-# ==============================================================================
-# SECTION: SCHEMA MIGRATION & BACKWARD COMPATIBILITY
-# ==============================================================================
 

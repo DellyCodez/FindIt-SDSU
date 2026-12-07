@@ -210,3 +210,56 @@ def test_foreign_key_delete_restrict_and_cascade(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM item_photos WHERE item_id = ?", (item_id,)).fetchone()[0] == 1
         conn.execute("DELETE FROM items WHERE id = ?", (item_id,))
         assert conn.execute("SELECT COUNT(*) FROM item_photos WHERE item_id = ?", (item_id,)).fetchone()[0] == 0
+
+
+# Regression: guards the schema rules the audit found keyed on the retired claims.status
+# column, plus value formats the application used to enforce alone.
+def test_schema_enforces_recovery_lifecycle_and_value_formats(tmp_path):
+    path = initialize_database(tmp_path / "hardening.sqlite3", seed_demo=False)
+    with closing(connect(path)) as conn:
+        conn.execute("INSERT INTO accounts(name,email,password_hash) VALUES ('Finder','finder@sdsu.edu','unused')")
+        conn.execute("INSERT INTO accounts(name,email,password_hash) VALUES ('Claimant','claimant@sdsu.edu','unused')")
+        conn.execute("""
+            INSERT INTO items(account_id, category_id, location_id, title, description, kind, report_date)
+            VALUES (1, 1, 1, 'Found umbrella', 'Navy umbrella with a wooden handle.', 'Found', '2026-10-18')
+        """)
+        conn.execute("""
+            INSERT INTO items(account_id, category_id, location_id, title, description, kind, report_date)
+            VALUES (1, 1, 1, 'Lost umbrella', 'Navy umbrella with a wooden handle.', 'Lost', '2026-10-18')
+        """)
+        found_id, lost_id = 1, 2
+        claim_id = conn.execute("INSERT INTO claims(item_id, account_id, explanation) VALUES (?, ?, ?)",
+                                (found_id, 2, 'A tiny star etched near the base.')).lastrowid
+
+        # A submitted claim cannot be relinked to a different lost report.
+        with pytest.raises(sqlite3.IntegrityError, match="cannot change its linked lost report"):
+            conn.execute("UPDATE claims SET lost_item_id = ? WHERE id = ?", (lost_id, claim_id))
+        # Times are clock times, not any five characters.
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("UPDATE items SET observed_time = 'abcde' WHERE id = ?", (found_id,))
+        # Photo names are 32 lowercase hex characters plus .webp.
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("""
+                INSERT INTO item_photos(item_id, file_name, position, mime_type, width, height, byte_count)
+                VALUES (?, ?, 1, 'image/webp', 80, 60, 100)
+            """, (found_id, "z" * 32 + ".webp"))
+        # A found report cannot be marked recovered, and nothing is returned without a recovery.
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute("UPDATE items SET resolution = 'Recovered' WHERE id = ?", (found_id,))
+        with pytest.raises(sqlite3.IntegrityError, match="needs a recovery record"):
+            conn.execute("UPDATE items SET status = 'Returned' WHERE id = ?", (found_id,))
+
+        # Reserving the claim and recording the handover makes a reopen illegal. Before the
+        # fix, items_no_reopen_approved keyed on claims.status and never fired.
+        conn.execute("""UPDATE claims SET stage = 'Awaiting collection',
+                        collection_instructions = 'Collect at the Library desk'
+                        WHERE id = ?""", (claim_id,))
+        conn.execute("""INSERT INTO recoveries(item_id, claim_id, actor_id, method, verification)
+                        VALUES (?, ?, 1, 'Handover', 'Described hidden details correctly')""",
+                     (found_id, claim_id))
+        conn.execute("UPDATE items SET status = 'Returned' WHERE id = ?", (found_id,))
+        with pytest.raises(sqlite3.IntegrityError, match="an approved item cannot be reopened"):
+            conn.execute("UPDATE items SET status = 'Open' WHERE id = ?", (found_id,))
+
+        # Linked-loss lookups have their own index.
+        assert conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND name='idx_claims_lost_item'").fetchone()

@@ -2,7 +2,7 @@
 --
 -- This is the only schema file. The project has not been deployed yet, so there
 -- is no upgrade path for databases created by earlier versions: each run of
--- `python -m app.init_db` builds the database from this file (schema version 2)
+-- `python -m app.init_db` builds the database from this file (schema version 3)
 -- and re-seeds the fictional demo rows. Local databases are disposable.
 --
 -- The file is ordered so tables come before the views and triggers that use
@@ -51,14 +51,25 @@ CREATE TABLE items (
         length(trim(distinguishing_features)) BETWEEN 3 AND 300),
     contact_email TEXT CHECK (contact_email IS NULL OR
         (length(contact_email) BETWEEN 5 AND 120 AND
-         contact_email LIKE '%_@_%._%' AND instr(contact_email, ' ') = 0))
-, precision TEXT NOT NULL DEFAULT 'Exact' CHECK (precision IN ('Exact', 'Approximate')), observed_time TEXT CHECK (observed_time IS NULL OR length(observed_time) = 5), custody TEXT CHECK (custody IN ('With finder', 'Turned in', 'Staff intake')), custody_office TEXT CHECK (custody_office IS NULL OR length(custody_office) <= 80), private_details TEXT CHECK (private_details IS NULL OR length(private_details) <= 600), resolution TEXT CHECK (resolution IN ('Closed', 'Recovered')));
+         contact_email LIKE '%_@_%._%' AND instr(contact_email, ' ') = 0)),
+    precision TEXT NOT NULL DEFAULT 'Exact' CHECK (precision IN ('Exact', 'Approximate')),
+    observed_time TEXT CHECK (observed_time IS NULL OR
+        (length(observed_time) = 5 AND
+         (observed_time GLOB '[01][0-9]:[0-5][0-9]' OR observed_time GLOB '2[0-3]:[0-5][0-9]'))),
+    custody TEXT CHECK (custody IN ('With finder', 'Turned in', 'Staff intake')),
+    custody_office TEXT CHECK (custody_office IS NULL OR length(custody_office) <= 80),
+    private_details TEXT CHECK (private_details IS NULL OR length(private_details) <= 600),
+    -- Only a lost report can be recovered by its owner; a found item is closed or handed over.
+    resolution TEXT CHECK (resolution IS NULL OR resolution = 'Closed'
+                           OR (resolution = 'Recovered' AND kind = 'Lost'))
+);
 
 CREATE TABLE item_photos (
     id INTEGER PRIMARY KEY,
     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
     file_name TEXT NOT NULL UNIQUE
-        CHECK (length(file_name) = 37 AND substr(file_name, -5) = '.webp'),
+        CHECK (length(file_name) = 37 AND substr(file_name, -5) = '.webp'
+               AND substr(file_name, 1, 32) NOT GLOB '*[^0-9a-f]*'),
     position INTEGER NOT NULL CHECK (position BETWEEN 1 AND 3),
     mime_type TEXT NOT NULL CHECK (mime_type = 'image/webp'),
     width INTEGER NOT NULL CHECK (width BETWEEN 1 AND 1600),
@@ -72,11 +83,12 @@ CREATE TABLE claims (
     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE RESTRICT,
     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
     explanation TEXT NOT NULL CHECK (length(trim(explanation)) BETWEEN 15 AND 1000),
-    status TEXT NOT NULL DEFAULT 'Pending'
-        CHECK (status IN ('Pending', 'Approved', 'Rejected')),
-    created_at TEXT NOT NULL DEFAULT (date('now'))
-, lost_item_id INTEGER REFERENCES items(id) ON DELETE RESTRICT, stage TEXT NOT NULL DEFAULT 'Submitted'
-    CHECK (stage IN ('Submitted','In review','Information requested','Awaiting collection','Collected','Rejected','Withdrawn','Legacy returned')), collection_instructions TEXT CHECK (collection_instructions IS NULL OR length(collection_instructions) <= 600));
+    created_at TEXT NOT NULL DEFAULT (date('now')),
+    lost_item_id INTEGER REFERENCES items(id) ON DELETE RESTRICT,
+    stage TEXT NOT NULL DEFAULT 'Submitted'
+        CHECK (stage IN ('Submitted','In review','Information requested','Awaiting collection','Collected','Rejected','Withdrawn','Legacy returned')),
+    collection_instructions TEXT CHECK (collection_instructions IS NULL OR length(collection_instructions) <= 600)
+);
 
 CREATE TABLE submission_attempts (
     id INTEGER PRIMARY KEY,
@@ -94,7 +106,7 @@ CREATE INDEX idx_items_kind_category_location
 CREATE INDEX idx_items_match_candidates
     ON items(kind, status, category_id, report_date);
 
-CREATE INDEX idx_claims_item_status ON claims(item_id, status);
+CREATE INDEX idx_claims_item_stage ON claims(item_id, stage);
 
 CREATE INDEX idx_submission_attempts_window
     ON submission_attempts(action, actor_key, created_at);
@@ -116,11 +128,10 @@ END;
 
 CREATE TRIGGER claims_valid_insert
 BEFORE INSERT ON claims
-WHEN NEW.status != 'Pending'
-     OR NOT EXISTS (SELECT 1 FROM items
-                    WHERE id = NEW.item_id AND kind = 'Found' AND status = 'Open')
+WHEN NOT EXISTS (SELECT 1 FROM items
+                 WHERE id = NEW.item_id AND kind = 'Found' AND status = 'Open')
 BEGIN
-    SELECT RAISE(ABORT, 'claims require an open found item and Pending status');
+    SELECT RAISE(ABORT, 'claims require an open found item');
 END;
 
 CREATE TRIGGER claims_keep_identity
@@ -130,20 +141,29 @@ BEGIN
     SELECT RAISE(ABORT, 'a claim cannot change its item or claimant');
 END;
 
-CREATE TRIGGER claims_keep_approval
-BEFORE DELETE ON claims
-WHEN OLD.status = 'Approved'
+CREATE TRIGGER claims_keep_linked_loss
+BEFORE UPDATE OF lost_item_id ON claims
+WHEN NEW.lost_item_id IS NOT OLD.lost_item_id
 BEGIN
-    SELECT RAISE(ABORT, 'an approved claim cannot be deleted');
+    SELECT RAISE(ABORT, 'a claim cannot change its linked lost report');
 END;
 
 CREATE TRIGGER items_no_reopen_approved
 BEFORE UPDATE OF status ON items
 WHEN NEW.status = 'Open'
      AND EXISTS (SELECT 1 FROM claims
-                 WHERE item_id = NEW.id AND status = 'Approved')
+                 WHERE item_id = NEW.id
+                   AND stage IN ('Awaiting collection','Collected','Legacy returned'))
 BEGIN
     SELECT RAISE(ABORT, 'an approved item cannot be reopened');
+END;
+
+CREATE TRIGGER items_returned_needs_recovery
+BEFORE UPDATE OF status ON items
+WHEN NEW.status = 'Returned'
+     AND NOT EXISTS (SELECT 1 FROM recoveries WHERE item_id = NEW.id)
+BEGIN
+    SELECT RAISE(ABORT, 'a returned item needs a recovery record');
 END;
 
 CREATE TABLE claim_receipts (
@@ -248,6 +268,8 @@ CREATE INDEX idx_items_account ON items(account_id, id DESC);
 CREATE INDEX idx_claims_account ON claims(account_id, id DESC);
 
 CREATE INDEX idx_claims_stage ON claims(stage, id DESC);
+
+CREATE INDEX idx_claims_lost_item ON claims(lost_item_id);
 
 CREATE UNIQUE INDEX one_reserved_claim
     ON claims(item_id) WHERE stage IN ('Awaiting collection', 'Collected', 'Legacy returned');

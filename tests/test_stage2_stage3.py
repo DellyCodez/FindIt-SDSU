@@ -11,10 +11,11 @@ from werkzeug.security import generate_password_hash
 
 from app import create_app
 from app.campus import campus_date
+from app.demo_fixtures import demo_items
 from app.init_db import initialize_database
 from tests.support import signed_in
 from app.matching import possible_matches, same_model
-from app.storage import SQLiteStore, connect
+from app.storage import SCHEMA_VERSION, SQLiteStore, connect
 from app.workspace import create_account
 
 
@@ -43,31 +44,28 @@ def report_data(csrf, kind, **changes):
 
 
 # ==============================================================================
-# SECTION: SCHEMA EVOLUTION & MIGRATIONS
+# SECTION: SCHEMA EVOLUTION & REBUILD POLICY
 # ==============================================================================
 
-    path = initialize_database(tmp_path / "version-six.sqlite3")
+# Lifecycle: the documented policy is "same version keeps rows, a version change rebuilds
+# from database/schema.sql". This test pins that behaviour instead of an upgrade path.
+def test_initialize_database_keeps_rows_at_current_version_and_rebuilds_on_change(tmp_path):
+    path = initialize_database(tmp_path / "rebuild.sqlite3")
     store = SQLiteStore(path)
     reporter_id = create_account(store, "Fictional Reporter", "stage-reporter@example.test", "unused")
-    claimant_id = create_account(store, "Fictional Owner", "owner@example.test", "unused")
-    created = store.create_item(report_data("", "Found"), account_id=reporter_id)
-    store.submit_claim(created["id"], dict(name="Fictional Owner", contact="owner@example.test",
-                                           explanation="The underside has a tiny painted star."),
-                       account_id=claimant_id)
+    sentinel = "Fictional rebuild sentinel"
+    created = store.create_item(report_data("", "Found", title=sentinel), account_id=reporter_id)
+    assert SQLiteStore(path).get_item(created["id"])["title"] == sentinel
+    initialize_database(path)  # current version: existing rows are preserved
+    assert SQLiteStore(path).get_item(created["id"])["title"] == sentinel
     with closing(connect(path)) as connection:
-        before = {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                  for table in ("categories", "locations", "items", "item_photos", "claims")}
-        connection.execute("DROP TABLE submission_attempts")
-        connection.execute("PRAGMA user_version = 6")
-    initialize_database(path)
-    initialize_database(path)
+        connection.execute("PRAGMA user_version = 6")  # pretend this file is from an older build
+    initialize_database(path)  # version change: the file is rebuilt and re-seeded
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 8
-        assert {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                for table in before} == before
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+        assert connection.execute("SELECT COUNT(*) FROM items WHERE title=?", (sentinel,)).fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == len(demo_items())
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert connection.execute("SELECT COUNT(*) FROM submission_attempts").fetchone()[0] == 0
-
 
 
 # ==============================================================================
@@ -180,6 +178,7 @@ def test_model_normalization_and_public_field_validation(tmp_path):
     assert same_model("iPhone 14 Pro Max", "14 Pro Max")
     assert not same_model("Galaxy S23", "Pixel S23")
     path = initialize_database(tmp_path / "public-fields.sqlite3")
+    baseline = len(SQLiteStore(path).list_items())
     client = create_app(SQLiteStore(path)).test_client()
     signed_in(client, SQLiteStore(path))
     client.get("/items/new")
@@ -190,7 +189,7 @@ def test_model_normalization_and_public_field_validation(tmp_path):
         response = client.post("/items/new", data=report_data(token, "Found", **{field: value}))
         assert response.status_code == 200
         assert b"email addresses and phone numbers" in response.data
-    assert len(SQLiteStore(path).list_items()) == 6
+    assert len(SQLiteStore(path).list_items()) == baseline
 
 
 # ==============================================================================
@@ -200,6 +199,7 @@ def test_model_normalization_and_public_field_validation(tmp_path):
 # Networking: verifies rolling window rate limiting (HTTP 429) across separate app instances and bot honeypots.
 def test_public_forms_reject_bots_and_limit_attempts_across_app_instances(tmp_path, monkeypatch):
     path = initialize_database(tmp_path / "limits.sqlite3")
+    baseline = len(SQLiteStore(path).list_items())
     monkeypatch.setenv("FINDIT_PUBLIC", "1")
     monkeypatch.setenv("FINDIT_ALLOWED_HOSTS", "localhost")
     monkeypatch.setenv("SECRET_KEY", "stable-fictional-rate-limit-key")
@@ -227,9 +227,11 @@ def test_public_forms_reject_bots_and_limit_attempts_across_app_instances(tmp_pa
         assert connection.execute("SELECT COUNT(*) FROM submission_attempts").fetchone()[0] == 4
         assert "127.0.0.1" not in str(connection.execute(
             "SELECT actor_key FROM submission_attempts").fetchall())
-    assert len(SQLiteStore(path).list_items()) == 6
+    assert len(SQLiteStore(path).list_items()) == baseline
 
 
+# Security: hiding a report removes it from public pages, photos and matching, and is staff-only.
+def test_staff_visibility_hides_reports_photos_and_matches(tmp_path, monkeypatch):
     path = initialize_database(tmp_path / "moderation.sqlite3")
     store = SQLiteStore(path)
     data = report_data("", "Found")

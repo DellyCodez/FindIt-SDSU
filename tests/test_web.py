@@ -65,8 +65,9 @@ def test_technical_report_is_linked_and_served_as_pdf(tmp_path):
 def test_report_claim_review_journey_and_privacy(tmp_path):
     client, store, path = client_and_store(tmp_path)
     csrf = token(client)
+    baseline = len(store.list_items())
     assert client.post("/items/new", data={"title": "Bad", "csrf_token": csrf}).status_code == 200
-    assert len(store.list_items()) == 6
+    assert len(store.list_items()) == baseline
     report = dict(csrf_token=csrf, kind="Found", title="Striped umbrella",
                   description="Navy and cream stripes with a wooden handle.",
                   category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat(),
@@ -74,7 +75,7 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
     response = client.post("/items/new", data=report, follow_redirects=True)
     assert response.status_code == 200
     assert b"Striped umbrella" in response.data
-    assert len(store.list_items()) == 7
+    assert len(store.list_items()) == baseline + 1
     assert b"Striped umbrella" in client.get("/items?q=umbrella&kind=Found").data
     item_id = store.list_items({"q": "umbrella"})[0]["id"]
     assert b"private-reporter@example.test" not in client.get(f"/items/{item_id}").data
@@ -112,6 +113,7 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
 def test_bad_input_and_csrf_rejected(tmp_path):
     client, store, _ = client_and_store(tmp_path)
     csrf = token(client)
+    baseline = len(store.list_items())
     assert client.post("/items/new", data={"csrf_token": "wrong"}).status_code == 400
     invalid_report = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost", title="Future item",
         description="A made up item description", category="Other", location="Malcolm A. Love Library",
@@ -119,18 +121,18 @@ def test_bad_input_and_csrf_rejected(tmp_path):
     assert invalid_report.status_code == 200
     assert b'aria-invalid="true"' in invalid_report.data
     assert b"Please check the highlighted fields" in invalid_report.data
-    assert len(store.list_items()) == 6
+    assert len(store.list_items()) == baseline
     exposed_contact = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Fictional item", description="Call 619-555-0123 to find this item.",
         category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat()))
     assert b"Keep email addresses and phone numbers out of public details" in exposed_contact.data
-    assert len(store.list_items()) == 6
+    assert len(store.list_items()) == baseline
     compact_date = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Invalid date format", description="This fictional report has a compact date.",
         category="Other", location="Malcolm A. Love Library", report_date=campus_date().strftime("%Y%m%d")))
     assert compact_date.status_code == 200
     assert b"Choose a valid date" in compact_date.data
-    assert len(store.list_items()) == 6
+    assert len(store.list_items()) == baseline
     invalid_claim = client.post("/items/2/claim", data=dict(csrf_token=csrf, name="A",
         contact="not-an-email", explanation="too short"))
     assert invalid_claim.status_code == 200
@@ -178,8 +180,9 @@ def test_lost_report_and_rejected_claim_survive_restart(tmp_path):
 # Integrity: verifies SQLite foreign keys pragma, direct invalid inserts, and trigger rollbacks on direct SQL operations.
 def test_database_constraints_and_repeatable_setup(tmp_path):
     client, store, path = client_and_store(tmp_path)
+    baseline = len(store.list_items())
     initialize_database(path)
-    assert len(store.list_items()) == 6  # setup preserves existing reports
+    assert len(store.list_items()) == baseline  # setup preserves existing reports
     with closing(connect(path)) as connection:
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         with pytest.raises(sqlite3.IntegrityError):
