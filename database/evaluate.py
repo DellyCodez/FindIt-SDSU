@@ -22,9 +22,9 @@ from app.storage import SQLiteStore, connect
 ANCHOR = date(2026, 8, 1)
 RECORDS = 4800
 PAIRS = (
-    ("Drinkware", "Library", "Red thermos with yellow star", "A red thermos with a yellow star sticker on the base.", "Water Bottle", "Red"),
-    ("Bags", "Student Union", "Green backpack with moon patch", "A green canvas backpack with an embroidered moon patch.", "Backpack", "Green"),
-    ("Electronics", "Engineering Building", "Silver laptop with blue strap", "A silver laptop in a sleeve with a blue striped strap.", "Laptop", "Silver"),
+    ("Drinkware", "Malcolm A. Love Library", "Red thermos with yellow star", "A red thermos with a yellow star sticker on the base.", "Water Bottle", "Red"),
+    ("Bags", "Conrad Prebys Aztec Student Union", "Green backpack with moon patch", "A green canvas backpack with an embroidered moon patch.", "Backpack", "Green"),
+    ("Electronics", "Engineering", "Silver laptop with blue strap", "A silver laptop in a sleeve with a blue striped strap.", "Laptop", "Silver"),
     ("Keys", "West Commons", "Brass keys on orange cord", "Two brass keys attached to an orange woven cord.", "Keys", "Gold"),
     ("Clothing", "Campus Green", "Purple jacket with white zipper", "A purple jacket with a distinctive white front zipper.", "Clothing", "Purple"),
     ("Other", "Arts and Letters", "Yellow notebook with sun drawing", "A yellow notebook with a small sun drawing on the cover.", "Notebook", "Yellow"),
@@ -141,9 +141,9 @@ def run():
         print(f"Known-pair retrieval: {correct}/{len(known)} curated fictional pairs in top 3 suggestions")
         assert correct == len(known)
         phone = store.create_item(dict(kind="Lost", title="iPhone 14 Pro Max", description="Black phone with a chipped camera ring and crescent sticker.",
-                                      category="Electronics", location="Library", report_date="2026-09-26", item_type="Smartphone", color="Black"))
+                                      category="Electronics", location="Malcolm A. Love Library", report_date="2026-09-26", item_type="Smartphone", color="Black"))
         earbuds = store.create_item(dict(kind="Found", title="Black earbuds in case", description="Black case with a crescent sticker near the library.",
-                                        category="Electronics", location="Library", report_date="2026-09-27", item_type="Earbuds", color="Black"))
+                                        category="Electronics", location="Malcolm A. Love Library", report_date="2026-09-27", item_type="Earbuds", color="Black"))
         negative = earbuds["id"] not in [match["item"]["id"] for match in possible_matches(store, phone)]
         print("Curated incompatible-type false positive excluded:", negative)
         assert negative

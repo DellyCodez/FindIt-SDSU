@@ -6,14 +6,14 @@ from datetime import timedelta
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.legacy_test_fixture import remove_phase_two
-from app.test_support import signed_in
+from tests.legacy_fixture import assert_records_kept, remove_phase_two, snapshot
+from tests.support import signed_in
 from app.workspace import change_claim
 from app.matching import possible_matches, words
-from app.storage import SQLiteStore, connect
+from app.storage import SCHEMA_VERSION, SQLiteStore, connect
 
 
-def report(store, kind, title, description, category="Drinkware", location="Library", days_ago=0, **attributes):
+def report(store, kind, title, description, category="Drinkware", location="Malcolm A. Love Library", days_ago=0, **attributes):
     return store.create_item(dict(
         kind=kind, title=title, description=description,
         category=category, location=location,
@@ -66,7 +66,7 @@ def test_known_pair_reasons_and_false_leads(tmp_path):
     assert [match["item"]["id"] for match in matches] == [found["id"]]
     assert matches[0]["score"] >= 60
     assert "Same category" in matches[0]["reasons"]
-    assert "Same location" in matches[0]["reasons"]
+    assert "Same building" in matches[0]["reasons"]
     assert "red" in matches[0]["reasons"][-1]
     reverse = possible_matches(store, found)
     assert lost["id"] in [match["item"]["id"] for match in reverse]
@@ -107,8 +107,8 @@ def test_public_evidence_ranking_returned_items_and_private_claims(tmp_path):
     assert set(by_id) == {best["id"], away["id"], later["id"]}
     assert by_id[best["id"]]["score"] > by_id[away["id"]]["score"]
     assert by_id[best["id"]]["score"] > by_id[later["id"]]["score"]
-    assert "Same location" in by_id[best["id"]]["reasons"]
-    assert "Same location" not in by_id[away["id"]]["reasons"]
+    assert "Same building" in by_id[best["id"]]["reasons"]
+    assert "Same building" not in by_id[away["id"]]["reasons"]
     assert "Dates close together" not in by_id[later["id"]]["reasons"]
     assert color_only["id"] not in by_id
     assert all(match["item"]["kind"] == "Found" for match in matches)
@@ -164,8 +164,7 @@ def test_existing_database_upgrades_without_losing_records(tmp_path):
         connection.execute("DROP INDEX idx_items_match_type")
         for column in ("item_type", "brand", "model", "color", "contact_email", "distinguishing_features"):
             connection.execute(f"ALTER TABLE items DROP COLUMN {column}")
-        before = {table: [tuple(row) for row in connection.execute(
-            f"SELECT * FROM {table} ORDER BY id")] for table in tables}
+        before = snapshot(connection, tables)
         connection.execute("PRAGMA user_version = 1")
     initialize_database(path)
     upgraded = SQLiteStore(path)
@@ -174,9 +173,8 @@ def test_existing_database_upgrades_without_losing_records(tmp_path):
     initialize_database(path)  # repeat setup must not duplicate fixtures or claims
     assert len(upgraded.list_items()) == 7
     with closing(connect(path)) as connection:
-        assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(
-            f"SELECT * FROM {table} ORDER BY id")] for table in tables} == before
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert_records_kept(before, snapshot(connection, tables))
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         indexes = {row[1] for row in connection.execute("PRAGMA index_list(items)")}
         assert "idx_items_match_candidates" in indexes

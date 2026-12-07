@@ -13,15 +13,16 @@ from app import create_app
 from app.campus import campus_date
 from app.analytics import dashboard_data
 from app.init_db import initialize_database
-from app.storage import PROJECT_ROOT, SQLiteStore, connect
-from app.test_support import signed_in
+from app.init_db import columns
+from app.storage import SCHEMA_VERSION, PROJECT_ROOT, SQLiteStore, connect
+from tests.support import signed_in
 from app.workspace import change_claim
 from app.claim_tracking import new_receipt
 
 
 def report(kind="Found", **overrides):
     return dict(title="Blue Atlas notebook", description="Canvas cover with a crescent stamp.",
-                kind=kind, category="Other", item_type="Notebook", location="Library",
+                kind=kind, category="Other", item_type="Notebook", location="Malcolm A. Love Library",
                 report_date=campus_date().isoformat(), contact_email="finder@example.test") | overrides
 
 
@@ -58,7 +59,7 @@ def test_fts_filters_pagination_and_updates(store):
     assert client.get("/items?q=%22%27%20OR%20%2A").status_code == 200
     with store.connection() as db:
         db.execute("UPDATE items SET title = 'Purple portfolio' WHERE id = 1")
-        db.execute("UPDATE locations SET name = 'Main Library' WHERE name = 'Library'")
+        db.execute("UPDATE locations SET name = 'Main Library' WHERE name = 'Malcolm A. Love Library'")
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
     assert [item["id"] for item in store.list_items({"q": "purple main library"})] == [1]
     assert not store.list_items({"q": "finder example"})
@@ -116,7 +117,8 @@ def test_hidden_claim_integrity_and_accurate_analytics(store):
     assert not store.review_claim(first, "approve")
     with store.connection() as db:
         with pytest.raises(sqlite3.IntegrityError):
-            db.execute("UPDATE claims SET status = 'Approved' WHERE id = ?", (first,))
+            db.execute("""UPDATE claims SET stage = 'Awaiting collection',
+                          collection_instructions = 'Pick up at the desk' WHERE id = ?""", (first,))
     store.set_item_visibility(item["id"], "Visible")
     with ThreadPoolExecutor(max_workers=2) as workers:
         outcomes = list(workers.map(lambda key: store.review_claim(key, "approve"), (first, second)))
@@ -131,7 +133,7 @@ def test_hidden_claim_integrity_and_accurate_analytics(store):
     assert stats["return_rate"] == 100
     assert stats["claims"]["Collected"] == stats["claims"]["Rejected"] == 1
     assert {"Awaiting collection", "Collected", "Rejected", "Hidden", "Visible"} <= {row["action"] for row in stats["activity"]}
-    assert [dict(row) for row in stats["breakdowns"]["location"]] == [{"label": "Library", "amount": 1}]
+    assert [dict(row) for row in stats["breakdowns"]["location"]] == [{"label": "Malcolm A. Love Library", "amount": 1}]
     assert dashboard_data(store, "2000-01-01", "2000-02-01")["return_rate"] is None
 
 
@@ -174,11 +176,15 @@ def test_v8_migration_backup_preserves_wal_data_and_is_repeatable(tmp_path):
     [backup] = list(tmp_path.glob("legacy.sqlite3.before-v8-*.sqlite3"))
     with closing(connect(backup)) as before, closing(connect(db_path)) as after:
         assert before.execute("PRAGMA user_version").fetchone()[0] == 8
-        assert after.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert after.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         for table in ("items", "claims"):
-            original = [tuple(row) for row in before.execute(f"SELECT * FROM {table}")]
-            upgraded = [tuple(row)[:len(original[0])] for row in after.execute(f"SELECT * FROM {table}")]
-            assert original == upgraded
+            # Migration 013 retires claims.status (its value lives on in claims.stage),
+            # so compare every column the two versions share.
+            shared = sorted(set(columns(before, table)) & set(columns(after, table)))
+            assert "status" not in columns(after, "claims")
+            query = f"SELECT {', '.join(shared)} FROM {table} ORDER BY id"
+            assert [tuple(row) for row in before.execute(query)] == [tuple(row) for row in after.execute(query)]
+        assert after.execute("SELECT stage FROM claims WHERE id = 1").fetchone()[0] == "Submitted"
         assert not after.execute("PRAGMA foreign_key_check").fetchall()
     assert SQLiteStore(db_path).list_items({"q": "canvas patches"})[0]["id"] == 1
     initialize_database(db_path)

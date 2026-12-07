@@ -76,84 +76,116 @@ def days_apart(when, other):
     return abs((when - date.fromisoformat(other["report_date"])).days)
 
 
-def possible_matches(store, item, limit=3, *, candidate_query=None, connection=None):
-    """Rank plausible opposite-type reports; a score is similarity, not ownership proof."""
-    if item.get("recovery_status", item["status"]) != "Open":
-        return []
-    when = date.fromisoformat(item["report_date"])
-    ordinal = when.toordinal()
+# Score thresholds, chosen with database/matching_evaluation.py (see docs/matching.md).
+SHOW_AT = 45   # item pages, the post-report dialog and the compare page
+ALERT_AT = 55  # workspace alerts and the staff "Possible matches" queue
+
+
+def search_window(item):
+    """A lost item can only be found after it was lost (two days of slack for typos)."""
+    ordinal = date.fromisoformat(item["report_date"]).toordinal()
     first_offset, last_offset = (-2, 45) if item["kind"] == "Lost" else (-45, 2)
     first = date.fromordinal(max(1, ordinal + first_offset)).isoformat()
     last = date.fromordinal(min(date.max.toordinal(), ordinal + last_offset)).isoformat()
-    item_type = resolved_type(item)
-    source_title = words(item["title"])
-    source_words = words(item["title"] + " " + item["description"] + " " +
-                         (item.get("distinguishing_features") or ""))
-    source_color = primary_color(item)
-    source_brand = recognizable_brand(item)
-    results = []
-    candidates = (candidate_query(item, first, last, connection=connection) if candidate_query
-                  else store.match_candidates(item, first, last))
-    for other in candidates:
-        other_type = resolved_type(other)
-        if item_type and other_type and item_type != other_type:
-            continue
-        other_brand = recognizable_brand(other)
-        if source_brand and other_brand and source_brand != other_brand:
-            continue
-        if item.get("model") and other.get("model") and not same_attribute(item, other, "model"):
-            continue
-        other_color = primary_color(other)
-        if source_color and other_color and source_color != other_color:
-            continue
-        title_shared = source_title & words(other["title"])
-        shared = source_words & words(other["title"] + " " + other["description"] + " " +
-                                      (other.get("distinguishing_features") or ""))
-        brand_match = bool(source_brand and source_brand == other_brand)
-        model_match = same_attribute(item, other, "model")
-        same_known_type = bool(item_type and item_type == other_type and item_type == "Earbuds")
-        if not shared and not (brand_match and model_match) and not (
-                same_known_type and (brand_match or model_match) and days_apart(when, other) <= 2):
-            continue
-        if (not item_type or not other_type or item["category"] == "Other") and len(shared) < 2 and not model_match:
-            continue
-        days = days_apart(when, other)
-        date_points = 10 if days <= 2 else 8 if days <= 7 else 5 if days <= 14 else 2
+    return first, last
+
+
+def score_pair(item, other, *, when=None, item_type=None, source=None):
+    """Score one opposite report, or return None when something clearly contradicts it.
+
+    Missing details never cost points, so a plain notebook is not punished for having no
+    brand. Known details that disagree (another type, brand, model or color) rule a report out.
+    """
+    when = when or date.fromisoformat(item["report_date"])
+    item_type = item_type if item_type is not None else resolved_type(item)
+    if source is None:
+        source = (words(item["title"]),
+                  words(item["title"] + " " + item["description"] + " " + (item.get("distinguishing_features") or "")),
+                  primary_color(item), recognizable_brand(item))
+    source_title, source_words, source_color, source_brand = source
+    other_type = resolved_type(other)
+    if item_type and other_type and item_type != other_type:
+        return None
+    other_brand = recognizable_brand(other)
+    if source_brand and other_brand and source_brand != other_brand:
+        return None
+    if item.get("model") and other.get("model") and not same_attribute(item, other, "model"):
+        return None
+    other_color = primary_color(other)
+    if source_color and other_color and source_color != other_color:
+        return None
+    title_shared = source_title & words(other["title"])
+    shared = source_words & words(other["title"] + " " + other["description"] + " " +
+                                  (other.get("distinguishing_features") or ""))
+    brand_match = bool(source_brand and source_brand == other_brand)
+    model_match = same_attribute(item, other, "model")
+    days = days_apart(when, other)
+    same_type = bool(item_type and item_type == other_type)
+    # Category, type and date alone describe half the campus. Ask for one real clue:
+    # a shared word, or a brand and model. Earbuds are the exception: people rarely know
+    # the model or write much about them, so the same brand within two days is enough.
+    if not shared and not (brand_match and model_match) and not (
+            same_type and item_type == "Earbuds" and (brand_match or model_match) and days <= 2):
+        return None
+    if (not item_type or not other_type or item["category"] == "Other") and len(shared) < 2 and not model_match:
+        return None
+    same_location = item["location_id"] == other["location_id"] and item.get("location") != "Other"
+    same_area = bool(item.get("area")) and item.get("area") == other.get("area")
+    date_points = 12 if days <= 2 else 8 if days <= 7 else 4 if days <= 14 else 0
+    if "Approximate" in (item.get("precision"), other.get("precision")):
+        date_points = min(date_points, 8)
+    detail_points = min(20, 7 * len(title_shared) + 3 * len(shared - title_shared))
+    score = (14 + (20 if same_type else 0) + (14 if brand_match else 0) + (14 if model_match else 0)
+             + (6 if source_color and source_color == other_color else 0)
+             + (12 if same_location else 0) + (4 if same_area else 0) + date_points + detail_points)
+    reasons = ["Same category"]
+    if same_type:
+        reasons.append("Same item type: " + item_type)
+    if same_location:
+        reasons.append("Same building" + (f", {item['area'].lower()}" if same_area else ""))
+    if days <= 14:
+        found_date = other["report_date"] if item["kind"] == "Lost" else item["report_date"]
+        lost_date = item["report_date"] if item["kind"] == "Lost" else other["report_date"]
         if "Approximate" in (item.get("precision"), other.get("precision")):
-            date_points = min(date_points, 5)
-        detail_points = min(20, 10 * len(title_shared) + 4 * len(shared - title_shared))
-        score = 20 + (22 if item_type and item_type == other_type else 0)
-        same_location = item["location_id"] == other["location_id"] and item.get("location") != "Other"
-        score += (12 if same_location else 0) + date_points
-        score += detail_points + (6 if brand_match else 0) + (10 if model_match else 0)
-        score += 5 if source_color and source_color == other_color else 0
-        if score < 55:
-            continue
-        reasons = ["Same category"]
-        if item_type and item_type == other_type:
-            reasons.append("Same item type: " + item_type)
-        if same_location:
-            reasons.append("Same location")
-        if days <= 14:
-            found_date = other["report_date"] if item["kind"] == "Lost" else item["report_date"]
-            lost_date = item["report_date"] if item["kind"] == "Lost" else other["report_date"]
-            if item.get("precision") == "Approximate" or other.get("precision") == "Approximate":
-                reasons.append("Approximate dates are close")
-            elif days == 0:
-                reasons.append("Reported on the same day")
-            else:
-                direction = "after" if found_date > lost_date else "before"
-                reasons.append(f"Found {days} day{'s' if days != 1 else ''} {direction} the reported loss")
-        if brand_match:
-            reasons.append("Matching brand: " + (item.get("brand") or other.get("brand") or source_brand.title()))
-        if model_match:
-            reasons.append("Matching model: " + item["model"])
-        if source_color and source_color == other_color:
-            reasons.append("Matching color: " + source_color.title())
-        if shared:
-            prominent = sorted(title_shared) + sorted(shared - title_shared)
-            reasons.append("Shared details: " + ", ".join(prominent[:3]))
-        results.append({"item": other, "score": min(100, score), "reasons": reasons})
+            reasons.append("Approximate dates are close")
+        elif days == 0:
+            reasons.append("Reported on the same day")
+        else:
+            direction = "after" if found_date > lost_date else "before"
+            reasons.append(f"Found {days} day{'s' if days != 1 else ''} {direction} the reported loss")
+    if brand_match:
+        reasons.append("Matching brand: " + (item.get("brand") or other.get("brand") or source_brand.title()))
+    if model_match:
+        reasons.append("Matching model: " + item["model"])
+    if source_color and source_color == other_color:
+        reasons.append("Matching color: " + source_color.title())
+    if shared:
+        prominent = sorted(title_shared) + sorted(shared - title_shared)
+        reasons.append("Shared details: " + ", ".join(prominent[:3]))
+    return {"item": other, "score": min(100, score), "reasons": reasons}
+
+
+def possible_matches(store, item, limit=3, *, minimum=SHOW_AT, candidate_query=None, connection=None):
+    """Rank plausible opposite-type reports. A score is similarity, never proof of ownership.
+
+    The database narrows the candidates first (opposite kind, same category, a sensible
+    date window, a compatible type and color, newest 300), so a big board is never scored
+    in full. Two identical found items both come back; telling them apart is the job of the
+    owner questions and staff review, not of this score.
+    """
+    if item.get("recovery_status", item["status"]) != "Open":
+        return []
+    first, last = search_window(item)
+    when = date.fromisoformat(item["report_date"])
+    item_type = resolved_type(item)
+    source = (words(item["title"]),
+              words(item["title"] + " " + item["description"] + " " + (item.get("distinguishing_features") or "")),
+              primary_color(item), recognizable_brand(item))
+    candidates = (candidate_query(item, first, last, connection=connection) if candidate_query
+                  else store.match_candidates(item, first, last, connection=connection))
+    results = [match for other in candidates
+               if (match := score_pair(item, other, when=when, item_type=item_type, source=source))
+               and match["score"] >= minimum]
     return sorted(results, key=lambda match: (-match["score"], -match["item"]["id"]))[:limit]
 
 

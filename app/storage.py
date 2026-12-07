@@ -8,7 +8,7 @@ import sqlite3
 import time
 from uuid import uuid4
 
-from .matching import possible_matches
+from .matching import ALERT_AT, possible_matches
 from .search import fts_expression
 from .workspace import OPEN_CLAIM_LIMIT, claim_event, change_claim, eligible_report
 
@@ -16,7 +16,7 @@ from .workspace import OPEN_CLAIM_LIMIT, claim_event, change_claim, eligible_rep
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE = PROJECT_ROOT / "instance" / "findit.sqlite3"
 DEMO_REPORTER_EMAIL = "reporter@example.test"
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 
 def database_path():
@@ -80,7 +80,7 @@ class SQLiteStore:
 
     ITEM_SELECT = """
         SELECT i.id, i.kind, i.title, i.description, i.report_date, i.status, i.visibility,
-               i.category_id, i.location_id, i.item_type, i.brand, i.model, i.color,
+               i.category_id, i.location_id, i.area, i.item_type, i.brand, i.model, i.color,
                i.distinguishing_features, i.account_id, i.precision, i.observed_time,
                i.custody, i.custody_office, iv.item_id IS NOT NULL AS in_inventory,
                rs.recovery_status,
@@ -172,6 +172,9 @@ class SQLiteStore:
         if item.get("item_type") and item["item_type"] != "Other":
             sql += " AND (i.item_type = ? OR i.item_type IS NULL OR i.item_type = 'Other')"
             values.append(item["item_type"])
+        if item.get("color") and item["color"] != "Other":
+            sql += " AND (i.color IS NULL OR i.color = 'Other' OR i.color = ?)"
+            values.append(item["color"])
         sql += " ORDER BY i.report_date DESC, i.id DESC LIMIT 300"
         if connection is not None:
             return [dict(row) for row in connection.execute(sql, values)]
@@ -215,25 +218,35 @@ class SQLiteStore:
                     if existing:
                         connection.rollback()
                         return None
+                # users keeps the contact recorded with each submission (Phase 1 guest reports had
+                # no account). A signed-in reporter's own name and email are that contact.
+                reporter_email = DEMO_REPORTER_EMAIL
+                if account_id:
+                    owner = connection.execute("SELECT name, email FROM accounts WHERE id = ?", (account_id,)).fetchone()
+                    if owner:
+                        connection.execute("INSERT INTO users(name, email) VALUES (?, ?) ON CONFLICT(email) DO NOTHING",
+                                           (owner["name"], owner["email"]))
+                        reporter_email = owner["email"]
                 cursor = connection.execute("""
                     INSERT INTO items
                         (reporter_id, category_id, location_id, title, description, kind,
                          report_date, item_type, brand, model, color, contact_email,
-                         distinguishing_features, account_id, precision, observed_time, custody, custody_office, private_details)
+                         distinguishing_features, account_id, precision, observed_time, custody, custody_office,
+                         private_details, area)
                     VALUES (
                         (SELECT id FROM users WHERE email = ?),
                         (SELECT id FROM categories WHERE name = ?),
                         (SELECT id FROM locations WHERE name = ?),
-                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                        ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                     )
-                """, (DEMO_REPORTER_EMAIL, data["category"], data["location"],
+                """, (reporter_email, data["category"], data["location"],
                       data["title"], data["description"], data["kind"], data["report_date"],
                       data.get("item_type") or None, data.get("brand") or None,
                       data.get("model") or None, data.get("color") or None,
                       data.get("contact_email") or None,
                       data.get("distinguishing_features") or None, account_id, data.get("precision", "Exact"),
                       data.get("observed_time") or None, data.get("custody") or None, data.get("custody_office") or None,
-                      data.get("private_details") or None))
+                      data.get("private_details") or None, data.get("area") or None))
                 self.write_photos(connection, cursor.lastrowid, photos, written)
                 if fingerprint:
                     connection.execute("INSERT INTO report_deduplication VALUES (?, ?, ?)",
@@ -275,12 +288,12 @@ class SQLiteStore:
                 db.execute("""UPDATE items SET category_id=(SELECT id FROM categories WHERE name=?),
                     location_id=(SELECT id FROM locations WHERE name=?), title=?,description=?,report_date=?,
                     item_type=?,brand=?,model=?,color=?,contact_email=?,distinguishing_features=?,
-                    precision=?,observed_time=?,custody=?,custody_office=?,private_details=? WHERE id=?""",
+                    precision=?,observed_time=?,custody=?,custody_office=?,private_details=?,area=? WHERE id=?""",
                     (data["category"],data["location"],data["title"],data["description"],data["report_date"],
                      data["item_type"],data["brand"] or None,data["model"] or None,data["color"] or None,
                      data["contact_email"] or None,data["distinguishing_features"] or None,data["precision"],
                      data["observed_time"] or None,data["custody"] or None,data["custody_office"] or None,
-                     data["private_details"] or None,item_id))
+                     data["private_details"] or None,data.get("area") or None,item_id))
                 if photos or data.get("remove_photos"):
                     replaced = [row[0] for row in db.execute("DELETE FROM item_photos WHERE item_id=? RETURNING file_name", (item_id,))]
                     self.write_photos(db, item_id, photos, written)
@@ -304,7 +317,8 @@ class SQLiteStore:
         def write(owner, key, kind, main, other, message):
             db.execute("""INSERT OR IGNORE INTO notifications(account_id,dedupe,kind,item_id,related_item_id,message)
                 VALUES (?,?,?,?,?,?)""", (owner,key,kind,main,other,message))
-        matches = possible_matches(self, item, limit=20, candidate_query=self.match_candidates, connection=db)
+        matches = possible_matches(self, item, limit=20, minimum=ALERT_AT, candidate_query=self.match_candidates,
+                                   connection=db)
         # One found item that fits several lost reports is ambiguous: say so, without naming anyone.
         several = item["kind"] == "Found" and len(matches) > 1
         for match in matches:

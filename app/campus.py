@@ -15,7 +15,10 @@ POLICE = "https://police.sdsu.edu/divisions-operations/property-evidence-unit"
 LIBRARY = "https://libinfo.sdsu.edu/faq/354069"
 CARD = "https://sdsucard.sdsu.edu/lost"
 KEYS = "https://police.sdsu.edu/divisions-operations/access-control-key-issue"
-MAP = "https://map.sdsu.edu/"
+# Official interactive SDSU campus map (linked from sdsu.edu). report.html mirrors
+# CAMPUS_MAP_URL in a local Jinja `set` because templates have no Python context entry.
+CAMPUS_MAP_URL = "https://map.concept3d.com/?id=801"
+MAP = CAMPUS_MAP_URL
 UNION = "https://as.sdsu.edu/union/infocenter/"
 
 OFFICES = (
@@ -60,8 +63,9 @@ MAP_QUERIES = {
     "police": "San Diego State University Police Department",
 }
 LOCATION_TO_OFFICE = {
-    "Library": "library", "Student Union": "union", "Aztec Recreation Center": "arc",
-    "Viejas Arena": "arena", "Residence Halls": "housing", "Aztec Shops": "shops", "West Commons": "shops",
+    "Malcolm A. Love Library": "library", "Conrad Prebys Aztec Student Union": "union",
+    "Aztec Recreation Center": "arc", "Viejas Arena": "arena", "Residence Halls": "housing",
+    "SDSU Bookstore": "shops", "West Commons": "shops",
 }
 
 

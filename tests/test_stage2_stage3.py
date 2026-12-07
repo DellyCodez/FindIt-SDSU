@@ -12,10 +12,10 @@ from werkzeug.security import generate_password_hash
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.legacy_test_fixture import remove_phase_two
-from app.test_support import signed_in
+from tests.legacy_fixture import assert_records_kept, remove_phase_two, snapshot
+from tests.support import signed_in
 from app.matching import possible_matches, same_model
-from app.storage import SQLiteStore, connect
+from app.storage import SCHEMA_VERSION, SQLiteStore, connect
 
 
 PUBLIC_ORIGIN = "https://localhost"
@@ -36,7 +36,7 @@ def csrf_token(client):
 def report_data(csrf, kind, **changes):
     values = dict(csrf_token=csrf, kind=kind, title="Matte red bottle with crescent sticker",
                   description="Matte red bottle with black loop lid and pale crescent sticker near its base.",
-                  category="Drinkware", item_type="Water Bottle", location="Library",
+                  category="Drinkware", item_type="Water Bottle", location="Malcolm A. Love Library",
                   report_date=campus_date().isoformat(), brand="Sierra Bottle", model="Trail 32",
                   color="Red", contact_email=f"{kind.lower()}-reporter@example.test")
     return {**values, **changes}
@@ -64,8 +64,7 @@ def test_published_v4_layout_migrates_without_losing_photos_or_claims(tmp_path):
         connection.execute("ALTER TABLE item_photos RENAME COLUMN byte_count TO byte_size")
         connection.execute("ALTER TABLE item_photos DROP COLUMN mime_type")
         connection.execute("PRAGMA user_version = 4")
-        before = {table: [tuple(row) for row in connection.execute(f"SELECT * FROM {table} ORDER BY id")]
-                  for table in ("users", "categories", "locations", "claims")}
+        before = snapshot(connection, ("users", "categories", "locations", "claims"))
     initialize_database(path)
     upgraded = SQLiteStore(path)
     assert upgraded.get_item(created["id"])["color"] == "Red"
@@ -74,10 +73,9 @@ def test_published_v4_layout_migrates_without_losing_photos_or_claims(tmp_path):
     assert (upgraded.upload_dir / upgraded.get_photo(photo["id"])["file_name"]).is_file()
     assert upgraded.list_claims()[0]["id"] == claim["id"]
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
-        assert {table: [tuple(row)[:len(before[table][0])] for row in connection.execute(f"SELECT * FROM {table} ORDER BY id")]
-                for table in before} == before
+        assert_records_kept(before, snapshot(connection, before))
     initialize_database(path)
     assert len(SQLiteStore(path).list_photos(created["id"])) == 1
 
@@ -237,7 +235,7 @@ def test_version_six_migration_preserves_reports_and_claims(tmp_path):
     initialize_database(path)
     initialize_database(path)
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
                 for table in before} == before
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
@@ -296,7 +294,7 @@ def test_version_seven_migration_preserves_claims_and_visibility_defaults(tmp_pa
     initialize_database(path)
     initialize_database(path)
     with closing(connect(path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert [tuple(row) for row in connection.execute("SELECT * FROM claims")] == before
         assert connection.execute("SELECT visibility FROM items WHERE id = ?", (item["id"],)).fetchone()[0] == "Visible"
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []

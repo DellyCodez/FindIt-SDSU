@@ -126,7 +126,7 @@ function edge(slide, x1, y1, x2, y2) {
     row.forEach((value, column) => text(slide, value, columns[column], y, column === 0 ? 230 : 420, 56,
       { size: 17, bold: column === 0, fill: column === 1 ? color.muted : color.ink }));
   });
-  notes(slide, ["Alexander · 45 sec. Phase 1 gave us a working Flask app with SQLite, photo reports and structured matching. We kept that base. Phase 2 makes it easier to find reports and follow a claim, and it gives reviewers database-backed views of what happened."], ["Git base: work/unified-site, commit 507a1da.", "Migration: database/migrations/009_phase_two.sql."]);
+  notes(slide, ["Alexander · 45 sec. Phase 1 gave us a working Flask app with SQLite, photo reports and structured matching. We kept that base. Phase 2 makes it easier to find reports and follow a claim, and it gives reviewers database-backed views of what happened."], ["Git base: work/unified-site, commit 507a1da.", "Schema: database/schema.sql."]);
 }
 {
   const slide = body("The public report board", "Search and report from the same interface on desktop or phone");
@@ -179,7 +179,7 @@ function edge(slide, x1, y1, x2, y2) {
   node(slide, "claim_receipts", "PK/FK claim, unique digest", 876, 394, 328, 72);
   node(slide, "moderation_events", "FK item, optional FK claim", 876, 484, 328, 81);
   text(slide, "Full key and cardinality detail appears in the technical report", 64, 610, 1152, 28, { size: 13, fill: color.muted });
-  notes(slide, ["Andy · 45 sec. Categories and locations have their own identities, so we do not repeat their labels on every row. Photos depend on an item and position. Claim receipts are optional because existing claims predate them. Submission attempts record a rate-limit bucket independently of user contacts."], ["Source: database/schema.sql and database/migrations/009_phase_two.sql.", "Full entity–relationship diagram: technical report, figure 2."]);
+  notes(slide, ["Andy · 45 sec. Categories and locations have their own identities, so we do not repeat their labels on every row. Photos depend on an item and position. Claim receipts are optional because existing claims predate them. Submission attempts record a rate-limit bucket independently of user contacts."], ["Source: database/schema.sql.", "Full entity–relationship diagram: technical report, figure 2."]);
 }
 {
   const slide = body("How claim approval stays consistent", "The database commits the decision and the report state together");
@@ -193,7 +193,7 @@ function edge(slide, x1, y1, x2, y2) {
   text(slide, "Course concepts", 856, 249, 334, 36, { size: 22, bold: true, fill: color.white });
   ["Foreign keys and normalization", "Constraints and a partial index", "Views and aggregate queries", "Transactions and triggers"].forEach((value, index) =>
     text(slide, value, 856, 313 + 56 * index, 323, 47, { size: 17, fill: color.onDark }));
-  notes(slide, ["Andy · 42 sec. If two reviewers choose approve at nearly the same time, the first transaction gets the writer reservation. When the second rechecks the state, that competing claim is already rejected. Even direct database writes have to satisfy the trigger and partial unique index."], ["See app/storage.py review_claim(), database/schema.sql, and migration 009."]);
+  notes(slide, ["Andy · 42 sec. If two reviewers choose approve at nearly the same time, the first transaction gets the writer reservation. When the second rechecks the state, that competing claim is already rejected. Even direct database writes have to satisfy the trigger and partial unique index."], ["See app/storage.py review_claim(), app/workspace.py change_claim(), and database/schema.sql."]);
 }
 {
   const slide = body("Search performance on synthetic data", "SQLite 3.49.1, 12,000 fictional reports, 40 warm runs per query");

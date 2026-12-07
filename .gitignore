@@ -29,6 +29,8 @@ coverage/
 *.sqlite
 *.sqlite3
 *.sqlite3-*
+# The version 12 upgrade fixture is fictional demo data and has to be in Git for the tests.
+!tests/fixtures/*.sqlite3
 instance/
 uploads/
 *.log
@@ -40,3 +42,5 @@ Thumbs.db
 # Temporary office artifacts
 ~$*
 *.tmp
+# Iteration plans (local working notes, not for the shared branches)
+docs/plans/

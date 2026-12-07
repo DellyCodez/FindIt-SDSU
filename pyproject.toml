@@ -1,0 +1,4 @@
+# Test settings. The app itself is installed from requirements.txt, not as a package.
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

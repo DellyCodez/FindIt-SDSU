@@ -12,7 +12,10 @@
   accent-color: var(--red);
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+html { overflow-x: clip; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; overflow-wrap: break-word; }
+svg, video, canvas { max-width: 100%; }
+main, main > * { min-width: 0; }
 main { flex: 1; }
 main:focus { outline: none; }
 ::selection { background: var(--selection); color: var(--ink); }
@@ -114,7 +117,8 @@ button { cursor: pointer; }
 
 @media (max-width: 860px) {
   .nav-wrap { flex-wrap: wrap; gap: 0 10px; padding-top: 10px; }
-  .main-nav { order: 3; flex: 0 0 100%; margin: 4px 0 6px -12px; }
+  .main-nav { order: 3; flex: 0 0 100%; margin: 4px 0 6px -12px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .main-nav::-webkit-scrollbar { display: none; }
   .nav-actions { margin-left: auto; }
 }
 @media (max-width: 540px) {
@@ -137,7 +141,7 @@ button { cursor: pointer; }
 }
 @media (max-width: 360px) {
   .main-nav { margin-left: -8px; }
-  .nav-link { padding: 0 8px; font-size: .82rem; }
+  .nav-link { padding: 0 6px; font-size: .82rem; }
   .nav-actions { gap: 2px; }
   .theme-toggle { width: 34px; }
 }
@@ -148,7 +152,12 @@ button { cursor: pointer; }
 .report-search { display: flex; gap: 12px; align-items: center; padding: 6px 6px 6px 15px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--white); }
 .report-search > svg { color: var(--muted); flex: none; }
 .report-search input { width: 100%; min-width: 0; border: 0; background: transparent; padding: 8px 0; }
-.report-search input:focus-visible { outline-offset: 1px; border-radius: 2px; }
+/* Chrome applies :focus-visible to text fields and selects after a mouse click, so the
+   global offset ring drew a box around them. The control's own border is the cue instead. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus-visible,
+select:focus-visible,
+textarea:focus-visible { outline: none; border-color: var(--red); }
+.report-search:focus-within, .inline-select:focus-within { border-color: var(--red); }
 .report-search .button { flex: none; }
 
 .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 21px; }
@@ -243,10 +252,11 @@ fieldset.form-field { padding: 0; border: 0; }
 .matches-section { border-top: 1px solid var(--line); margin-top: 39px; padding-top: 28px; }
 .match-disclaimer { color: var(--muted); font-size: .85rem; max-width: 30ch; }
 .matches-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.match-card { border: 1px solid var(--line); background: var(--white); }
+.match-card { border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; background: var(--white); box-shadow: var(--shadow-1); transition: box-shadow var(--dur) var(--ease-out), border-color var(--dur) var(--ease-out); }
+.match-card:hover { box-shadow: var(--shadow-2); }
 .matches-grid:has(.match-card:only-child) { grid-template-columns: minmax(0, 830px); }
 
-.match-card-body { padding: 16px; }
+.match-card-body { padding: 20px; }
 
 .match-card h3 { margin-bottom: 6px; }
 .match-card p { color: var(--muted); }

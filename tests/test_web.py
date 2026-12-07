@@ -10,7 +10,7 @@ from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
 from app.storage import SQLiteStore, connect
-from app.test_support import signed_in
+from tests.support import signed_in
 from app.workspace import change_claim
 
 
@@ -34,7 +34,7 @@ def test_pages_and_filters(tmp_path):
         assert client.get(path).status_code == 200
     assert client.get("/items/999").status_code == 404
     assert client.get("/items/1/claim").status_code == 404
-    page = client.get("/items?q=earbuds&kind=Found&category=Electronics&location=Student+Union")
+    page = client.get("/items?q=earbuds&kind=Found&category=Electronics&location=Conrad+Prebys+Aztec+Student+Union")
     assert b"Black wireless earbuds" in page.data
     assert b"Red water bottle" not in page.data
     assert b"No items found" in client.get("/items?q=unfindable").data
@@ -59,7 +59,7 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
     assert len(store.list_items()) == 6
     report = dict(csrf_token=csrf, kind="Found", title="Striped umbrella",
                   description="Navy and cream stripes with a wooden handle.",
-                  category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
+                  category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat(),
                   contact_email="private-reporter@example.test")
     response = client.post("/items/new", data=report, follow_redirects=True)
     assert response.status_code == 200
@@ -99,7 +99,7 @@ def test_bad_input_and_csrf_rejected(tmp_path):
     csrf = token(client)
     assert client.post("/items/new", data={"csrf_token": "wrong"}).status_code == 400
     invalid_report = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost", title="Future item",
-        description="A made up item description", category="Other", location="Library",
+        description="A made up item description", category="Other", location="Malcolm A. Love Library",
         report_date="2999-01-01"))
     assert invalid_report.status_code == 200
     assert b'aria-invalid="true"' in invalid_report.data
@@ -107,12 +107,12 @@ def test_bad_input_and_csrf_rejected(tmp_path):
     assert len(store.list_items()) == 6
     exposed_contact = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Fictional item", description="Call 619-555-0123 to find this item.",
-        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat()))
+        category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat()))
     assert b"Keep email addresses and phone numbers out of public details" in exposed_contact.data
     assert len(store.list_items()) == 6
     compact_date = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Invalid date format", description="This fictional report has a compact date.",
-        category="Other", location="Library", report_date=campus_date().strftime("%Y%m%d")))
+        category="Other", location="Malcolm A. Love Library", report_date=campus_date().strftime("%Y%m%d")))
     assert compact_date.status_code == 200
     assert b"Choose a valid date" in compact_date.data
     assert len(store.list_items()) == 6
@@ -129,13 +129,13 @@ def test_lost_report_and_rejected_claim_survive_restart(tmp_path):
     response = client.post("/items/new", data=dict(
         csrf_token=csrf, kind="Lost", title="Purple pencil pouch",
         description="Small canvas pouch with a silver zipper.",
-        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
+        category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat(),
     ), follow_redirects=True)
     assert response.status_code == 200
     lost_id = store.list_items({"q": "pencil pouch"})[0]["id"]
     assert store.get_item(lost_id)["kind"] == "Lost"
     assert client.get(f"/items/{lost_id}/claim").status_code == 404
-    assert b"Purple pencil pouch" in client.get("/items?q=pencil&kind=Lost&location=Library").data
+    assert b"Purple pencil pouch" in client.get("/items?q=pencil&kind=Lost&location=Malcolm+A.+Love+Library").data
 
     assert client.post("/items/2/claim", data=dict(
         csrf_token=csrf, name="Fictional Student", contact="student@example.test",

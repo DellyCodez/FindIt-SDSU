@@ -21,6 +21,29 @@ def photo(name):
     return prepare_photos([FileStorage(stream=BytesIO(source.read_bytes()), filename=source.name)])
 
 
+def describe_matches(store):
+    """Reword the automatic match alerts so the demo inbox reads like word from a finder.
+
+    The running app only knows that report text overlaps, so its alert stays vague on purpose.
+    This is fictional demo data, so it can name the found report and the desk that took it in.
+    """
+    with store.connection() as db:
+        rows = db.execute("""SELECT n.*, lost.title AS lost, found.title AS found, l.name AS place
+            FROM notifications n JOIN items lost ON lost.id = n.item_id
+            JOIN items found ON found.id = n.related_item_id JOIN locations l ON l.id = found.location_id
+            WHERE n.kind = 'Match' AND n.dedupe LIKE 'match:%'
+              AND lost.kind = 'Lost' AND found.kind = 'Found'""").fetchall()
+        for row in rows:
+            # Re-inserting keeps the dedupe key but puts these alerts at the top of the demo inbox.
+            db.execute("DELETE FROM notifications WHERE id=?", (row["id"],))
+            db.execute("""INSERT INTO notifications(account_id,dedupe,kind,item_id,related_item_id,claim_id,message)
+                          VALUES (?,?,?,?,?,?,?)""", (row["account_id"], row["dedupe"], row["kind"], row["item_id"],
+                                                     row["related_item_id"], row["claim_id"],
+                                                     f"Someone reported finding '{row['found']}' at {row['place']} "
+                                                     f"(report #{row['related_item_id']}). "
+                                                     f"It may match your '{row['lost']}' report."))
+
+
 def populate(path, password):
     if path.exists():
         raise FileExistsError("Choose a new path for the fictional demo database.")
@@ -29,7 +52,7 @@ def populate(path, password):
         create_account(store, name, email, password, staff=role) for name, email, role in DEMO_ACCOUNTS
     ]
     people = {student: DEMO_ACCOUNTS[0], student2: DEMO_ACCOUNTS[1], student3: DEMO_ACCOUNTS[4]}
-    save_search(store, student, {"q": "earbuds", "kind": "Found", "location": "Student Union"})
+    save_search(store, student, {"q": "earbuds", "kind": "Found", "location": "Conrad Prebys Aztec Student Union"})
     today = campus_date()
 
     def add(kind, title, description, category, item_type, place, days, owner, *, image=None, **fields):
@@ -38,14 +61,14 @@ def populate(path, password):
                                       **fields), photo(image) if image else [], account_id=owner)
 
     lost = add("Lost", "Red trail bottle", "Matte red bottle with a black loop lid and crescent sticker.",
-               "Drinkware", "Water Bottle", "Library", 1, student, image="demo/trail-lost", brand="Sierra", color="Red")
+               "Drinkware", "Water Bottle", "Malcolm A. Love Library", 1, student, image="demo/trail-lost", brand="Sierra", color="Red")
     found = add("Found", "Red trail bottle with black lid", "Matte red bottle with crescent sticker near the library.",
-                "Drinkware", "Water Bottle", "Library", 0, finder, image="demo/trail-found", brand="Sierra", color="Red", custody="With finder",
+                "Drinkware", "Water Bottle", "Malcolm A. Love Library", 0, finder, image="demo/trail-found", brand="Sierra", color="Red", custody="With finder",
                 private_details="Fictional demo clue: small engraving under the lid.")
     earbuds = add("Found", "Black wireless earbuds", "Black earbuds in a compact charging case.",
-                 "Electronics", "Earbuds", "Student Union", 0, staff, image="demo/buds-found", color="Black", custody="Staff intake")
+                 "Electronics", "Earbuds", "Conrad Prebys Aztec Student Union", 0, staff, image="demo/buds-found", color="Black", custody="Staff intake")
     backpack = add("Found", "Navy canvas backpack with front zip", "Canvas backpack with a fabric zipper pull.",
-                   "Bags", "Backpack", "Engineering Building", 1, staff, image="demo/navy-backpack", color="Blue", custody="Staff intake")
+                   "Bags", "Backpack", "Engineering", 1, staff, image="demo/navy-backpack", color="Blue", custody="Staff intake")
     keys = add("Found", "Silver keys on a wrist loop", "Two silver keys on a red fabric wrist loop.",
                "Keys", "Keys", "West Commons", 2, finder, image="demo/red-key-loop", custody="With finder")
     returned = add("Found", "Green notebook with worn cover", "Green spiral notebook with a folded inside cover.",
@@ -66,7 +89,7 @@ def populate(path, password):
         add(kind, title, description, category, item_type, place, days, owner, image=f"demo/{image}", **attributes)
     used = {"navy-backpack", "red-key-loop", "green-notebook", "sage-bottle", "maroon-cap"}
     checked_in = {"demo/black-headphones": "Demo cabinet A3", "demo/silver-charger": "Demo cabinet A4"}
-    receipts = [(earbuds, "Student Union", "Demo cabinet A2"), (backpack, "Engineering Building", "Demo shelf B1"),
+    receipts = [(earbuds, "Conrad Prebys Aztec Student Union", "Demo cabinet A2"), (backpack, "Engineering", "Demo shelf B1"),
                 (returned, "Campus Green", "Demo bin C3"), (pickup, "Viejas Arena", "Demo shelf B2")]
     for sample in catalog_reports():
         image = sample.pop("image")
@@ -98,15 +121,15 @@ def populate(path, password):
     # Nobody knows their serial number. The desk writes down what it can see, and each claimant answers blind.
     pods = dict(brand="Apple", model="AirPods Pro", color="White")
     pods_a = add("Lost", "AirPods Pro left in Love Library", "White AirPods Pro in their case, left on a second-floor study table.",
-                 "Electronics", "Earbuds", "Library", 1, student, image="demo/airpods-lost-a",
+                 "Electronics", "Earbuds", "Malcolm A. Love Library", 1, student, image="demo/airpods-lost-a",
                  private_details="Small Padres sticker on the back of the case. The lid hinge is loose.", **pods)
     pods_b = add("Lost", "White AirPods Pro case", "White AirPods Pro case with both earbuds, last seen near the library study tables.",
-                 "Electronics", "Earbuds", "Library", 1, student2, image="demo/airpods-lost-b",
+                 "Electronics", "Earbuds", "Malcolm A. Love Library", 1, student2, image="demo/airpods-lost-b",
                  private_details="One earbud tip is torn.", **pods)
     pods_found = add("Found", "White AirPods Pro at Library desk", "White AirPods Pro in their case, turned in at the Love Library circulation desk.",
-                     "Electronics", "Earbuds", "Library", 0, staff, image="demo/white-earbud-case", custody="Staff intake", **pods)
+                     "Electronics", "Earbuds", "Malcolm A. Love Library", 0, staff, image="demo/white-earbud-case", custody="Staff intake", **pods)
     assert record_inventory(store, pods_found["id"], staff, "save",
-                            dict(location="Library", storage="Demo cabinet A5", condition="Good", notes="Fictional demonstration entry."))
+                            dict(location="Malcolm A. Love Library", storage="Demo cabinet A5", condition="Good", notes="Fictional demonstration entry."))
     assert save_item_checks(store, pods_found["id"], [
         (outside, "Small Padres sticker on the back of the case"),
         (damage, "Lid hinge is loose"),
@@ -128,8 +151,8 @@ def populate(path, password):
     # A second, physically separate pair turns up the same afternoon. It gets its own record and inventory
     # reference even though its public description is identical. Its owner questions tell it apart.
     pods_found_2 = add("Found", "White AirPods Pro at Library desk", "White AirPods Pro in their case, turned in at the Love Library circulation desk.",
-                       "Electronics", "Earbuds", "Library", 0, staff, image="demo/white-earbud-case", custody="Staff intake", **pods)
-    shelve(pods_found_2, "Library", "Demo cabinet A6")
+                       "Electronics", "Earbuds", "Malcolm A. Love Library", 0, staff, image="demo/white-earbud-case", custody="Staff intake", **pods)
+    shelve(pods_found_2, "Malcolm A. Love Library", "Demo cabinet A6")
     assert save_item_checks(store, pods_found_2["id"], [
         (outside, "Plain white case, no stickers"),
         (damage, "Left earbud tip is torn"),
@@ -168,19 +191,19 @@ def populate(path, password):
     # Two identical black backpacks. Only what is inside tells them apart.
     bag = dict(brand="JanSport", color="Black")
     bag_x = add("Found", "Black JanSport backpack", "Plain black JanSport backpack with one front pocket.",
-                "Bags", "Backpack", "Student Union", 1, staff, image="demo/black-backpack", custody="Staff intake", **bag)
+                "Bags", "Backpack", "Conrad Prebys Aztec Student Union", 1, staff, image="demo/black-backpack", custody="Staff intake", **bag)
     bag_y = add("Found", "Black JanSport backpack", "Plain black JanSport backpack with one front pocket.",
-                "Bags", "Backpack", "Student Union", 1, staff, image="demo/black-backpack", custody="Staff intake", **bag)
-    shelve(bag_x, "Student Union", "Demo shelf B4")
-    shelve(bag_y, "Student Union", "Demo shelf B5")
+                "Bags", "Backpack", "Conrad Prebys Aztec Student Union", 1, staff, image="demo/black-backpack", custody="Staff intake", **bag)
+    shelve(bag_x, "Conrad Prebys Aztec Student Union", "Demo shelf B4")
+    shelve(bag_y, "Conrad Prebys Aztec Student Union", "Demo shelf B5")
     assert save_item_checks(store, bag_x["id"], [(inside, "Blue CHEM 200 binder and a graphing calculator")])
     assert save_item_checks(store, bag_y["id"], [(inside, "Gym clothes, running shoes and a towel")])
     lost_bag = add("Lost", "Black JanSport backpack", "Black JanSport backpack, left at a Student Union table at lunch.",
-                   "Bags", "Backpack", "Student Union", 2, student3, image="demo/black-backpack", **bag)
+                   "Bags", "Backpack", "Conrad Prebys Aztec Student Union", 2, student3, image="demo/black-backpack", **bag)
     lost_bag_2 = add("Lost", "Black backpack with gym stuff", "Black JanSport backpack with my gym things in it.",
-                     "Bags", "Backpack", "Student Union", 2, student2, image="demo/black-backpack", **bag)
+                     "Bags", "Backpack", "Conrad Prebys Aztec Student Union", 2, student2, image="demo/black-backpack", **bag)
     lost_bag_3 = add("Lost", "Black Herschel backpack", "Black Herschel backpack with a laptop sleeve.",
-                     "Bags", "Backpack", "Student Union", 2, student, image="demo/black-backpack", brand="Herschel", color="Black")
+                     "Bags", "Backpack", "Conrad Prebys Aztec Student Union", 2, student, image="demo/black-backpack", brand="Herschel", color="Black")
     bag_owner = claim(bag_x, "My chemistry things are in it.", lost_bag["id"], student3,
                       answers=("A blue chemistry binder and my calculator",),
                       evidence={"Contents": "CHEM 200 binder, TI-84 calculator", "Hidden marking": "Initials JT on the inside tag"})
@@ -200,13 +223,13 @@ def populate(path, password):
     # but unlocks it in front of staff.
     book = dict(brand="Apple", model="MacBook Air 13-inch", color="Silver")
     laptop_1 = add("Found", "Silver MacBook Air", "Silver 13-inch MacBook Air, no case, left in a Student Union lounge.",
-                   "Electronics", "Laptop", "Student Union", 1, staff, image="demo/laptop-found", custody="Staff intake",
+                   "Electronics", "Laptop", "Conrad Prebys Aztec Student Union", 1, staff, image="demo/laptop-found", custody="Staff intake",
                    private_details="Serial on the underside ends in Q6LR. Small dent on the back left corner.", **book)
     laptop_2 = add("Found", "Silver MacBook Air", "Silver 13-inch MacBook Air, no case, left in a Student Union lounge.",
-                   "Electronics", "Laptop", "Student Union", 1, staff, image="demo/laptop-found", custody="Staff intake",
+                   "Electronics", "Laptop", "Conrad Prebys Aztec Student Union", 1, staff, image="demo/laptop-found", custody="Staff intake",
                    private_details="Serial on the underside ends in 7KMD. Faint sticker residue on the lid.", **book)
-    shelve(laptop_1, "Student Union", "Demo locker L1")
-    shelve(laptop_2, "Student Union", "Demo locker L2")
+    shelve(laptop_1, "Conrad Prebys Aztec Student Union", "Demo locker L1")
+    shelve(laptop_2, "Conrad Prebys Aztec Student Union", "Demo locker L2")
     serial_claim = claim(laptop_1, "It's my MacBook Air. The serial number is on my order.", None, student,
                          evidence={"Device model": "MacBook Air 13-inch", "Serial number": "Ends in Q6LR",
                                    "Purchase record": "Online order confirmation"})
@@ -231,6 +254,7 @@ def populate(path, password):
     assert change_claim(store, awaiting, "approve", "Fictional demo pickup: check in at the demonstration desk.", staff)
     assert change_claim(store, completed, "approve", "Fictional demo pickup coordinated by the reviewer.", staff)
     assert change_claim(store, completed, "collect", "Described hidden details correctly", staff)
+    describe_matches(store)
     return store, {"student":student,"student2":student2,"student3":student3,"finder":finder,"staff":staff,
                    "lost":lost["id"],"found":found["id"],
                    "airpods":pods_found["id"],"airpods_claim":owner_claim,"airpods_rival":other_claim,
@@ -244,8 +268,11 @@ def populate(path, password):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, required=True, help="A new file for fictional examples only")
+    parser.add_argument("--password", help="Password for every demo account; default is a random one printed below")
     args = parser.parse_args()
-    password = secrets.token_urlsafe(16)
+    if args.password is not None and not 8 <= len(args.password) <= 32:
+        parser.error("Use a password of 8 to 32 characters.")
+    password = args.password or secrets.token_urlsafe(16)
     populate(args.database.expanduser().resolve(), password)
     print("Fictional demo logins: student@example.test, student2@example.test, student3@example.test, "
           "finder@example.test, staff@example.test")

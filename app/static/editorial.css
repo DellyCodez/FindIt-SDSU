@@ -37,12 +37,13 @@
 .catalog-categories { min-width: 0; border-right: 1px solid var(--line); padding-right: 12px; }
 .catalog-categories h2 { font-size: .91rem; letter-spacing: 0; padding: 10px 8px 6px; }
 .catalog-categories .category-index { display: grid; overflow: visible; border: 0; padding: 0; margin: 0; }
-.catalog-categories .category-index a { display: flex; justify-content: start; gap: 9px; min-height: 44px; padding: 5px 8px; border: 0; border-radius: 4px; }
+.catalog-categories .category-index a { display: flex; align-items: center; justify-content: start; gap: 9px; min-height: 44px; padding: 5px 8px; border: 0; border-radius: 4px; }
 .catalog-categories .category-index a[aria-current] { box-shadow: inset 2px 0 var(--red); }
 .catalog-categories .category-index svg { width: 20px; height: 20px; }
 .catalog-results { min-width: 0; }
 .catalog-results .market-toolbar { margin-top: 0; }
 .catalog-results .market-grid:not(.list-view) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.market-card { border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px; background: var(--white); }
 .market-card .card-image { aspect-ratio: 1.12; border-radius: 6px; background: var(--photo-mat); }
 .market-card .card-image img { filter: none; }
 .market-info h3 { font-size: clamp(.96rem,1.32vw,1.14rem); }
@@ -123,8 +124,8 @@
 .detail-cta { background: var(--sage-bg); padding: 17px; border-radius: 6px; }
 .matches-section { border-top: 1px solid var(--line-strong); padding-top: 19px; }
 .matches-section .matches-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); }
-.match-card { display: grid; grid-template-columns: minmax(75px,.65fr) minmax(0,1fr); align-content: start; align-items: center; border-color: var(--line); background: var(--white); }
-.match-card .card-image { height: 100%; min-height: 98px; max-height: 195px; aspect-ratio: auto; background: var(--photo-mat); }
+.match-card { display: grid; grid-template-columns: minmax(75px,.65fr) minmax(0,1fr); align-content: start; align-items: center; padding-left: 12px; border-color: var(--line); background: var(--white); }
+.match-card .card-image { height: 100%; min-height: 98px; max-height: 195px; aspect-ratio: auto; border-radius: 6px; background: var(--photo-mat); }
 .match-card .item-photo { object-fit: contain; }
 
 .member-layout .work-heading, .staff-shell .work-heading { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -214,14 +215,6 @@ body { background: var(--paper); color: var(--ink); }
 .button-primary { color: var(--on-action); box-shadow: var(--shadow-1); }
 .button-primary:hover { color: var(--on-action); }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; border-radius: 2px; }
-
-/* Content arrives with a short fade so page changes feel continuous, not abrupt. */
-@media (prefers-reduced-motion: no-preference) {
-  main > * { animation: page-in .38s var(--ease-out) both; }
-  main > *:nth-child(2) { animation-delay: 40ms; }
-  main > *:nth-child(3) { animation-delay: 80ms; }
-  @keyframes page-in { from { opacity: .001; transform: translateY(6px); } }
-}
 
 /* Dark theme refinements that tokens alone cannot express. */
 :root[data-theme="dark"] main img { filter: brightness(.94); }

@@ -171,6 +171,223 @@ if (campusLocation && locationGuide) {
   refreshLocation();
 }
 
+// Campus map is a reference dialog only: the trigger is type="button" and sits
+// outside the wizard's submit/validation path. Escape and native close fire the
+// `close` event, which is where focus returns to the button that opened it.
+const campusMapDialog = document.getElementById('campus-map-dialog');
+const campusMapTriggers = document.querySelectorAll('[data-campus-map-open]');
+if (campusMapDialog && campusMapTriggers.length && typeof campusMapDialog.showModal === 'function') {
+  const closeMapButton = campusMapDialog.querySelector('[data-campus-map-close]');
+  const modeButtons = campusMapDialog.querySelectorAll('[data-campus-map-mode]');
+  const panels = campusMapDialog.querySelectorAll('[data-campus-map-panel]');
+  const switchImageButtons = campusMapDialog.querySelectorAll('[data-campus-map-switch-image]');
+  const notice = campusMapDialog.querySelector('[data-campus-map-notice]');
+  const iframe = campusMapDialog.querySelector('[data-campus-map-iframe]');
+  const viewport = campusMapDialog.querySelector('[data-campus-map-viewport]');
+  const mapImage = campusMapDialog.querySelector('[data-campus-map-img]');
+  const zoomLabel = campusMapDialog.querySelector('[data-campus-map-zoom-label]');
+  const zoomInButton = campusMapDialog.querySelector('[data-campus-map-zoom="in"]');
+  const zoomOutButton = campusMapDialog.querySelector('[data-campus-map-zoom="out"]');
+  const zoomResetButton = campusMapDialog.querySelector('[data-campus-map-zoom="reset"]');
+
+  const MIN_ZOOM = 1;
+  const MAX_ZOOM = 4;
+  const ZOOM_STEP = 0.5;
+  let currentMode = 'interactive';
+  let iframeLoaded = false;
+  let iframeFailed = false;
+  let loadTimer = null;
+  let mapTrigger = null;
+  let zoom = MIN_ZOOM;
+  let panX = 0;
+  let panY = 0;
+  let activePointer = null;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragOriginX = 0;
+  let dragOriginY = 0;
+
+  const clampPan = (nextX, nextY, targetZoom) => {
+    if (!viewport) return { x: 0, y: 0 };
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    if (!vw || !vh) return { x: 0, y: 0 };
+    const aspect = mapImage?.naturalWidth && mapImage?.naturalHeight
+      ? mapImage.naturalWidth / mapImage.naturalHeight
+      : 1.5;
+    const fittedW = Math.min(vw, vh * aspect);
+    const fittedH = fittedW / aspect;
+    const maxX = Math.max(0, (fittedW * targetZoom - vw) / 2);
+    const maxY = Math.max(0, (fittedH * targetZoom - vh) / 2);
+    return {
+      x: Math.min(maxX, Math.max(-maxX, nextX)),
+      y: Math.min(maxY, Math.max(-maxY, nextY)),
+    };
+  };
+
+  const applyTransform = () => {
+    if (!viewport) return;
+    const clamped = clampPan(panX, panY, zoom);
+    panX = clamped.x;
+    panY = clamped.y;
+    viewport.style.setProperty('--map-x', `${panX.toFixed(1)}px`);
+    viewport.style.setProperty('--map-y', `${panY.toFixed(1)}px`);
+    viewport.style.setProperty('--map-zoom', String(zoom));
+    if (zoomLabel) zoomLabel.textContent = `${Math.round(zoom * 100)}%`;
+    if (zoomOutButton) zoomOutButton.disabled = zoom <= MIN_ZOOM;
+    if (zoomInButton) zoomInButton.disabled = zoom >= MAX_ZOOM;
+    if (zoomResetButton) zoomResetButton.disabled = zoom === MIN_ZOOM && panX === 0 && panY === 0;
+  };
+
+  const setZoom = (nextZoom) => {
+    const clampedZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, nextZoom));
+    if (clampedZoom === zoom) return;
+    const ratio = clampedZoom / zoom;
+    panX *= ratio;
+    panY *= ratio;
+    zoom = clampedZoom;
+    applyTransform();
+  };
+
+  const resetView = () => {
+    zoom = MIN_ZOOM;
+    panX = 0;
+    panY = 0;
+    applyTransform();
+  };
+
+  const syncNotice = () => {
+    if (!notice) return;
+    notice.hidden = !(currentMode === 'interactive' && iframeFailed);
+  };
+
+  const setMode = (mode) => {
+    currentMode = mode === 'image' ? 'image' : 'interactive';
+    panels.forEach((panel) => {
+      panel.hidden = panel.dataset.campusMapPanel !== currentMode;
+    });
+    modeButtons.forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.campusMapMode === currentMode));
+    });
+    syncNotice();
+    if (currentMode === 'image') {
+      requestAnimationFrame(applyTransform);
+    }
+  };
+
+  const startLoadWatch = () => {
+    clearTimeout(loadTimer);
+    if (iframeLoaded || iframeFailed || currentMode !== 'interactive') return;
+    loadTimer = setTimeout(() => {
+      if (campusMapDialog.open && !iframeLoaded && currentMode === 'interactive') {
+        iframeFailed = true;
+        syncNotice();
+      }
+    }, 6000);
+  };
+
+  iframe?.addEventListener('load', () => {
+    iframeLoaded = true;
+    iframeFailed = false;
+    clearTimeout(loadTimer);
+    syncNotice();
+  });
+  iframe?.addEventListener('error', () => {
+    iframeFailed = true;
+    clearTimeout(loadTimer);
+    syncNotice();
+  });
+
+  modeButtons.forEach((button) => {
+    button.addEventListener('click', () => setMode(button.dataset.campusMapMode));
+  });
+  switchImageButtons.forEach((button) => {
+    button.addEventListener('click', () => {
+      setMode('image');
+      viewport?.focus({ preventScroll: true });
+    });
+  });
+
+  zoomInButton?.addEventListener('click', () => setZoom(zoom + ZOOM_STEP));
+  zoomOutButton?.addEventListener('click', () => setZoom(zoom - ZOOM_STEP));
+  zoomResetButton?.addEventListener('click', resetView);
+  mapImage?.addEventListener('load', applyTransform);
+
+  if (viewport) {
+    const stopDrag = (event) => {
+      if (activePointer === null || (event.pointerId !== undefined && event.pointerId !== activePointer)) return;
+      if (typeof viewport.hasPointerCapture === 'function' && viewport.hasPointerCapture(activePointer)) {
+        try { viewport.releasePointerCapture(activePointer); } catch { /* ignore */ }
+      }
+      activePointer = null;
+      viewport.classList.remove('is-dragging');
+    };
+    viewport.addEventListener('pointerdown', (event) => {
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      activePointer = event.pointerId;
+      dragStartX = event.clientX;
+      dragStartY = event.clientY;
+      dragOriginX = panX;
+      dragOriginY = panY;
+      viewport.classList.add('is-dragging');
+      if (typeof viewport.setPointerCapture === 'function') {
+        try { viewport.setPointerCapture(event.pointerId); } catch { /* ignore */ }
+      }
+    });
+    viewport.addEventListener('pointermove', (event) => {
+      if (activePointer === null || event.pointerId !== activePointer) return;
+      panX = dragOriginX + (event.clientX - dragStartX);
+      panY = dragOriginY + (event.clientY - dragStartY);
+      applyTransform();
+    });
+    viewport.addEventListener('pointerup', stopDrag);
+    viewport.addEventListener('pointercancel', stopDrag);
+    viewport.addEventListener('lostpointercapture', stopDrag);
+    viewport.addEventListener('keydown', (event) => {
+      const panSteps = { ArrowLeft: [48, 0], ArrowRight: [-48, 0], ArrowUp: [0, 48], ArrowDown: [0, -48] };
+      if (panSteps[event.key]) {
+        event.preventDefault();
+        panX += panSteps[event.key][0];
+        panY += panSteps[event.key][1];
+        applyTransform();
+      } else if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        setZoom(zoom + ZOOM_STEP);
+      } else if (event.key === '-') {
+        event.preventDefault();
+        setZoom(zoom - ZOOM_STEP);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        resetView();
+      }
+    });
+  }
+
+  window.addEventListener('resize', () => {
+    if (campusMapDialog.open && currentMode === 'image') applyTransform();
+  });
+
+  campusMapTriggers.forEach((trigger) => {
+    trigger.addEventListener('click', () => {
+      if (campusMapDialog.open) return;
+      mapTrigger = trigger;
+      campusMapDialog.showModal();
+      startLoadWatch();
+      if (currentMode === 'image') applyTransform();
+      (closeMapButton || campusMapDialog).focus({ preventScroll: true });
+    });
+  });
+  closeMapButton?.addEventListener('click', () => campusMapDialog.close());
+  campusMapDialog.addEventListener('click', (event) => {
+    if (event.target === campusMapDialog) campusMapDialog.close();
+  });
+  campusMapDialog.addEventListener('close', () => {
+    clearTimeout(loadTimer);
+    if (mapTrigger?.isConnected) mapTrigger.focus({ preventScroll: true });
+    mapTrigger = null;
+  });
+}
+
 const categoryRail = document.querySelector('.catalog-categories .category-index');
 const selectedCategory = categoryRail?.querySelector('[aria-current="page"]');
 if (selectedCategory) {
@@ -258,11 +475,19 @@ if (wizard) {
 
 const moreFilters = document.querySelector('.compact-filter .extra-filters');
 if (moreFilters) {
+  const filterSummary = moreFilters.querySelector('summary');
+  const closeFilters = () => {
+    moreFilters.open = false;
+    filterSummary.focus();
+  };
+  moreFilters.querySelectorAll('[data-close-filters]').forEach((button) => {
+    button.addEventListener('click', closeFilters);
+  });
+  moreFilters.addEventListener('toggle', () => {
+    if (moreFilters.open) moreFilters.querySelector('[data-close-filters]').focus({ preventScroll: true });
+  });
   moreFilters.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && moreFilters.open) {
-      moreFilters.open = false;
-      moreFilters.querySelector('summary').focus();
-    }
+    if (event.key === 'Escape' && moreFilters.open) closeFilters();
   });
 }
 
@@ -417,4 +642,56 @@ document.querySelectorAll('[data-photo-compare]').forEach((compare) => {
     });
     show(sets[0].dataset.compareSet);
   }
+});
+
+(() => {
+  const swapResults = async (url, push = true) => {
+    const resultsPane = document.querySelector('.catalog-results');
+    if (!resultsPane) {
+      window.location.href = url;
+      return;
+    }
+    try {
+      const response = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
+      if (!response.ok || response.redirected) {
+        window.location.href = response.url || url;
+        return;
+      }
+      const html = await response.text();
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const nextResults = doc.querySelector('.catalog-results');
+      if (!nextResults) throw new Error('Missing .catalog-results');
+      resultsPane.replaceWith(nextResults);
+      const rail = document.querySelector('.catalog-categories .category-index');
+      const nextRail = doc.querySelector('.catalog-categories .category-index');
+      if (rail && nextRail) rail.innerHTML = nextRail.innerHTML;
+      if (doc.title) document.title = doc.title;
+      if (push) history.pushState({ catalogUrl: url }, '', url);
+    } catch {
+      window.location.href = url;
+    }
+  };
+
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest(
+      '.catalog-categories .category-index a[href], .catalog-results .pagination a[href], .catalog-results .market-toolbar a[href]'
+    );
+    if (!link || event.defaultPrevented) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    swapResults(link.href, true);
+  });
+
+  window.addEventListener('popstate', () => {
+    if (document.querySelector('.catalog-results')) {
+      swapResults(window.location.href, false);
+    }
+  });
+})();
+
+document.querySelector('[data-toggle-password]')?.addEventListener('change', (event) => {
+  const show = event.target.checked;
+  document.querySelectorAll('#password, #confirm').forEach((input) => {
+    input.type = show ? 'text' : 'password';
+  });
 });

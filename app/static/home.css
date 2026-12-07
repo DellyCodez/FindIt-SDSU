@@ -117,8 +117,10 @@
 .phone { position: relative; width: 300px; height: 600px; padding: 14px; border-radius: 48px; background: #2a2426; box-shadow: 0 0 0 1px #4f4844, 0 40px 80px -30px rgb(226 66 90 / .45), 0 30px 60px -20px rgb(0 0 0 / .7); }
 .phone-notch { position: absolute; z-index: 2; top: 24px; left: 50%; width: 92px; height: 24px; margin-left: -46px; border-radius: 999px; background: #0b0809; }
 .screen { height: 100%; padding: 62px 18px 18px; border-radius: 36px; background: #fbf9f8; color: #1d1b1a; overflow: hidden; }
-.screen:not([hidden]) { animation: screen-in 420ms var(--ease-out); }
-@keyframes screen-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+/* Fade the screen's contents, not the white screen itself: fading the panel made the
+dark phone body flash through, and its scale animation looked like a sudden grow. */
+.screen:not([hidden]) > * { animation: screen-in 300ms var(--ease-out) both; }
+@keyframes screen-in { from { opacity: 0; transform: translateY(6px); } }
 .ui-title { margin: 0 0 14px; font: 500 1.5rem/1.1 var(--display); letter-spacing: -.02em; }
 .ui-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 14px; margin-bottom: 16px; border: 1.5px solid #a6192e; border-radius: 999px; color: #5b5652; font-size: .92rem; }
 .typing { color: #1d1b1a; border-right: 2px solid #a6192e; padding-right: 2px; }

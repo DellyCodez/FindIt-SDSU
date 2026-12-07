@@ -355,15 +355,15 @@ def register_portal(app, store):
 
     @app.get("/admin/matches")
     def staff_matches():
-        from .matching import possible_matches
+        from .matching import ALERT_AT, possible_matches
         page = max(1, min(request.args.get("page", 1, type=int), 100_000))
         reports = store().list_items({"kind": "Lost", "status": "Open"}, limit=13, offset=(page-1)*12)
-        matches = [(item, match) for item in reports[:12] for match in possible_matches(store(), item)]
+        matches = [(item, match) for item in reports[:12] for match in possible_matches(store(), item, minimum=ALERT_AT)]
         # How many open lost reports each found item fits. More than one means the match is ambiguous.
         fits = {}
         for found_id in {match["item"]["id"] for _, match in matches}:
             found = store().get_item(found_id)
-            fits[found_id] = len(possible_matches(store(), found, limit=20)) if found else 0
+            fits[found_id] = len(possible_matches(store(), found, limit=20, minimum=ALERT_AT)) if found else 0
         return render_template("staff_matches.html", matches=matches, page=page, fits=fits,
                                previous_url=url_for("staff_matches", page=page-1) if page>1 else None,
                                next_url=url_for("staff_matches", page=page+1) if len(reports)>12 else None)

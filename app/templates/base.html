@@ -36,7 +36,7 @@
         </ul>
       </div>
     </div>
-    {% for endpoint,label in [('campus_locations','Campus directory'),('product','How it works')] %}
+    {% for endpoint,label in [('campus_locations','Campus directory'),('product','How it works'),('about','About')] %}
     <a class="nav-link" href="{{ url_for(endpoint) }}" {% if request.endpoint == endpoint %}aria-current="page" data-current{% endif %}>{{ label }}</a>
     {% endfor %}
   </nav>

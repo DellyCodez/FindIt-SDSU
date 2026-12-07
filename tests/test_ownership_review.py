@@ -6,8 +6,8 @@ from PIL import Image
 import pytest
 
 from app.matching import possible_matches
-from app.test_feedback import PODS, answer_fields
-from app.test_overhaul import claim_id_at, own_id, post, sample, setup, user  # noqa: F401
+from tests.test_feedback import PODS, answer_fields
+from tests.test_overhaul import claim_id_at, own_id, post, sample, setup, user  # noqa: F401
 from app.workspace import (CHECK_QUESTIONS, assess_claim, change_claim, custody_timeline, notifications,
                            record_inventory, save_item_checks)
 
@@ -24,7 +24,7 @@ def photo_upload(name="earlier.jpg"):
 
 def shelve(store, item_id, staff_id, storage):
     assert record_inventory(store, item_id, staff_id, "save",
-                            dict(location="Library", storage=storage, condition="Good", notes=""))
+                            dict(location="Malcolm A. Love Library", storage=storage, condition="Good", notes=""))
 
 
 @pytest.fixture
@@ -56,7 +56,7 @@ def test_identical_reports_stay_separate_records_with_their_own_inventory_refere
     app, store = setup
     finder, staff = user(app, store, "finder"), user(app, store, "staff", staff=True)
     form = dict(kind="Found", title=PODS["title"], description=PODS["description"], category="Electronics",
-                item_type="Earbuds", brand="Apple", model="AirPods Pro", color="White", location="Library",
+                item_type="Earbuds", brand="Apple", model="AirPods Pro", color="White", location="Malcolm A. Love Library",
                 report_date=sample()["report_date"], custody="With finder")
     first = post(finder, "/items/new", **form)
     assert first.status_code == 302

@@ -10,9 +10,9 @@ import pytest
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.legacy_test_fixture import remove_phase_two
-from app.test_support import signed_in
-from app.storage import SQLiteStore, connect
+from tests.legacy_fixture import remove_phase_two
+from tests.support import signed_in
+from app.storage import SCHEMA_VERSION, SQLiteStore, connect
 
 
 def picture(format="PNG", color="red"):
@@ -25,7 +25,7 @@ def picture(format="PNG", color="red"):
 def form(csrf, files):
     return dict(csrf_token=csrf, kind="Found", title="Fictional red bottle",
                 description="A red bottle with a small crescent sticker.",
-                category="Drinkware", item_type="Water Bottle", location="Library", report_date=campus_date().isoformat(),
+                category="Drinkware", item_type="Water Bottle", location="Malcolm A. Love Library", report_date=campus_date().isoformat(),
                 photos=files)
 
 
@@ -89,7 +89,7 @@ def test_photo_relationship_constraints_and_repeatable_setup(tmp_path):
     store, _, _ = setup(tmp_path)
     initialize_database(store.path)
     with closing(connect(store.path)) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 12
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
         with pytest.raises(sqlite3.IntegrityError):

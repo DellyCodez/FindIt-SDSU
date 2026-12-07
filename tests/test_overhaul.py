@@ -14,7 +14,7 @@ from app.demo_catalog import COMPARISON_CASES
 from app.init_db import execute_migration, initialize_database
 from app.matching import possible_matches
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
-from app.test_support import signed_in
+from tests.support import signed_in
 from app.workspace import change_claim
 from tools.demo_overhaul import populate
 
@@ -32,7 +32,7 @@ def post(client, url, **data):
 def sample(kind="Found", **updates):
     return dict(title="Fictional blue Owala bottle", description="Blue bottle with a yellow crescent sticker.",
                 kind=kind, category="Drinkware", item_type="Water Bottle", brand="Owala",
-                color="Blue", report_date=campus_date().isoformat(), location="Library") | updates
+                color="Blue", report_date=campus_date().isoformat(), location="Malcolm A. Love Library") | updates
 
 
 @pytest.fixture
@@ -166,7 +166,7 @@ def test_public_search_report_edits_privacy_and_saved_alerts(setup):
     assert b"private inscription" not in finder.get(lost.location).data
     assert b"Compare reports" in owner.get("/account/matches").data
     compared = owner.get(f"/reports/{lost_id}/compare/{found_id}")
-    assert compared.status_code == 200 and b"Same location" in compared.data
+    assert compared.status_code == 200 and b"Same building" in compared.data
     assert b"private inscription" not in compared.data
     assert b"saved search" in watcher.get("/account/notifications").data
     assert b"possible match" in owner.get("/account/notifications").data
@@ -198,9 +198,9 @@ def test_pickup_workflow_inventory_transfer_and_private_instructions(setup):
     found = store.create_item(sample(), account_id=own_id(finder))
     lost = store.create_item(sample("Lost"), account_id=own_id(claimant))
     inv = f"/admin/inventory/{found['id']}"
-    assert post(finder, inv, action="save", location="Library", storage="A1", condition="Good").status_code == 403
-    assert post(staff, inv, action="save", location="Library", storage="Shelf A1", condition="Good").status_code == 303
-    assert post(staff, inv, action="save", location="Student Union", storage="Bin B4", condition="Good").status_code == 303
+    assert post(finder, inv, action="save", location="Malcolm A. Love Library", storage="A1", condition="Good").status_code == 403
+    assert post(staff, inv, action="save", location="Malcolm A. Love Library", storage="Shelf A1", condition="Good").status_code == 303
+    assert post(staff, inv, action="save", location="Conrad Prebys Aztec Student Union", storage="Bin B4", condition="Good").status_code == 303
     assert b"Transferred" in staff.get(inv).data
     assert staff.get(inv + "/qr").data.startswith(b"\x89PNG")
     assert claimant.get(inv + "/qr").status_code == 403
@@ -262,7 +262,7 @@ def test_natural_search_synonyms_dates_and_pagination(setup):
     yesterday = (campus_date() - timedelta(days=1)).isoformat()
     for _ in range(14):
         store.create_item(dict(kind="Found", title="Black Apple earbuds",description="Black Apple earbuds in a small case.",
-            category="Electronics",item_type="Earbuds",brand="Apple",color="Black",location="Library",report_date=yesterday))
+            category="Electronics",item_type="Earbuds",brand="Apple",color="Black",location="Malcolm A. Love Library",report_date=yesterday))
     client = app.test_client()
     query = "/items?q=Black+AirPods+near+the+library+yesterday"
     first, second = client.get(query), client.get(query + "&page=2")
