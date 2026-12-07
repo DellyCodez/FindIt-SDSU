@@ -1,10 +1,10 @@
-# FindIt SDSU — application development milestone
+# FindIt SDSU — first application
 
-This branch contains an earlier Flask/SQLite implementation of FindIt SDSU, including persistent lost/found reports, item photographs, keyword search, deterministic match suggestions, and private ownership claims.
+This is an earlier version of FindIt SDSU built with Flask and SQLite. It supports lost and found reports, photos, search, possible matches and private claims.
 
 **Current product:** [Live website](https://finditsdsu.pythonanywhere.com/) · [Current application source](https://github.com/DellyCodez/FindIt-SDSU/tree/work/unified-site)
 
-The code here is retained as an application-development milestone. The deployed `work/unified-site` branch adds public-access safeguards, protected claim review, project pages, and later database migrations. **Do not deploy this older review interface as a public claims service.**
+We kept this branch to show how the app developed. The later `work/unified-site` branch adds security checks, protected claim review, project pages and database migrations. **Do not deploy this older review interface as a public claims service.**
 
 ## Features in this branch
 
@@ -49,7 +49,7 @@ Open http://127.0.0.1:5000/. Use fictional item reports and claimant details. Th
 .venv/bin/python -m database.evaluate
 ```
 
-The evaluation uses a separate synthetic dataset. See the [current application branch](https://github.com/DellyCodez/FindIt-SDSU/tree/work/unified-site) for the deployed product, updated requirements and security boundaries.
+The evaluation uses a separate set of fictional records. See the [current application branch](https://github.com/DellyCodez/FindIt-SDSU/tree/work/unified-site) for the deployed product, updated requirements and security boundaries.
 
 ## Contributors
 
