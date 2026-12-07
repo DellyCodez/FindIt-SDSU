@@ -5,7 +5,6 @@ concurrency safety, and execution performance against database/schema.sql.
 """
 
 from contextlib import closing
-from datetime import date
 import sqlite3
 
 import pytest

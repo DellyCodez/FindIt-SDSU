@@ -3,7 +3,6 @@
 from contextlib import closing
 from datetime import timedelta
 from io import BytesIO
-import sqlite3
 
 from PIL import Image
 import pytest

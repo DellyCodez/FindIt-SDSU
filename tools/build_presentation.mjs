@@ -116,9 +116,9 @@ function edge(slide, x1, y1, x2, y2) {
       { name: "Panel heading", size: 19, bold: true, fill: color.darkRed }));
   const rows = [
     ["Search", "Substring search and basic filters", "Indexed keywords, date and status"],
-    ["Claims", "Private evidence and review", "A private code for tracking decisions"],
+    ["Claims", "Private evidence and review", "Blind owner questions, staff review, handover"],
     ["Moderation", "Review and visibility controls", "Analytics and an audit trail"],
-    ["Database", "Seven application tables", "Additive v9 migration and FTS5"],
+    ["Database", "Seven application tables", "Schema v13: 26 tables, FTS5, safe migrations"],
   ];
   rows.forEach((row, index) => {
     const y = 264 + index * 78;
@@ -178,15 +178,15 @@ function edge(slide, x1, y1, x2, y2) {
   node(slide, "claims", "FKs to item and claimant", 876, 299, 328, 72);
   node(slide, "claim_receipts", "PK/FK claim, unique digest", 876, 394, 328, 72);
   node(slide, "moderation_events", "FK item, optional FK claim", 876, 484, 328, 81);
-  text(slide, "Full key and cardinality detail appears in the technical report", 64, 610, 1152, 28, { size: 13, fill: color.muted });
+  text(slide, "Final schema: 26 tables and 45 foreign keys. Full ER diagram in the technical report", 64, 610, 1152, 28, { size: 13, fill: color.muted });
   notes(slide, ["Andy · 45 sec. Categories and locations have their own identities, so we do not repeat their labels on every row. Photos depend on an item and position. Claim receipts are optional because existing claims predate them. Submission attempts record a rate-limit bucket independently of user contacts."], ["Source: database/schema.sql.", "Full entity–relationship diagram: technical report, figure 2."]);
 }
 {
   const slide = body("How claim approval stays consistent", "The database commits the decision and the report state together");
   const stages = [
-    ["01  Recheck the claim", "Take a write reservation. Verify the claim is pending and the found item is open and visible."],
-    ["02  Approve once", "A partial unique index allows one approved claim per found report."],
-    ["03  Record the return", "Triggers mark the item returned, reject competing pending claims, and add audit events."],
+    ["01  Recheck the claim", "Take a write reservation. Check the claim is still under review and the found item is open, visible and not disputed."],
+    ["02  Approve once", "A partial unique index allows one reserved claim per found item, even if two staff click at once."],
+    ["03  Record the return", "The handover writes a recovery row, returns the item and closes competing claims in one transaction. Triggers refuse a return without it."],
   ];
   stages.forEach(([heading, value], index) => entry(slide, heading, value, 64, 225 + index * 129, 725, 115));
   rect(slide, 834, 225, 381, 349, color.ink);
@@ -217,24 +217,24 @@ function edge(slide, x1, y1, x2, y2) {
   notes(slide, ["Andy · 38 sec. We generated fictional records in a disposable database and timed equivalent first pages. Search improved most for a selective term because FTS supplies candidate row IDs. The browse gain is smaller and the plan confirms it uses the new covering index. Samuel will show the workflow running."], ["Source: docs/phase2-benchmark.json and database/benchmark_phase2.py."]);
 }
 {
-  const slide = body("Live demonstration", "A fictional lost report and found report lead to one private claim");
+  const slide = body("Live demonstration", "Two identical AirPods, two claimants, one owner");
   const steps = [
-    ["Find the report", "Search for Sierra bottle and compare the public clues."],
-    ["Submit a private claim", "Share an ownership detail and save the receipt code."],
-    ["Confirm and track", "Approve the fictional handoff and refresh the tracker."],
+    ["Find the report", "Search AirPods and compare the public clues."],
+    ["Submit a private claim", "Answer the hidden questions without seeing the real answers."],
+    ["Approve and hand over", "Staff approve, then record how ownership was proven."],
   ];
   steps.forEach(([heading, value], index) => entry(slide, heading, value, 64, 220 + index * 115, 760, 105));
   await photo(slide, "tracking-mobile", "Actual mobile tracker showing pending status for a fictional claim", 911, 181, 196, 423, "contain");
-  text(slide, "Local tracker with a fictional claim", 854, 615, 311, 25, { size: 10.5, fill: color.muted, alignment: "center" });
+  text(slide, "Local demo with fictional reports", 854, 615, 311, 25, { size: 10.5, fill: color.muted, alignment: "center" });
   notes(slide, ["Samuel · 75 sec. Switch to the local browser. Search for Sierra bottle. Show the two reports share the Library, date, and sticker clue. Open the Found report, submit the fictional proof, and copy the code without projecting it. Use a second browser context to check Pending. Approve the claim from the reviewer tab after confirming the fictional handoff, then refresh the tracker to show Approved.", "If the browser demo fails, use the tracker screenshot on this slide and continue to the analytics screenshot."], ["Demo preparation and fallback: docs/phase2-demo.md.", "Screenshot captured in Playwright from a local fictional claim."]);
 }
 {
   const slide = body("Verification and privacy", "Local tests cover the public workflow and the restricted review queue");
   await photo(slide, "analytics", "Actual admin dashboard showing aggregated counts from the fictional demo", 64, 211, 726, 421, "contain");
-  entry(slide, "36 automated tests passed", "Includes legacy upgrades, integrity constraints, and concurrent approvals.", 829, 210, 380, 118);
-  entry(slide, "The browser journey passed", "Report, photo preview, match, claim, tracking, and approval.", 829, 341, 380, 111);
-  entry(slide, "Private by design", "Claim evidence stays in the review queue. The tracker displays status.", 829, 472, 380, 107);
-  notes(slide, ["Samuel · 30 sec. We tested legacy databases and two competing approvals. We also walked the complete flow in a local browser using fictional reports. The analytics are derived from the database, and the return rate divides returned found items by all found reports in the selected report-date range."], ["Local verification: 36 passed in pytest and a Playwright Edge journey.", "Screenshot: local administrative analytics with fictional rows."]);
+  entry(slide, "116 automated tests passed", "Includes upgrades from version 12, integrity rules, and real concurrent approvals.", 829, 210, 380, 118);
+  entry(slide, "The browser journey passed", "Report, match, blind answers, approval and handover in Chromium.", 829, 341, 380, 111);
+  entry(slide, "Private by design", "Claim evidence stays with staff. Claimants never see each other.", 829, 472, 380, 107);
+  notes(slide, ["Samuel · 30 sec. We tested legacy databases and two competing approvals. We also walked the complete flow in a local browser using fictional reports. The analytics are derived from the database, and the return rate divides returned found items by all found reports in the selected report-date range."], ["Local verification: 112 app and database tests in pytest, plus 4 Playwright browser tests in GitHub Actions.", "Screenshot: local administrative analytics with fictional rows."]);
 }
 {
   const slide = body("Team contributions", "The original repository history records the team’s work");

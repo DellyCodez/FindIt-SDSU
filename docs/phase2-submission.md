@@ -10,7 +10,7 @@ Source: the professor's six-page *Final Database Product Project* PDF, especiall
 | About webpage | 10 | `/about`. Review professor or peer feedback for any outstanding revisions. |
 | Product overview and instructions | 10 | `/product` and the running application. |
 | Final blog | 10 | `/blog`. Three draft paragraphs per member are ready for the respective author to personalize, write in their own voice, and approve. |
-| Source, executable, contribution summary | 25 | `/resources` links the GitHub repository, Phase 2 source download, the executable web app, and contribution evidence. Publish the branch and deploy the site before submitting the public URL. |
+| Source, executable, contribution summary | 25 | `/resources` links the GitHub repository, Phase 2 source download, the executable web app, and contribution evidence. The final code is the `final-phase` branch; deploy it with `docs/pythonanywhere.md` before submitting the public URL. |
 | Final technical PDF | 10 | `/resources` → Technical report. |
 | Confidential teammate evaluations | 10 | Each student evaluates every teammate in their own Canvas submission comments. Keep the evaluations private. |
 

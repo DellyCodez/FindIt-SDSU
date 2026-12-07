@@ -1,6 +1,5 @@
 """Web flow and SQLite integration checks for the local demonstration app."""
 
-from datetime import date
 from contextlib import closing
 import sqlite3
 

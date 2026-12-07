@@ -8,7 +8,6 @@ from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 import random
-import sqlite3
 from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns
