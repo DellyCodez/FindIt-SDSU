@@ -1,10 +1,10 @@
 # FindIt SDSU
 
-**A searchable campus lost-and-found application with explainable matches and a private claim-review workflow.**
+**Our campus lost-and-found app for CS 514.**
 
 [Live website](https://finditsdsu.pythonanywhere.com/) · [Project overview](https://finditsdsu.pythonanywhere.com/about) · [Technical report](https://finditsdsu.pythonanywhere.com/static/docs/phase1-technical-report.pdf) · [Independent database QA](https://github.com/DellyCodez/FindIt-SDSU/tree/test/database-tests)
 
-FindIt SDSU brings lost and found reports together in a structured database rather than leaving details scattered among group chats and posts. Students can search shared reports, compare possible matches, and submit private identifying information for administrative review. This is an independent CS 514 student prototype, not an official San Diego State University service.
+FindIt SDSU puts lost and found reports in one database instead of scattered group chats. Students can search reports, compare possible matches and submit private claims for review. This is an independent CS 514 student prototype, not an official San Diego State University service.
 
 
 ![FindIt SDSU browse-and-search interface](app/static/project/about-browse.webp)
@@ -13,10 +13,10 @@ FindIt SDSU brings lost and found reports together in a structured database rath
 
 - **Item reporting:** Public lost/found report forms capture category, campus location, date, descriptive attributes, and up to three photos.
 - **Search and discovery:** Browse available reports and filter by keywords, kind, category, and location.
-- **Possible Matches:** A deterministic, explainable matching process compares eligible lost/found records using public attributes and time windows.
+- **Possible Matches:** The app suggests matches based on public item details and dates.
 - **Private claims:** Claim evidence and contact information are kept out of public item listings.
 - **Protected review:** An authenticated administrator reviews ownership claims, approves or rejects submissions, and can hide or restore item listings.
-- **Reliable persistence:** Submitted items, claims, and metadata are stored in SQLite; processed photos are stored separately as WebP files.
+- **Storage:** Submitted items, claims, and metadata are stored in SQLite; processed photos are stored separately as WebP files.
 
 ## Tech stack
 
@@ -73,7 +73,7 @@ The initializer creates `instance/findit.sqlite3` if needed, seeds fictional sta
 
 **Deployment:** Public configuration requires a secret key and password hash for protected administrative access. Configuration values, local databases, and uploaded files must not be committed. Follow [PythonAnywhere setup](docs/pythonanywhere.md) for the actual deployment boundaries and environment variables. The public report/claim flows still require moderation and are intended for demonstration, not campus-wide operation.
 
-## Run tests and reproduce the database evaluation
+## Testing and evaluation
 
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
@@ -81,7 +81,7 @@ The initializer creates `instance/findit.sqlite3` if needed, seeds fictional sta
 .venv/bin/python -m database.evaluate
 ```
 
-The test suite covers validation, reports and photos, persistence and migrations, matching, private claims, administrative review, and database integrity. The evaluation script uses synthetic records in a separate temporary database; its results are not measured production accuracy. Independent QA and workflow history are available on the [database-testing branch](https://github.com/DellyCodez/FindIt-SDSU/tree/test/database-tests).
+The test suite covers validation, reports and photos, persistence and migrations, matching, private claims, administrative review, and database integrity. The evaluation script uses fictional records in a separate temporary database. These results do not measure real-world matching accuracy. Independent QA and workflow history are available on the [database-testing branch](https://github.com/DellyCodez/FindIt-SDSU/tree/test/database-tests).
 
 ## Product walkthrough
 
@@ -113,7 +113,7 @@ run.py                Local Flask entry point
 | **Andy Thai** | Database model, ER diagram, SQL verification, and independent tests |
 | **Samuel Shadi** | Technical documentation and presentation |
 
-## Status and next steps
+## Project status
 
 The Phase 1 prototype has a deployed reporting, browsing, matching and claim-review workflow. Future improvements include verified student accounts, notifications, stronger moderation workflows, media storage improvements, and operational monitoring.
 
