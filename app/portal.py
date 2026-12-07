@@ -59,15 +59,15 @@ def register_portal(app, store):
                 if (not 2 <= len(values["name"]) <= 80 or
                         not 5 <= len(email) <= 120 or not EMAIL.fullmatch(email)):
                     error = "Enter a full name and a valid email address."
-                elif not 12 <= len(password) <= 128 or password != request.form.get("confirm"):
-                    error = "Use 12 to 128 characters and make sure both passwords match."
+                elif not 8 <= len(password) <= 32 or password != request.form.get("confirm"):
+                    error = "Use 8 to 32 characters and make sure both passwords match."
                 else:
                     identity = workspace.create_account(store(), values["name"], email, password)
                     if not identity:
                         error = "This address already has an account. Sign in to continue."
             else:
                 account = workspace.account(store(), email=email) if len(email) <= 120 else None
-                supplied = password if len(password) <= 128 else ""
+                supplied = password if len(password) <= 32 else ""
                 verified = check_password_hash(account["password_hash"] if account else DUMMY_HASH, supplied)
                 identity = account["id"] if account and verified else None
                 if not identity:
@@ -291,7 +291,7 @@ def register_portal(app, store):
             record = db.execute("""SELECT i.title,i.description,i.private_details,i.report_date,coalesce(i.contact_email,reporter.email) AS reporter_contact,c.name AS category,
                 l.name AS location,iv.storage,lo.name AS stored_at,p.id AS photo_id
                 FROM items i JOIN categories c ON c.id=i.category_id JOIN locations l ON l.id=i.location_id
-                LEFT JOIN accounts reporter ON reporter.id=i.account_id
+                JOIN accounts reporter ON reporter.id=i.account_id
                 LEFT JOIN inventory iv ON iv.item_id=i.id LEFT JOIN locations lo ON lo.id=iv.location_id
                 LEFT JOIN item_photos p ON p.item_id=i.id AND p.position=1 WHERE i.id=?""",
                 (claim["item_id"],)).fetchone()
@@ -305,9 +305,8 @@ def register_portal(app, store):
                 FROM items i JOIN categories c ON c.id=i.category_id JOIN locations l ON l.id=i.location_id
                 JOIN report_2_status rs ON rs.id=i.id LEFT JOIN inventory iv ON iv.item_id=i.id WHERE i.id=?""",
                 (claim["item_id"],)).fetchone()
-            owner = db.execute("""SELECT coalesce(a.name,u.name) AS name, coalesce(a.email,u.email) AS email
-                FROM claims c JOIN users u ON u.id=c.claimant_id
-                LEFT JOIN accounts a ON a.id=c.account_id WHERE c.id=?""", (claim_id,)).fetchone()
+            owner = db.execute("""SELECT a.name, a.email
+                FROM claims c JOIN accounts a ON a.id=c.account_id WHERE c.id=?""", (claim_id,)).fetchone()
         from .matching import shared_clues
         note = record["private_details"]
         answers = workspace.claim_answers(store(), claim_id)
@@ -358,12 +357,13 @@ def register_portal(app, store):
         from .matching import possible_matches
         page = max(1, min(request.args.get("page", 1, type=int), 100_000))
         reports = store().list_items({"kind": "Lost", "status": "Open"}, limit=13, offset=(page-1)*12)
-        matches = [(item, match) for item in reports[:12] for match in possible_matches(store(), item)]
+        matches = [(item, match) for item in reports[:12]
+                   for match in possible_matches(store(), item, minimum=55)]
         # How many open lost reports each found item fits. More than one means the match is ambiguous.
         fits = {}
         for found_id in {match["item"]["id"] for _, match in matches}:
             found = store().get_item(found_id)
-            fits[found_id] = len(possible_matches(store(), found, limit=20)) if found else 0
+            fits[found_id] = len(possible_matches(store(), found, limit=20, minimum=55)) if found else 0
         return render_template("staff_matches.html", matches=matches, page=page, fits=fits,
                                previous_url=url_for("staff_matches", page=page-1) if page>1 else None,
                                next_url=url_for("staff_matches", page=page+1) if len(reports)>12 else None)

@@ -16,8 +16,8 @@ from werkzeug.security import check_password_hash
 
 from .analytics import dashboard_data
 from .claim_tracking import receipt_digest
-from .matching import possible_matches
-from .item_attributes import COLORS, ITEM_TYPES, ITEM_TYPE_CHOICES, ITEM_TYPE_CATEGORIES
+from .matching import all_opposite_matches, possible_matches
+from .item_attributes import AREAS, COLORS, ITEM_TYPES, ITEM_TYPE_CHOICES, ITEM_TYPE_CATEGORIES
 from .photo_uploads import PhotoError, prepare_photos
 from .storage import SQLiteStore
 from .privacy import contains_contact
@@ -131,6 +131,7 @@ def create_app(store=None):
                 "item_type_choices": ITEM_TYPE_CHOICES,
                 "item_type_categories": ITEM_TYPE_CATEGORIES, "colors": COLORS,
                 "csrf_token": session["csrf_token"], "today": campus.campus_date().isoformat(),
+                "campus_map_url": campus.CAMPUS_MAP_URL,
                 "presenter_auth_enabled": app.config["PRESENTER_AUTH_ENABLED"],
                 "presenter_authenticated": bool(session.get("presenter"))}
 
@@ -183,6 +184,7 @@ def create_app(store=None):
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; img-src 'self' blob:; object-src 'none'; "
+            "frame-src https://map.concept3d.com; "
             "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
         if g.get("member") or request.endpoint in STAFF_ENDPOINTS | MEMBER_ENDPOINTS | {"sign_in", "register_account", "sign_out", "presenter_login", "presenter_logout", "claim_item",
                                                    "new_item", "claim_received", "track_claim", "forget_claim", "legacy_claim_action"}:
@@ -334,14 +336,14 @@ def create_app(store=None):
         errors = {}
         photos = []
         choices = dict(categories=store().list_categories(), locations=store().list_locations(),
-                       offices=campus.OFFICE_NAMES,
+                       areas=AREAS, offices=campus.OFFICE_NAMES,
                        office_urls={location: campus_help_url(campus.OFFICES_BY_KEY[key])
                                     for location, key in campus.LOCATION_TO_OFFICE.items()},
                        editing=edit_id, check_questions=workspace.CHECK_QUESTIONS,
                        current_photos=store().list_photos(edit_id) if edit_id else [])
         if request.method == "POST":
             values = {key: request.form.get(key, "").strip() for key in
-                      ("kind", "title", "description", "category", "location",
+                      ("kind", "title", "description", "category", "location", "area",
                        "report_date", "item_type", "brand", "model", "color", "contact_email",
                        "distinguishing_features", "observed_time", "custody", "custody_office", "private_details", "remove_photos")}
             values["kind"] = original["kind"] if original else values["kind"]
@@ -376,8 +378,8 @@ def create_app(store=None):
                 errors["kind"] = "Choose lost or found."
             if not 4 <= len(values["title"]) <= 90:
                 errors["title"] = "Enter a title between 4 and 90 characters."
-            if not 12 <= len(values["description"]) <= 1200:
-                errors["description"] = "Add at least 12 characters of detail (maximum 1,200)."
+            if len(values["description"]) > 1200:
+                errors["description"] = "Use 1,200 characters or fewer."
             elif contains_contact(values["description"]):
                 errors["description"] = "Keep email addresses and phone numbers out of public details. Use the private contact field below."
             if values["distinguishing_features"] and not 3 <= len(values["distinguishing_features"]) <= 300:
@@ -402,6 +404,8 @@ def create_app(store=None):
                 errors["color"] = "Choose a primary color from the list."
             if values["location"] not in choices["locations"]:
                 errors["location"] = "Choose a location."
+            if values["area"] and values["area"] not in AREAS:
+                errors["area"] = "Choose an area from the list or leave it blank."
             try:
                 report_date = date.fromisoformat(values["report_date"])
                 if values["report_date"] != report_date.isoformat() or report_date > campus.campus_date():
@@ -445,6 +449,9 @@ def create_app(store=None):
                                            "If you found a second, identical item, tick the box below so each one gets its own record.")
                     return render_template("report.html", values=values, errors=errors, checks=checks, checks_frozen=checks_frozen, **choices), 409
                 session["report_receipt_item_id"] = item["id"]
+                # One-shot modal after posting a Lost report; Found never sets this.
+                if values["kind"] == "Lost":
+                    session["match_suggestions_item_id"] = item["id"]
                 return redirect(url_for("item_detail", item_id=item["id"]))
         return render_template("report.html", values=values, errors=errors, checks=checks, checks_frozen=checks_frozen, **choices)
 
@@ -452,10 +459,20 @@ def create_app(store=None):
     def item_detail(item_id):
         item = item_or_404(item_id)
         report_saved = session.pop("report_receipt_item_id", None) == item_id
+        show_suggestions = session.pop("match_suggestions_item_id", None) == item_id
+        page = page_number()
+        all_matches = all_opposite_matches(store(), item)
+        per_page = 3
+        matches = all_matches[(page - 1) * per_page:page * per_page]
         office = campus.OFFICES_BY_NAME.get(item["custody_office"])
         return render_template("detail.html", item=item, photos=store().list_photos(item_id),
                                custody_url=campus_help_url(office),
-                               matches=possible_matches(store(), item), report_saved=report_saved,
+                               matches=matches, all_matches=all_matches, page=page,
+                               next_url=url_for("item_detail", item_id=item["id"], page=page + 1)
+                               if len(all_matches) > page * per_page else None,
+                               previous_url=url_for("item_detail", item_id=item["id"], page=page - 1)
+                               if page > 1 else None,
+                               show_suggestions=show_suggestions, report_saved=report_saved,
                                custody_steps=workspace.custody_timeline(store(), item),
                                saved_ids=store().saved_item_ids(g.member["id"]) if g.member else set())
 

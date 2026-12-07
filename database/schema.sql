@@ -2,20 +2,12 @@
 --
 -- This is the only schema file. The project has not been deployed yet, so there
 -- is no upgrade path for databases created by earlier versions: each run of
--- `python -m app.init_db` builds the database from this file (schema version 1)
+-- `python -m app.init_db` builds the database from this file (schema version 2)
 -- and re-seeds the fictional demo rows. Local databases are disposable.
 --
 -- The file is ordered so tables come before the views and triggers that use
 -- them. Apply it with: sqlite3 instance/findit.sqlite3 < database/schema.sql
 -- or let app/init_db.py do it, which also enables foreign keys per connection.
-
-CREATE TABLE users (
-    id INTEGER PRIMARY KEY,
-    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 2 AND 80),
-    email TEXT NOT NULL COLLATE NOCASE UNIQUE
-        CHECK (length(email) BETWEEN 5 AND 120
-               AND email LIKE '%_@_%._%' AND instr(email, ' ') = 0)
-);
 
 CREATE TABLE categories (
     id INTEGER PRIMARY KEY,
@@ -31,11 +23,15 @@ CREATE TABLE locations (
 
 CREATE TABLE items (
     id INTEGER PRIMARY KEY,
-    reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
     category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
     location_id INTEGER NOT NULL REFERENCES locations(id) ON DELETE RESTRICT,
+    area TEXT CHECK (area IS NULL OR area IN
+        ('Floor 1','Floor 2','Floor 3','Floor 4','Floor 5','Lobby or entrance','Hallway','Stairwell',
+         'Elevator','Classroom','Lecture hall','Study area','Bathroom','Food court or cafe',
+         'Parking area','Outdoors','Other')),
     title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 4 AND 90),
-    description TEXT NOT NULL CHECK (length(trim(description)) BETWEEN 12 AND 1200),
+    description TEXT NOT NULL DEFAULT '' CHECK (length(description) <= 1200),
     kind TEXT NOT NULL CHECK (kind IN ('Lost', 'Found')),
     status TEXT NOT NULL DEFAULT 'Open'
         CHECK (status IN ('Open', 'Returned') AND (status = 'Open' OR kind = 'Found')),
@@ -56,7 +52,7 @@ CREATE TABLE items (
     contact_email TEXT CHECK (contact_email IS NULL OR
         (length(contact_email) BETWEEN 5 AND 120 AND
          contact_email LIKE '%_@_%._%' AND instr(contact_email, ' ') = 0))
-, account_id INTEGER REFERENCES accounts(id) ON DELETE RESTRICT, precision TEXT NOT NULL DEFAULT 'Exact' CHECK (precision IN ('Exact', 'Approximate')), observed_time TEXT CHECK (observed_time IS NULL OR length(observed_time) = 5), custody TEXT CHECK (custody IN ('With finder', 'Turned in', 'Staff intake')), custody_office TEXT CHECK (custody_office IS NULL OR length(custody_office) <= 80), private_details TEXT CHECK (private_details IS NULL OR length(private_details) <= 600), resolution TEXT CHECK (resolution IN ('Closed', 'Recovered')));
+, precision TEXT NOT NULL DEFAULT 'Exact' CHECK (precision IN ('Exact', 'Approximate')), observed_time TEXT CHECK (observed_time IS NULL OR length(observed_time) = 5), custody TEXT CHECK (custody IN ('With finder', 'Turned in', 'Staff intake')), custody_office TEXT CHECK (custody_office IS NULL OR length(custody_office) <= 80), private_details TEXT CHECK (private_details IS NULL OR length(private_details) <= 600), resolution TEXT CHECK (resolution IN ('Closed', 'Recovered')));
 
 CREATE TABLE item_photos (
     id INTEGER PRIMARY KEY,
@@ -74,12 +70,12 @@ CREATE TABLE item_photos (
 CREATE TABLE claims (
     id INTEGER PRIMARY KEY,
     item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE RESTRICT,
-    claimant_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
     explanation TEXT NOT NULL CHECK (length(trim(explanation)) BETWEEN 15 AND 1000),
     status TEXT NOT NULL DEFAULT 'Pending'
         CHECK (status IN ('Pending', 'Approved', 'Rejected')),
     created_at TEXT NOT NULL DEFAULT (date('now'))
-, account_id INTEGER REFERENCES accounts(id) ON DELETE RESTRICT, lost_item_id INTEGER REFERENCES items(id) ON DELETE RESTRICT, stage TEXT NOT NULL DEFAULT 'Submitted'
+, lost_item_id INTEGER REFERENCES items(id) ON DELETE RESTRICT, stage TEXT NOT NULL DEFAULT 'Submitted'
     CHECK (stage IN ('Submitted','In review','Information requested','Awaiting collection','Collected','Rejected','Withdrawn','Legacy returned')), collection_instructions TEXT CHECK (collection_instructions IS NULL OR length(collection_instructions) <= 600));
 
 CREATE TABLE submission_attempts (
@@ -89,8 +85,6 @@ CREATE TABLE submission_attempts (
     created_at INTEGER NOT NULL CHECK (created_at > 0)
 );
 
-CREATE INDEX idx_items_date ON items(report_date DESC, id DESC);
-
 CREATE INDEX idx_items_visibility_date
     ON items(visibility, report_date DESC, id DESC);
 
@@ -99,9 +93,6 @@ CREATE INDEX idx_items_kind_category_location
 
 CREATE INDEX idx_items_match_candidates
     ON items(kind, status, category_id, report_date);
-
-CREATE INDEX idx_items_match_type
-    ON items(kind, status, category_id, item_type, report_date);
 
 CREATE INDEX idx_claims_item_status ON claims(item_id, status);
 
@@ -133,8 +124,8 @@ BEGIN
 END;
 
 CREATE TRIGGER claims_keep_identity
-BEFORE UPDATE OF item_id, claimant_id ON claims
-WHEN NEW.item_id != OLD.item_id OR NEW.claimant_id != OLD.claimant_id
+BEFORE UPDATE OF item_id, account_id ON claims
+WHEN NEW.item_id != OLD.item_id OR NEW.account_id != OLD.account_id
 BEGIN
     SELECT RAISE(ABORT, 'a claim cannot change its item or claimant');
 END;
@@ -182,26 +173,6 @@ WHEN NEW.visibility <> OLD.visibility
 BEGIN
     INSERT INTO moderation_events(item_id, action) VALUES (NEW.id, NEW.visibility);
 END;
-
-CREATE TRIGGER claims_reject_hidden_insert
-BEFORE INSERT ON claims
-WHEN EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND visibility = 'Hidden')
-BEGIN
-    SELECT RAISE(ABORT, 'claims require a visible report');
-END;
-
-CREATE TRIGGER claims_reject_hidden_approval
-BEFORE UPDATE OF status ON claims
-WHEN NEW.status = 'Approved'
-     AND EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND visibility = 'Hidden')
-BEGIN
-    SELECT RAISE(ABORT, 'restore report visibility before approving a claim');
-END;
-
-CREATE INDEX idx_items_browse_kind_status_date
-    ON items(visibility, kind, status, report_date DESC, id DESC);
-
-CREATE INDEX idx_claims_review_status ON claims(status, id DESC);
 
 CREATE INDEX idx_submission_attempts_age ON submission_attempts(created_at);
 
@@ -264,7 +235,9 @@ END;
 CREATE TABLE accounts (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 2 AND 80),
-    email TEXT NOT NULL COLLATE NOCASE UNIQUE CHECK (length(email) BETWEEN 5 AND 120),
+    email TEXT NOT NULL COLLATE NOCASE UNIQUE
+        CHECK (length(email) BETWEEN 5 AND 120
+               AND email LIKE '%_@_%._%' AND instr(email, ' ') = 0),
     password_hash TEXT NOT NULL,
     role TEXT NOT NULL DEFAULT 'member' CHECK (role IN ('member', 'staff')),
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -283,7 +256,7 @@ CREATE UNIQUE INDEX one_reserved_lost_report
     ON claims(lost_item_id) WHERE lost_item_id IS NOT NULL AND stage IN ('Awaiting collection', 'Collected');
 
 CREATE UNIQUE INDEX one_active_claim_per_account ON claims(item_id, account_id)
-    WHERE account_id IS NOT NULL AND stage NOT IN ('Rejected', 'Withdrawn');
+    WHERE stage NOT IN ('Rejected', 'Withdrawn');
 
 CREATE TABLE claim_events (
     id INTEGER PRIMARY KEY,
@@ -318,8 +291,6 @@ CREATE TABLE inventory (
     received_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     archived_at TEXT
 );
-
-CREATE INDEX idx_inventory_location ON inventory(location_id, archived_at, item_id);
 
 CREATE TABLE inventory_events (
     id INTEGER PRIMARY KEY,
@@ -375,24 +346,12 @@ CREATE TRIGGER claim_link_valid BEFORE INSERT ON claims
 WHEN NEW.stage <> 'Submitted'
     OR EXISTS (SELECT 1 FROM claims WHERE item_id = NEW.item_id AND stage = 'Awaiting collection')
     OR EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND
-              (resolution IS NOT NULL OR (NEW.account_id IS NOT NULL AND account_id = NEW.account_id)))
+              (resolution IS NOT NULL OR account_id = NEW.account_id))
     OR (NEW.lost_item_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM items WHERE id = NEW.lost_item_id AND account_id = NEW.account_id
          AND kind = 'Lost' AND visibility = 'Visible' AND resolution IS NULL))
 BEGIN
     SELECT RAISE(ABORT, 'claim cannot target this report or linked loss');
-END;
-
-CREATE TRIGGER claim_v2_identity BEFORE UPDATE OF account_id, lost_item_id ON claims
-WHEN NEW.account_id IS NOT OLD.account_id OR NEW.lost_item_id IS NOT OLD.lost_item_id
-BEGIN
-    SELECT RAISE(ABORT, 'claim ownership and link are fixed');
-END;
-
-CREATE TRIGGER claim_legacy_status_immutable BEFORE UPDATE OF status ON claims
-WHEN NEW.status <> OLD.status
-BEGIN
-    SELECT RAISE(ABORT, 'change the claim stage instead');
 END;
 
 CREATE TRIGGER claim_v2_transition BEFORE UPDATE OF stage ON claims WHEN NEW.stage <> OLD.stage
@@ -413,61 +372,17 @@ BEGIN
     SELECT RAISE(ABORT, 'invalid claim transition');
 END;
 
-CREATE TRIGGER recovery_valid BEFORE INSERT ON recoveries
-WHEN (NEW.method = 'Handover' AND NOT EXISTS (
-    SELECT 1 FROM claims cl JOIN items i ON i.id = cl.item_id
-    WHERE cl.id = NEW.claim_id AND cl.item_id = NEW.item_id AND cl.stage = 'Awaiting collection'
-      AND i.kind = 'Found' AND i.status = 'Open' AND i.resolution IS NULL
-)) OR (NEW.method = 'Independent' AND NOT EXISTS (
-    SELECT 1 FROM items i WHERE i.id = NEW.item_id AND i.kind = 'Lost' AND i.account_id = NEW.actor_id
-      AND i.resolution IS NULL AND NOT EXISTS (
-        SELECT 1 FROM claims cl WHERE cl.lost_item_id = i.id AND cl.stage = 'Awaiting collection')
-))
-BEGIN
-    SELECT RAISE(ABORT, 'recovery does not match an eligible report');
-END;
-
-CREATE TRIGGER returned_needs_handover BEFORE UPDATE OF status ON items
-WHEN NEW.status = 'Returned' AND OLD.status <> NEW.status AND NOT EXISTS (
-    SELECT 1 FROM recoveries WHERE item_id = OLD.id AND method = 'Handover')
-BEGIN
-    SELECT RAISE(ABORT, 'return requires a handover');
-END;
-
-CREATE TRIGGER resolution_needs_recovery BEFORE UPDATE OF resolution ON items
-WHEN NEW.resolution IS NOT OLD.resolution AND (
-    OLD.resolution IS NOT NULL OR
-    (NEW.resolution = 'Recovered' AND NOT EXISTS (
-        SELECT 1 FROM recoveries r LEFT JOIN claims c ON c.id = r.claim_id
-        WHERE (r.item_id = OLD.id AND r.method = 'Independent') OR c.lost_item_id = OLD.id))
-)
-BEGIN
-    SELECT RAISE(ABORT, 'resolution requires a recovery record');
-END;
-
-CREATE TRIGGER inventory_found_only BEFORE INSERT ON inventory
-WHEN NOT EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND kind = 'Found' AND status = 'Open' AND resolution IS NULL)
-BEGIN
-    SELECT RAISE(ABORT, 'inventory requires open found property');
-END;
-
 CREATE TRIGGER claim_notification AFTER INSERT ON claim_events
 BEGIN
     INSERT OR IGNORE INTO notifications(account_id, dedupe, kind, claim_id, message)
     SELECT account_id, 'claim:' || NEW.id, 'Claim', id, 'Claim update: ' || NEW.stage
-    FROM claims WHERE id = NEW.claim_id AND account_id IS NOT NULL;
+    FROM claims WHERE id = NEW.claim_id;
 END;
 
 CREATE TRIGGER claim_recovery_immutable BEFORE DELETE ON claims
 WHEN OLD.stage IN ('Awaiting collection','Collected','Legacy returned')
 BEGIN
     SELECT RAISE(ABORT, 'an approved claim cannot be deleted');
-END;
-
-CREATE TRIGGER collected_item_immutable BEFORE UPDATE OF status ON items
-WHEN OLD.status='Returned' AND NEW.status<>'Returned'
-BEGIN
-    SELECT RAISE(ABORT, 'a returned item cannot be reopened');
 END;
 
 CREATE TRIGGER handover_needs_verification BEFORE INSERT ON recoveries
@@ -485,38 +400,12 @@ CREATE TABLE item_checks (
     UNIQUE (item_id, position)
 );
 
-CREATE TRIGGER item_checks_found_only BEFORE INSERT ON item_checks
-WHEN NOT EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND kind = 'Found')
-BEGIN
-    SELECT RAISE(ABORT, 'only found items have owner questions');
-END;
-
 CREATE TABLE claim_answers (
     claim_id INTEGER NOT NULL REFERENCES claims(id) ON DELETE CASCADE,
     check_id INTEGER NOT NULL REFERENCES item_checks(id) ON DELETE CASCADE,
     answer TEXT NOT NULL CHECK (length(trim(answer)) BETWEEN 1 AND 200),
     PRIMARY KEY (claim_id, check_id)
 );
-
-CREATE TRIGGER claim_answer_same_item BEFORE INSERT ON claim_answers
-WHEN NOT EXISTS (SELECT 1 FROM claims c JOIN item_checks k ON k.item_id = c.item_id
-                 WHERE c.id = NEW.claim_id AND k.id = NEW.check_id)
-BEGIN
-    SELECT RAISE(ABORT, 'answer a question about the claimed item');
-END;
-
-CREATE TRIGGER item_checks_frozen_update BEFORE UPDATE ON item_checks
-WHEN EXISTS (SELECT 1 FROM claim_answers WHERE check_id = OLD.id)
-BEGIN
-    SELECT RAISE(ABORT, 'questions that claimants answered cannot change');
-END;
-
-CREATE TRIGGER item_checks_frozen_delete BEFORE DELETE ON item_checks
-WHEN EXISTS (SELECT 1 FROM claim_answers WHERE check_id = OLD.id)
-    AND EXISTS (SELECT 1 FROM items WHERE id = OLD.item_id)
-BEGIN
-    SELECT RAISE(ABORT, 'questions that claimants answered cannot change');
-END;
 
 CREATE TABLE claim_messages (
     id INTEGER PRIMARY KEY,
@@ -529,20 +418,13 @@ CREATE TABLE claim_messages (
 
 CREATE INDEX idx_claim_messages ON claim_messages(claim_id, id);
 
-CREATE TRIGGER claim_message_open BEFORE INSERT ON claim_messages
-WHEN NOT EXISTS (SELECT 1 FROM claims WHERE id = NEW.claim_id
-    AND stage IN ('Submitted', 'In review', 'Information requested', 'Awaiting collection'))
-BEGIN
-    SELECT RAISE(ABORT, 'this claim is closed');
-END;
-
 CREATE TRIGGER desk_intake_notification AFTER INSERT ON inventory
 BEGIN
     INSERT OR IGNORE INTO notifications(account_id, dedupe, kind, claim_id, message)
     SELECT c.account_id, 'desk:claim:' || c.id, 'Claim', c.id,
            'The item you claimed is now held by staff (' || l.name || ').'
     FROM claims c JOIN locations l ON l.id = NEW.location_id
-    WHERE c.item_id = NEW.item_id AND c.account_id IS NOT NULL
+    WHERE c.item_id = NEW.item_id
       AND c.stage IN ('Submitted', 'In review', 'Information requested', 'Awaiting collection');
     INSERT OR IGNORE INTO notifications(account_id, dedupe, kind, item_id, related_item_id, message)
     SELECT n.account_id, 'desk:' || NEW.item_id || ':' || n.item_id, 'Match', n.item_id, NEW.item_id,
@@ -571,12 +453,6 @@ CREATE TABLE claim_photos (
 
 CREATE INDEX idx_claim_photos ON claim_photos(claim_id);
 
-CREATE TRIGGER claim_photo_limit BEFORE INSERT ON claim_photos
-WHEN (SELECT count(*) FROM claim_photos WHERE claim_id = NEW.claim_id) >= 2
-BEGIN
-    SELECT RAISE(ABORT, 'a claim can have at most two earlier photos');
-END;
-
 CREATE TABLE claim_verifications (
     claim_id INTEGER PRIMARY KEY REFERENCES claims(id) ON DELETE CASCADE,
     arranged_by INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
@@ -587,18 +463,11 @@ CREATE TABLE claim_verifications (
     CHECK ((outcome IS NULL) = (decided_at IS NULL))
 );
 
-CREATE TRIGGER verification_open_claim BEFORE INSERT ON claim_verifications
-WHEN NOT EXISTS (SELECT 1 FROM claims WHERE id = NEW.claim_id
-    AND stage IN ('Submitted', 'In review', 'Information requested'))
-BEGIN
-    SELECT RAISE(ABORT, 'arrange checks only for claims under review');
-END;
-
 CREATE TRIGGER verification_notification AFTER INSERT ON claim_verifications
 BEGIN
     INSERT OR IGNORE INTO notifications(account_id, dedupe, kind, claim_id, message)
     SELECT account_id, 'verify:' || id, 'Claim', id, 'Staff arranged an in-person ownership check'
-    FROM claims WHERE id = NEW.claim_id AND account_id IS NOT NULL;
+    FROM claims WHERE id = NEW.claim_id;
 END;
 
 CREATE TABLE ownership_disputes (
@@ -622,18 +491,12 @@ BEGIN
     SELECT RAISE(ABORT, 'ownership of this item is disputed');
 END;
 
-CREATE TRIGGER dispute_found_only BEFORE INSERT ON ownership_disputes
-WHEN NOT EXISTS (SELECT 1 FROM items WHERE id = NEW.item_id AND kind = 'Found')
-BEGIN
-    SELECT RAISE(ABORT, 'only found items can be disputed');
-END;
-
 CREATE TRIGGER dispute_notification AFTER INSERT ON ownership_disputes
 BEGIN
     INSERT OR IGNORE INTO notifications(account_id, dedupe, kind, claim_id, message)
     SELECT account_id, 'dispute:' || NEW.id || ':' || id, 'Claim', id,
            'Staff need more time to confirm who owns this item'
-    FROM claims WHERE item_id = NEW.item_id AND account_id IS NOT NULL
+    FROM claims WHERE item_id = NEW.item_id
       AND stage IN ('Submitted', 'In review', 'Information requested', 'Awaiting collection');
 END;
 
@@ -642,7 +505,7 @@ WHEN NEW.kind = 'Message'
 BEGIN
     INSERT OR IGNORE INTO notifications(account_id, dedupe, kind, claim_id, message)
     SELECT account_id, 'message:' || NEW.id, 'Claim', id, 'New message from the review team'
-    FROM claims WHERE id = NEW.claim_id AND account_id IS NOT NULL AND account_id <> NEW.author_id;
+    FROM claims WHERE id = NEW.claim_id AND account_id <> NEW.author_id;
 END;
 
 CREATE TABLE claim_reads (

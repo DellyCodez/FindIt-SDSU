@@ -76,8 +76,13 @@ def days_apart(when, other):
     return abs((when - date.fromisoformat(other["report_date"])).days)
 
 
-def possible_matches(store, item, limit=3, *, candidate_query=None, connection=None):
-    """Rank plausible opposite-type reports; a score is similarity, not ownership proof."""
+def possible_matches(store, item, limit=3, *, minimum=0, candidate_query=None, connection=None):
+    """Rank plausible opposite-type reports; a score is similarity, not ownership proof.
+
+    Public pages show their closest few reports even when none are strong, so the
+    default has no score cut-off. Notification and staff queues pass a higher
+    `minimum` to avoid sending alerts about weak look-alikes.
+    """
     if item.get("recovery_status", item["status"]) != "Open":
         return []
     when = date.fromisoformat(item["report_date"])
@@ -118,22 +123,28 @@ def possible_matches(store, item, limit=3, *, candidate_query=None, connection=N
         if (not item_type or not other_type or item["category"] == "Other") and len(shared) < 2 and not model_match:
             continue
         days = days_apart(when, other)
-        date_points = 10 if days <= 2 else 8 if days <= 7 else 5 if days <= 14 else 2
+        date_points = 12 if days <= 2 else 8 if days <= 7 else 4 if days <= 14 else 0
         if "Approximate" in (item.get("precision"), other.get("precision")):
-            date_points = min(date_points, 5)
-        detail_points = min(20, 10 * len(title_shared) + 4 * len(shared - title_shared))
-        score = 20 + (22 if item_type and item_type == other_type else 0)
+            date_points = min(date_points, 8)
+        # Brand and model are the strongest signals. Item type and category come second,
+        # then the building, the area and how close the dates are. Free text only breaks ties.
+        detail_points = min(6, 2 * len(title_shared) + len(shared - title_shared))
+        score = 10 + (18 if item_type and item_type == other_type else 0)
+        score += (26 if brand_match else 0) + (18 if model_match else 0)
         same_location = item["location_id"] == other["location_id"] and item.get("location") != "Other"
-        score += (12 if same_location else 0) + date_points
-        score += detail_points + (6 if brand_match else 0) + (10 if model_match else 0)
-        score += 5 if source_color and source_color == other_color else 0
-        if score < 55:
+        same_area = bool(item.get("area")) and item.get("area") == other.get("area")
+        score += (12 if same_location else 0) + (4 if same_area else 0) + date_points
+        score += detail_points + (4 if source_color and source_color == other_color else 0)
+        score = min(100, score)
+        if score < minimum:
             continue
         reasons = ["Same category"]
         if item_type and item_type == other_type:
             reasons.append("Same item type: " + item_type)
         if same_location:
             reasons.append("Same location")
+        if same_area:
+            reasons.append("Same area: " + item["area"])
         if days <= 14:
             found_date = other["report_date"] if item["kind"] == "Lost" else item["report_date"]
             lost_date = item["report_date"] if item["kind"] == "Lost" else other["report_date"]
@@ -153,8 +164,87 @@ def possible_matches(store, item, limit=3, *, candidate_query=None, connection=N
         if shared:
             prominent = sorted(title_shared) + sorted(shared - title_shared)
             reasons.append("Shared details: " + ", ".join(prominent[:3]))
-        results.append({"item": other, "score": min(100, score), "reasons": reasons})
+        results.append({"item": other, "score": score, "reasons": reasons})
     return sorted(results, key=lambda match: (-match["score"], -match["item"]["id"]))[:limit]
+
+
+def all_opposite_matches(store, item, *, limit=None, connection=None):
+    """Display-only list of every visible, open report of the opposite kind.
+
+    This is deliberately separate from possible_matches(): notifications (minimum
+    55), staff queues and database/evaluate.py keep their existing hard gates and
+    base-10 scoring. Here a hard-gate mismatch earns no points and no reason
+    instead of removing the report, so even a score-0 row is shown for a manual
+    check. Title/description words are the tie-breaker inside the score, and the
+    final order stays deterministic (-score, -id).
+    """
+    if item.get("recovery_status", item["status"]) != "Open":
+        return []
+    when = date.fromisoformat(item["report_date"])
+    item_type = resolved_type(item)
+    source_title = words(item["title"])
+    source_words = words(item["title"] + " " + item["description"] + " " +
+                         (item.get("distinguishing_features") or ""))
+    source_color = primary_color(item)
+    source_brand = recognizable_brand(item)
+    results = []
+    candidates = store.all_opposite_candidates(item, connection=connection)
+    for other in candidates:
+        other_type = resolved_type(other)
+        other_brand = recognizable_brand(other)
+        other_color = primary_color(other)
+        model_match = same_attribute(item, other, "model")
+        days = days_apart(when, other)
+        title_shared = source_title & words(other["title"])
+        shared = source_words & words(other["title"] + " " + other["description"] + " " +
+                                      (other.get("distinguishing_features") or ""))
+        brand_match = bool(source_brand and source_brand == other_brand)
+        same_location = item["location_id"] == other["location_id"] and item.get("location") != "Other"
+        same_area = bool(item.get("area")) and item.get("area") == other.get("area")
+        date_points = 12 if days <= 2 else 8 if days <= 7 else 4 if days <= 14 else 0
+        if "Approximate" in (item.get("precision"), other.get("precision")):
+            date_points = min(date_points, 8)
+        # Free text only breaks ties, exactly as in possible_matches().
+        detail_points = min(6, 2 * len(title_shared) + len(shared - title_shared))
+        # No base 10 here: a report with nothing in common must still show score 0.
+        score = 18 if item_type and item_type == other_type else 0
+        score += (26 if brand_match else 0) + (18 if model_match else 0)
+        score += (12 if same_location else 0) + (4 if same_area else 0) + date_points
+        score += detail_points + (4 if source_color and source_color == other_color else 0)
+        score = min(100, score)
+        reasons = []
+        if item["category"] == other.get("category"):
+            reasons.append("Same category")
+        if item_type and item_type == other_type:
+            reasons.append("Same item type: " + item_type)
+        if same_location:
+            reasons.append("Same location")
+        if same_area:
+            reasons.append("Same area: " + item["area"])
+        if days <= 14:
+            found_date = other["report_date"] if item["kind"] == "Lost" else item["report_date"]
+            lost_date = item["report_date"] if item["kind"] == "Lost" else other["report_date"]
+            if item.get("precision") == "Approximate" or other.get("precision") == "Approximate":
+                reasons.append("Approximate dates are close")
+            elif days == 0:
+                reasons.append("Reported on the same day")
+            else:
+                direction = "after" if found_date > lost_date else "before"
+                reasons.append(f"Found {days} day{'s' if days != 1 else ''} {direction} the reported loss")
+        if brand_match:
+            reasons.append("Matching brand: " + (item.get("brand") or other.get("brand") or source_brand.title()))
+        if model_match:
+            reasons.append("Matching model: " + item["model"])
+        if source_color and source_color == other_color:
+            reasons.append("Matching color: " + source_color.title())
+        if shared:
+            prominent = sorted(title_shared) + sorted(shared - title_shared)
+            reasons.append("Shared details: " + ", ".join(prominent[:3]))
+        if not reasons:
+            reasons = ["No shared details yet — check manually"]
+        results.append({"item": other, "score": score, "reasons": reasons})
+    results.sort(key=lambda match: (-match["score"], -match["item"]["id"]))
+    return results[:limit] if limit is not None else results
 
 
 CLUE_FILLER = {"serial", "number", "end", "ends", "lid", "back", "front", "side", "left", "right", "has", "one", "two"}

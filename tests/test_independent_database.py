@@ -34,26 +34,27 @@ def test_schema_constraints_email_and_dates(tmp_path):
     path = initialize_database(tmp_path / "constraints.sqlite3")
     with closing(connect(path)) as conn:
         with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("INSERT INTO users(name, email) VALUES ('Bad User', 'invalid-email-address')")
+            conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('Bad User', 'invalid-email-address', 'unused')")
         with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("INSERT INTO users(name, email) VALUES ('Space User', 'user with spaces@example.com')")
+            conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('Space User', 'user with spaces@example.com', 'unused')")
 
-        conn.execute("INSERT INTO users(name, email) VALUES ('Valid User', 'valid.user@sdsu.edu')")
+        conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('Valid User', 'valid.user@sdsu.edu', 'unused')")
+        account_id = conn.execute("SELECT id FROM accounts LIMIT 1").fetchone()[0]
 
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title,
+                INSERT INTO items(account_id, category_id, location_id, title,
                                   description, kind, report_date)
-                VALUES (1, 1, 1, 'Impossible Date Item', 'Testing impossible calendar date.',
+                VALUES (?, 1, 1, 'Impossible Date Item', 'Testing impossible calendar date.',
                         'Lost', '2026-02-30')
-            """)
+            """, (account_id,))
 
         conn.execute("""
-            INSERT INTO items(reporter_id, category_id, location_id, title,
+            INSERT INTO items(account_id, category_id, location_id, title,
                               description, kind, report_date)
-            VALUES (1, 1, 1, 'Valid Date Item', 'Testing valid calendar date.',
+            VALUES (?, 1, 1, 'Valid Date Item', 'Testing valid calendar date.',
                     'Lost', '2026-10-18')
-        """)
+        """, (account_id,))
 
 
 # Boundary & Corruption: verifies string length checks, trim constraints, and disallows empty or whitespace-only names/titles.
@@ -61,21 +62,27 @@ def test_schema_string_boundaries_and_empty_field_rejection(tmp_path):
     path = initialize_database(tmp_path / "string_bounds.sqlite3")
     with closing(connect(path)) as conn:
         with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("INSERT INTO users(name, email) VALUES ('   ', 'empty@sdsu.edu')")
+            conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('   ', 'empty@sdsu.edu', 'unused')")
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("INSERT INTO categories(name) VALUES ('   ')")
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("INSERT INTO locations(name) VALUES ('')")
+        account_id = conn.execute("SELECT id FROM accounts LIMIT 1").fetchone()[0]
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title, description, kind, report_date)
-                VALUES (1, 1, 1, 'abc', 'Short description here.', 'Lost', '2026-10-18')
-            """)
+                INSERT INTO items(account_id, category_id, location_id, title, description, kind, report_date)
+                VALUES (?, 1, 1, 'abc', 'Short description here.', 'Lost', '2026-10-18')
+            """, (account_id,))
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title, description, kind, report_date)
-                VALUES (1, 1, 1, 'Valid Title', 'Short', 'Lost', '2026-10-18')
-            """)
+                INSERT INTO items(account_id, category_id, location_id, title, description, kind, report_date)
+                VALUES (?, 1, 1, 'Valid Title', ?, 'Lost', '2026-10-18')
+            """, (account_id, "x" * 1201))
+        # A public description is optional, so an empty one is stored instead of rejected.
+        conn.execute("""
+            INSERT INTO items(account_id, category_id, location_id, title, description, kind, report_date)
+            VALUES (?, 1, 1, 'Valid Title', '', 'Lost', '2026-10-18')
+        """, (account_id,))
 
 
 # ==============================================================================
@@ -86,32 +93,33 @@ def test_schema_string_boundaries_and_empty_field_rejection(tmp_path):
 def test_schema_triggers_lifecycle_and_immutability(tmp_path):
     path = initialize_database(tmp_path / "triggers.sqlite3")
     with closing(connect(path)) as conn:
+        account_id = conn.execute("SELECT id FROM accounts LIMIT 1").fetchone()[0]
         with pytest.raises(sqlite3.IntegrityError, match="a new report must start open"):
             conn.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title,
+                INSERT INTO items(account_id, category_id, location_id, title,
                                   description, kind, status, report_date)
-                VALUES (1, 1, 1, 'Bad Start Item', 'Should not start as returned.',
+                VALUES (?, 1, 1, 'Bad Start Item', 'Should not start as returned.',
                         'Found', 'Returned', '2026-10-18')
-            """)
+            """, (account_id,))
 
         cursor = conn.execute("""
-            INSERT INTO items(reporter_id, category_id, location_id, title,
+            INSERT INTO items(account_id, category_id, location_id, title,
                               description, kind, status, report_date)
-            VALUES (1, 1, 1, 'Found Sunglasses', 'Black sunglasses found on bench.',
+            VALUES (?, 1, 1, 'Found Sunglasses', 'Black sunglasses found on bench.',
                     'Found', 'Open', '2026-10-18')
-        """)
+        """, (account_id,))
         item_id = cursor.lastrowid
 
-        conn.execute("INSERT INTO users(name, email) VALUES ('Claimant A', 'claimant.a@example.com')")
-        conn.execute("INSERT INTO users(name, email) VALUES ('Claimant B', 'claimant.b@example.com')")
-        user_a = conn.execute("SELECT id FROM users WHERE email='claimant.a@example.com'").fetchone()[0]
-        user_b = conn.execute("SELECT id FROM users WHERE email='claimant.b@example.com'").fetchone()[0]
+        conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('Claimant A', 'claimant.a@example.com', 'unused')")
+        conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('Claimant B', 'claimant.b@example.com', 'unused')")
+        user_a = conn.execute("SELECT id FROM accounts WHERE email='claimant.a@example.com'").fetchone()[0]
+        user_b = conn.execute("SELECT id FROM accounts WHERE email='claimant.b@example.com'").fetchone()[0]
 
-        cursor_a = conn.execute("INSERT INTO claims(item_id, claimant_id, explanation) VALUES (?, ?, ?)",
+        cursor_a = conn.execute("INSERT INTO claims(item_id, account_id, explanation) VALUES (?, ?, ?)",
                                 (item_id, user_a, 'Distinct scratch on the left lens frame.'))
         claim_a_id = cursor_a.lastrowid
 
-        cursor_b = conn.execute("INSERT INTO claims(item_id, claimant_id, explanation) VALUES (?, ?, ?)",
+        cursor_b = conn.execute("INSERT INTO claims(item_id, account_id, explanation) VALUES (?, ?, ?)",
                                 (item_id, user_b, 'Has a tiny case with a red sticker.'))
         claim_b_id = cursor_b.lastrowid
 
@@ -129,27 +137,33 @@ def test_schema_triggers_lifecycle_and_immutability(tmp_path):
         assert conn.execute("SELECT stage FROM claims WHERE id=?", (claim_b_id,)).fetchone()[0] == "Rejected"
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("DELETE FROM claims WHERE id=?", (claim_a_id,))
-        with pytest.raises(sqlite3.IntegrityError):
-            conn.execute("UPDATE items SET status = 'Open' WHERE id=?", (item_id,))
+        assert not store.review_claim(claim_a_id, "approve")
+        conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('Claimant C', 'claimant.c@example.com', 'unused')")
+        user_c = conn.execute("SELECT id FROM accounts WHERE email='claimant.c@example.com'").fetchone()[0]
+        assert store.submit_claim(item_id, dict(name="Claimant C", contact="claimant.c@example.com",
+                                               explanation="Trying to claim a returned item."),
+                                  account_id=user_c) is None
+        assert conn.execute("SELECT status FROM items WHERE id=?", (item_id,)).fetchone()[0] == "Returned"
 
 
 # Concurrency & Invariants: verifies partial unique index one_reserved_claim prevents multiple approved claims.
 def test_partial_unique_index_single_approved_claim(tmp_path):
     path = initialize_database(tmp_path / "single_approval.sqlite3")
     with closing(connect(path)) as conn:
+        account_id = conn.execute("SELECT id FROM accounts LIMIT 1").fetchone()[0]
         conn.execute("""
-            INSERT INTO items(reporter_id, category_id, location_id, title, description, kind, status, report_date)
-            VALUES (1, 1, 1, 'Found Keys', 'A set of brass keys with SDSU lanyard.', 'Found', 'Open', '2026-10-18')
-        """)
+            INSERT INTO items(account_id, category_id, location_id, title, description, kind, status, report_date)
+            VALUES (?, 1, 1, 'Found Keys', 'A set of brass keys with SDSU lanyard.', 'Found', 'Open', '2026-10-18')
+        """, (account_id,))
         item_id = conn.execute("SELECT id FROM items WHERE title='Found Keys'").fetchone()[0]
-        conn.execute("INSERT INTO users(name, email) VALUES ('User 1', 'u1@sdsu.edu')")
-        conn.execute("INSERT INTO users(name, email) VALUES ('User 2', 'u2@sdsu.edu')")
-        u1_id = conn.execute("SELECT id FROM users WHERE email='u1@sdsu.edu'").fetchone()[0]
-        u2_id = conn.execute("SELECT id FROM users WHERE email='u2@sdsu.edu'").fetchone()[0]
+        conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('User 1', 'u1@sdsu.edu', 'unused')")
+        conn.execute("INSERT INTO accounts(name, email, password_hash) VALUES ('User 2', 'u2@sdsu.edu', 'unused')")
+        u1_id = conn.execute("SELECT id FROM accounts WHERE email='u1@sdsu.edu'").fetchone()[0]
+        u2_id = conn.execute("SELECT id FROM accounts WHERE email='u2@sdsu.edu'").fetchone()[0]
 
-        c1 = conn.execute("INSERT INTO claims(item_id, claimant_id, explanation) VALUES (?, ?, ?)",
+        c1 = conn.execute("INSERT INTO claims(item_id, account_id, explanation) VALUES (?, ?, ?)",
                           (item_id, u1_id, 'Has a red SDSU tag attached.')).lastrowid
-        c2 = conn.execute("INSERT INTO claims(item_id, claimant_id, explanation) VALUES (?, ?, ?)",
+        c2 = conn.execute("INSERT INTO claims(item_id, account_id, explanation) VALUES (?, ?, ?)",
                           (item_id, u2_id, 'Has an SDSU logo on the ring.')).lastrowid
 
         conn.execute("UPDATE claims SET stage='Awaiting collection',collection_instructions='Demo desk' WHERE id = ?", (c1,))
@@ -168,7 +182,7 @@ def test_foreign_key_delete_restrict_and_cascade(tmp_path):
         assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title, description, kind, report_date)
+                INSERT INTO items(account_id, category_id, location_id, title, description, kind, report_date)
                 VALUES (9999, 1, 1, 'Orphan Item', 'This reporter does not exist.', 'Lost', '2026-10-18')
             """)
         with pytest.raises(sqlite3.IntegrityError):

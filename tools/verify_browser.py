@@ -60,7 +60,7 @@ def report(page, origin, kind, photo_path=None):
     page.locator("#description").fill("Blue bottle with a silver star sticker on the body.")
     page.get_by_role("button", name="Continue").click()
     expect(page.get_by_role("heading", name="Where and when")).to_be_focused()
-    page.locator("#location").select_option("Library")
+    page.locator("#location").select_option("Malcolm A. Love Library")
     page.get_by_role("button", name="Continue").click()
     if photo_path:
         page.locator("#photos").set_input_files([photo_path, photo_path])
@@ -68,7 +68,7 @@ def report(page, origin, kind, photo_path=None):
         page.get_by_role("button", name="Remove photo 2", exact=False).click()
         expect(page.locator(".photo-preview")).to_have_count(1)
     page.get_by_role("button", name="Continue").click()
-    expect(page.locator('[data-review="location"]')).to_have_text("Library")
+    expect(page.locator('[data-review="location"]')).to_have_text("Malcolm A. Love Library")
     if photo_path:
         expect(page.locator('[data-review="photos"]')).to_have_text("1")
     page.get_by_role("button", name="Back", exact=True).click()
@@ -173,9 +173,9 @@ def verify(origin, output, channel, password, seeds):
         expect(guest.get_by_text("These reports aren’t suggested as a match.", exact=False)).to_be_visible()
         expect(guest.get_by_role("heading", name="Differences to check")).to_be_visible()
         member.goto(origin+"/items")
-        member.get_by_label("Search reports", exact=True).fill("Library")
+        member.get_by_label("Search reports", exact=True).fill("Malcolm A. Love Library")
         member.get_by_role("button", name="Search", exact=True).click()
-        expect(member.get_by_role("combobox", name="Location", exact=True)).to_have_value("Library")
+        expect(member.get_by_role("combobox", name="Location", exact=True)).to_have_value("Malcolm A. Love Library")
         member.get_by_role("link", name="Electronics", exact=True).click()
         expect(member.get_by_role("link", name="Electronics", exact=True)).to_have_attribute("aria-current", "page")
         member.get_by_text("Filters", exact=True).click()
@@ -213,7 +213,7 @@ def verify(origin, output, channel, password, seeds):
         staff.locator("#storage").fill("Demo shelf D2")
         staff.get_by_role("button",name="Confirm receipt").click()
         expect(staff.get_by_text("Received",exact=True)).to_be_visible()
-        staff.locator("#location").select_option("Student Union")
+        staff.locator("#location").select_option("Conrad Prebys Aztec Student Union")
         staff.get_by_role("button",name="Save custody details").click()
         expect(staff.get_by_text("Transferred",exact=True)).to_be_visible()
 

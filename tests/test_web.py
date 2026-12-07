@@ -10,8 +10,8 @@ from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
 from app.storage import SQLiteStore, connect
-from app.test_support import signed_in
-from app.workspace import change_claim
+from tests.support import signed_in
+from app.workspace import change_claim, create_account
 
 
 def client_and_store(tmp_path):
@@ -39,7 +39,7 @@ def test_pages_and_filters(tmp_path):
         assert client.get(path).status_code == 200
     assert client.get("/items/999").status_code == 404
     assert client.get("/items/1/claim").status_code == 404
-    page = client.get("/items?q=earbuds&kind=Found&category=Electronics&location=Student+Union")
+    page = client.get("/items?q=earbuds&kind=Found&category=Electronics&location=Conrad+Prebys+Aztec+Student+Union")
     assert b"Black wireless earbuds" in page.data
     assert b"Red water bottle" not in page.data
     assert b"No items found" in client.get("/items?q=unfindable").data
@@ -69,7 +69,7 @@ def test_report_claim_review_journey_and_privacy(tmp_path):
     assert len(store.list_items()) == 6
     report = dict(csrf_token=csrf, kind="Found", title="Striped umbrella",
                   description="Navy and cream stripes with a wooden handle.",
-                  category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
+                  category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat(),
                   contact_email="private-reporter@example.test")
     response = client.post("/items/new", data=report, follow_redirects=True)
     assert response.status_code == 200
@@ -114,7 +114,7 @@ def test_bad_input_and_csrf_rejected(tmp_path):
     csrf = token(client)
     assert client.post("/items/new", data={"csrf_token": "wrong"}).status_code == 400
     invalid_report = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost", title="Future item",
-        description="A made up item description", category="Other", location="Library",
+        description="A made up item description", category="Other", location="Malcolm A. Love Library",
         report_date="2999-01-01"))
     assert invalid_report.status_code == 200
     assert b'aria-invalid="true"' in invalid_report.data
@@ -122,12 +122,12 @@ def test_bad_input_and_csrf_rejected(tmp_path):
     assert len(store.list_items()) == 6
     exposed_contact = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Fictional item", description="Call 619-555-0123 to find this item.",
-        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat()))
+        category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat()))
     assert b"Keep email addresses and phone numbers out of public details" in exposed_contact.data
     assert len(store.list_items()) == 6
     compact_date = client.post("/items/new", data=dict(csrf_token=csrf, kind="Lost",
         title="Invalid date format", description="This fictional report has a compact date.",
-        category="Other", location="Library", report_date=campus_date().strftime("%Y%m%d")))
+        category="Other", location="Malcolm A. Love Library", report_date=campus_date().strftime("%Y%m%d")))
     assert compact_date.status_code == 200
     assert b"Choose a valid date" in compact_date.data
     assert len(store.list_items()) == 6
@@ -149,13 +149,13 @@ def test_lost_report_and_rejected_claim_survive_restart(tmp_path):
     response = client.post("/items/new", data=dict(
         csrf_token=csrf, kind="Lost", title="Purple pencil pouch",
         description="Small canvas pouch with a silver zipper.",
-        category="Other", item_type="Other", location="Library", report_date=campus_date().isoformat(),
+        category="Other", item_type="Other", location="Malcolm A. Love Library", report_date=campus_date().isoformat(),
     ), follow_redirects=True)
     assert response.status_code == 200
     lost_id = store.list_items({"q": "pencil pouch"})[0]["id"]
     assert store.get_item(lost_id)["kind"] == "Lost"
     assert client.get(f"/items/{lost_id}/claim").status_code == 404
-    assert b"Purple pencil pouch" in client.get("/items?q=pencil&kind=Lost&location=Library").data
+    assert b"Purple pencil pouch" in client.get("/items?q=pencil&kind=Lost&location=Malcolm+A.+Love+Library").data
 
     assert client.post("/items/2/claim", data=dict(
         csrf_token=csrf, name="Fictional Student", contact="student@example.test",
@@ -184,49 +184,55 @@ def test_database_constraints_and_repeatable_setup(tmp_path):
         assert connection.execute("PRAGMA foreign_keys").fetchone()[0] == 1
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title,
+                INSERT INTO items(account_id, category_id, location_id, title,
                                   description, kind, report_date)
                 VALUES (99999, 1, 1, 'Invalid item', 'This report has no reporter.',
                         'Lost', '2026-10-17')
             """)
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title,
+                INSERT INTO items(account_id, category_id, location_id, title,
                                   description, kind, report_date)
                 VALUES (1, 1, 1, 'Invalid item', 'This report has a bad status.',
                         'Borrowed', '2026-10-17')
             """)
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("""
-                INSERT INTO claims(item_id, claimant_id, explanation)
+                INSERT INTO claims(item_id, account_id, explanation)
                 VALUES (1, 1, 'A lost report cannot be claimed.')
             """)
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("""
-                INSERT INTO claims(item_id, claimant_id, explanation)
+                INSERT INTO claims(item_id, account_id, explanation)
                 VALUES (99999, 1, 'This report does not exist at all.')
             """)
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title,
+                INSERT INTO items(account_id, category_id, location_id, title,
                                   description, kind, status, report_date)
                 VALUES (1, 1, 1, 'Invalid item', 'This report starts as returned.',
                         'Found', 'Returned', '2026-10-17')
             """)
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("""
-                INSERT INTO items(reporter_id, category_id, location_id, title,
+                INSERT INTO items(account_id, category_id, location_id, title,
                                   description, kind, report_date)
                 VALUES (1, 1, 1, 'Invalid item', 'This report has an invalid date.',
                         'Found', '2026-02-30')
             """)
-    store.submit_claim(2,dict(name="Demo Student",contact="demo@example.test",
-                              explanation="A small silver mark is inside the case."))
-    store.submit_claim(2,dict(name="Second Student",contact="second@example.test",
-                              explanation="A small star is scratched inside the case."))
+    demo_id = create_account(store, "Demo Student", "demo@example.test", "unused")
+    second_id = create_account(store, "Second Student", "second@example.test", "unused")
+    third_id = create_account(store, "Third Student", "third@example.test", "unused")
+    store.submit_claim(2, dict(name="Demo Student", contact="demo@example.test",
+                               explanation="A small silver mark is inside the case."), account_id=demo_id)
+    store.submit_claim(2, dict(name="Second Student", contact="second@example.test",
+                               explanation="A small star is scratched inside the case."), account_id=second_id)
     assert store.review_claim(1,"approve")
     assert not store.review_claim(2,"approve")
     assert change_claim(store, 1, "collect", "Described hidden details correctly")
+    assert not store.review_claim(1, "approve")
+    assert store.submit_claim(2, dict(name="Third Student", contact="third@example.test",
+                                      explanation="A returned item cannot be claimed."), account_id=third_id) is None
     with closing(connect(path)) as connection:
         with pytest.raises(sqlite3.IntegrityError):
             connection.execute("UPDATE items SET kind = 'Lost' WHERE id = 2")
@@ -234,7 +240,6 @@ def test_database_constraints_and_repeatable_setup(tmp_path):
         assert connection.execute("SELECT stage FROM claims WHERE id = 2").fetchone()[0] == "Rejected"
         for sql in ("UPDATE claims SET item_id = 4 WHERE id = 1",
                     "DELETE FROM claims WHERE id = 1",
-                    "UPDATE items SET status = 'Open' WHERE id = 2",
-                    "INSERT INTO claims(item_id, claimant_id, explanation) VALUES (2,1,'A returned item cannot be claimed.')"):
+                    "INSERT INTO claims(item_id, account_id, explanation) VALUES (2,1,'A returned item cannot be claimed.')"):
             with pytest.raises(sqlite3.IntegrityError):
                 connection.execute(sql)

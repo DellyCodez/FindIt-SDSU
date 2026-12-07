@@ -17,13 +17,22 @@ input, textarea { caret-color: var(--red); }
 .inline-select { display: flex; align-items: center; min-width: 0; padding: 0 9px; gap: 5px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--white); }
 .inline-select select { width: 100%; min-width: 0; min-height: 43px; background: transparent; border: 0; color: var(--ink); font-weight: 650; padding: 3px; }
 .compact-filter .extra-filters { margin: 0; }
-.compact-filter .extra-filters[open] { grid-column: 1 / -1; }
 .compact-filter summary { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 44px; gap: 7px; padding: 6px 14px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--white); color: var(--ink); font-weight: 700; cursor: pointer; }
-.compact-filter .extra-filters[open] summary { width: fit-content; height: auto; margin-left: auto; }
+.compact-filter .extra-filters[open] summary { border-color: var(--red); background: var(--rose); color: var(--red-dark); }
+.compact-filter summary:focus-visible { outline: none; box-shadow: inset 0 -3px 0 var(--red); }
 .compact-filter summary::-webkit-details-marker { display: none; }
 .filter-count { background: var(--rose); color: var(--red-dark); border-radius: 4px; min-width: 1.25em; text-align: center; }
-.filter-panel { width: min(640px, 100%); padding: 16px; margin: 7px 0 0 auto; background: var(--white); border: 1px solid var(--line-strong); border-radius: 8px; }
-.filter-panel .market-controls { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 0 12px; }
+/* Filters open in a left drawer, so the search row keeps its width and nothing below it moves. */
+.compact-filter .filter-panel { position: fixed; inset: 0 auto 0 0; z-index: var(--z-dropdown); width: min(360px, 92vw); margin: 0; padding: 18px 18px 26px; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: var(--white); box-shadow: var(--shadow-2); overflow-y: auto; overscroll-behavior: contain; animation: filter-drawer-in 200ms var(--ease-out) both; }
+.filter-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.filter-panel-head h2 { font-size: 1.35rem; }
+.filter-close { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 999px; background: none; color: var(--ink); }
+.filter-close:hover { border-color: var(--red); color: var(--red-dark); }
+.compact-filter .filter-panel .market-controls { grid-template-columns: 1fr; gap: 12px; padding: 0 0 16px; }
+.compact-filter .filter-panel .button-primary { width: 100%; }
+.filter-scrim { position: fixed; inset: 0; z-index: calc(var(--z-dropdown) - 1); width: 100%; padding: 0; border: 0; background: rgb(20 8 10 / .32); cursor: default; animation: filter-scrim-in 200ms both; }
+@keyframes filter-drawer-in { from { opacity: 0; translate: -14px 0; } }
+@keyframes filter-scrim-in { from { opacity: 0; } }
 .market-body .category-index { margin-bottom: 1px; }
 .market-toolbar { margin-top: 8px; }
 .market-result { min-height: 54px; }
@@ -152,7 +161,6 @@ input, textarea { caret-color: var(--red); }
   .market-title > a { font-size: .8rem; }
   .compact-filter-row { grid-template-columns: minmax(0, 1fr) auto; }
   .compact-filter-row .report-search { grid-column: 1 / -1; }
-  .filter-panel .market-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .market-grid { gap: 13px; }
   .market-info { padding: 7px 0 8px; }
   .category-index { margin-block: 10px 12px; }

@@ -12,9 +12,10 @@ from werkzeug.security import generate_password_hash
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.test_support import signed_in
+from tests.support import signed_in
 from app.matching import possible_matches, same_model
 from app.storage import SQLiteStore, connect
+from app.workspace import create_account
 
 
 PUBLIC_ORIGIN = "https://localhost"
@@ -35,7 +36,7 @@ def csrf_token(client):
 def report_data(csrf, kind, **changes):
     values = dict(csrf_token=csrf, kind=kind, title="Matte red bottle with crescent sticker",
                   description="Matte red bottle with black loop lid and pale crescent sticker near its base.",
-                  category="Drinkware", item_type="Water Bottle", location="Library",
+                  category="Drinkware", item_type="Water Bottle", location="Malcolm A. Love Library",
                   report_date=campus_date().isoformat(), brand="Sierra Bottle", model="Trail 32",
                   color="Red", contact_email=f"{kind.lower()}-reporter@example.test")
     return {**values, **changes}
@@ -47,12 +48,15 @@ def report_data(csrf, kind, **changes):
 
     path = initialize_database(tmp_path / "version-six.sqlite3")
     store = SQLiteStore(path)
-    created = store.create_item(report_data("", "Found"))
+    reporter_id = create_account(store, "Fictional Reporter", "stage-reporter@example.test", "unused")
+    claimant_id = create_account(store, "Fictional Owner", "owner@example.test", "unused")
+    created = store.create_item(report_data("", "Found"), account_id=reporter_id)
     store.submit_claim(created["id"], dict(name="Fictional Owner", contact="owner@example.test",
-                                           explanation="The underside has a tiny painted star."))
+                                           explanation="The underside has a tiny painted star."),
+                       account_id=claimant_id)
     with closing(connect(path)) as connection:
         before = {table: connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-                  for table in ("users", "categories", "locations", "items", "item_photos", "claims")}
+                  for table in ("categories", "locations", "items", "item_photos", "claims")}
         connection.execute("DROP TABLE submission_attempts")
         connection.execute("PRAGMA user_version = 6")
     initialize_database(path)
@@ -231,8 +235,10 @@ def test_public_forms_reject_bots_and_limit_attempts_across_app_instances(tmp_pa
     data = report_data("", "Found")
     encoded = BytesIO()
     Image.new("RGB", (80, 80), "red").save(encoded, "WEBP")
+    reporter_id = create_account(store, "Fictional Reporter", "mod-reporter@example.test", "unused")
     item = store.create_item(data, [dict(data=encoded.getvalue(), mime_type="image/webp",
-                                         width=80, height=80, byte_count=len(encoded.getvalue()))])
+                                         width=80, height=80, byte_count=len(encoded.getvalue()))],
+                             account_id=reporter_id)
     photo_id = store.list_photos(item["id"])[0]["id"]
     monkeypatch.setenv("FINDIT_PUBLIC", "1")
     monkeypatch.setenv("FINDIT_ALLOWED_HOSTS", "localhost")

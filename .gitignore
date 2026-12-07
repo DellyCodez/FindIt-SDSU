@@ -40,3 +40,5 @@ Thumbs.db
 # Temporary office artifacts
 ~$*
 *.tmp
+# Iteration plans (local working notes, not for the shared branches)
+docs/plans/

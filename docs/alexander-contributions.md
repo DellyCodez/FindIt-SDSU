@@ -27,7 +27,7 @@ I led building and putting together the working FindIt app. That included:
 | Matching | [`app/matching.py`](../app/matching.py), [database notes](database.md) |
 | Schema, foreign keys and constraints | [`database/schema.sql`](../database/schema.sql) |
 | Pages and styling | [`app/templates/`](../app/templates/), [`app/static/styles.css`](../app/static/styles.css) |
-| Tests | [`app/test_web.py`](../app/test_web.py), [`app/test_photos.py`](../app/test_photos.py), [`app/test_matching.py`](../app/test_matching.py), [`app/test_stage2_stage3.py`](../app/test_stage2_stage3.py) |
+| Tests | [`tests/test_web.py`](../tests/test_web.py), [`tests/test_photos.py`](../tests/test_photos.py), [`tests/test_matching.py`](../tests/test_matching.py), [`tests/test_stage2_stage3.py`](../tests/test_stage2_stage3.py) |
 | Benchmark on fake data | [database evaluation](database-evaluation.md) |
 | Deployment steps | [PythonAnywhere guide](pythonanywhere.md) |
 | Final Phase 1 commit | [`18096ae`](https://github.com/DellyCodez/FindIt-SDSU/commit/18096ae02e6f6d736874568dbf2fd1fae0f81af1) |

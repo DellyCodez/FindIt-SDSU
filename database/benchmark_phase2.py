@@ -49,8 +49,16 @@ def seed(db):
                      "Hidden" if index % 17 == 0 else "Visible",
                      (anchor - timedelta(days=index % 365)).isoformat()))
     db.execute("BEGIN IMMEDIATE")
-    db.executemany("""INSERT INTO items(reporter_id, category_id, location_id, title, description, kind,
-                      visibility, report_date) VALUES (1, ?, ?, ?, ?, ?, ?, ?)""", rows)
+    db.execute(
+        "INSERT OR IGNORE INTO accounts(name, email, password_hash) VALUES (?, ?, ?)",
+        ("Benchmark Reporter", "benchmark@example.test", "!"),
+    )
+    account_id = db.execute(
+        "SELECT id FROM accounts WHERE email = ?", ("benchmark@example.test",)
+    ).fetchone()[0]
+    db.executemany("""INSERT INTO items(account_id, category_id, location_id, title, description, kind,
+                      visibility, report_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                   [(account_id, *row) for row in rows])
     db.commit()
     db.execute("ANALYZE")
 

@@ -13,10 +13,13 @@ ALIASES = {
     "gray": ("gray", "grey"),
 }
 PLACES = {
-    "love library": "Library", "library": "Library", "aztec student union": "Student Union",
-    "student union": "Student Union", "arc": "Aztec Recreation Center",
+    "malcolm a. love library": "Malcolm A. Love Library", "love library": "Malcolm A. Love Library",
+    "library": "Malcolm A. Love Library", "aztec student union": "Conrad Prebys Aztec Student Union",
+    "student union": "Conrad Prebys Aztec Student Union", "arc": "Aztec Recreation Center",
     "aztec recreation center": "Aztec Recreation Center", "viejas arena": "Viejas Arena",
-    "engineering building": "Engineering Building", "west commons": "West Commons",
+    "engineering": "Engineering", "engineering building": "Engineering",
+    "interdisciplinary sciences": "Engineering and Interdisciplinary Sciences Complex",
+    "west commons": "West Commons", "bookstore": "SDSU Bookstore",
 }
 
 

@@ -219,6 +219,9 @@ def save_item_checks(store, item_id, pairs):
     """Replace a found item's questions. Refused once a claimant has answered them."""
     try:
         with transaction(store) as db:
+            # item_checks_found_only trigger moved here: only found items have owner questions.
+            if not db.execute("SELECT 1 FROM items WHERE id=? AND kind='Found'", (item_id,)).fetchone():
+                return False
             if db.execute("""SELECT 1 FROM claim_answers a JOIN item_checks k ON k.id=a.check_id
                              WHERE k.item_id=?""", (item_id,)).fetchone():
                 return False
@@ -257,9 +260,9 @@ def answer_score(rows):
 def competing_claims(store, claim):
     """Other live claims on the same found item, with each claimant's evidence."""
     with store.connection() as db:
-        return db.execute("""SELECT c.id, c.stage, c.explanation, c.lost_item_id, coalesce(a.name,u.name) AS name,
+        return db.execute("""SELECT c.id, c.stage, c.explanation, c.lost_item_id, a.name,
                 lost.title AS lost_title, lost.private_details AS lost_private
-            FROM claims c JOIN users u ON u.id=c.claimant_id LEFT JOIN accounts a ON a.id=c.account_id
+            FROM claims c JOIN accounts a ON a.id=c.account_id
             LEFT JOIN items lost ON lost.id=c.lost_item_id
             WHERE c.item_id=? AND c.id<>? AND c.stage NOT IN ('Rejected','Withdrawn')
             ORDER BY c.id""", (claim["item_id"], claim["id"])).fetchall()
@@ -277,8 +280,7 @@ def claim_history(store, claim_id):
                 coalesce(sum(o.stage IN ({open_stages}) AND oi.category_id=ci.category_id),0) AS same_category,
                 cat.name AS category
             FROM claims c JOIN items ci ON ci.id=c.item_id JOIN categories cat ON cat.id=ci.category_id
-            LEFT JOIN claims o ON o.id<>c.id AND (o.account_id=c.account_id
-                 OR (c.account_id IS NULL AND o.account_id IS NULL AND o.claimant_id=c.claimant_id))
+            LEFT JOIN claims o ON o.id<>c.id AND o.account_id=c.account_id
             LEFT JOIN items oi ON oi.id=o.item_id
             WHERE c.id=? GROUP BY c.id""", OPEN_CLAIM + OPEN_CLAIM + (claim_id,)).fetchone()
     history = dict(row) if row else dict(total=0, rejected=0, collected=0, open=0, same_category=0, category="")
@@ -516,6 +518,9 @@ def mark_disputed(store, item_id, actor, reason):
         return False
     try:
         with transaction(store) as db:
+            # dispute_found_only trigger moved here.
+            if not db.execute("SELECT 1 FROM items WHERE id=? AND kind='Found'", (item_id,)).fetchone():
+                return False
             db.execute("INSERT INTO ownership_disputes(item_id,opened_by,reason) VALUES (?,?,?)", (item_id, actor, reason))
             for claim in db.execute("""SELECT id, stage FROM claims WHERE item_id=? AND stage IN
                     ('Submitted','In review','Information requested','Awaiting collection')""", (item_id,)).fetchall():

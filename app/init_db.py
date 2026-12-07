@@ -4,9 +4,10 @@ import argparse
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+from werkzeug.security import generate_password_hash
 
 from .demo_fixtures import CATEGORIES, LOCATIONS, demo_items
-from .storage import DEMO_REPORTER_EMAIL, PROJECT_ROOT, SCHEMA_VERSION, connect, database_path
+from .storage import PROJECT_ROOT, SCHEMA_VERSION, connect, database_path
 
 SCHEMA_FILE = PROJECT_ROOT / "database" / "schema.sql"
 
@@ -61,25 +62,34 @@ def initialize_database(path=None, *, seed_demo=True):
     connection = connect(path)
     try:
         connection.execute("BEGIN IMMEDIATE")
-        connection.execute("INSERT OR IGNORE INTO users(name, email) VALUES (?, ?)",
-                           ("Demo Reporter", DEMO_REPORTER_EMAIL))
         for category in CATEGORIES:
             connection.execute("INSERT OR IGNORE INTO categories(name) VALUES (?)", (category,))
         for location in LOCATIONS:
             connection.execute("INSERT OR IGNORE INTO locations(name) VALUES (?)", (location,))
+        connection.execute(
+            "INSERT OR IGNORE INTO accounts(name, email, password_hash, role) VALUES (?, ?, ?, ?)",
+            ("SDSU Staff", "staff@sdsu.edu", generate_password_hash("FindIt123"), "staff"),
+        )
         if seed_demo and connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 0:
+            connection.execute(
+                "INSERT OR IGNORE INTO accounts(name, email, password_hash) VALUES (?, ?, ?)",
+                ("Demo Reporter", "reporter@example.test", "!"),
+            )
+            account_id = connection.execute(
+                "SELECT id FROM accounts WHERE email = ?", ("reporter@example.test",)
+            ).fetchone()[0]
             for item in demo_items():
                 connection.execute("""
                     INSERT INTO items
-                        (reporter_id, category_id, location_id, title, description,
+                        (account_id, category_id, location_id, title, description,
                          kind, status, report_date, image_key)
                     VALUES (
-                        (SELECT id FROM users WHERE email = ?),
+                        ?,
                         (SELECT id FROM categories WHERE name = ?),
                         (SELECT id FROM locations WHERE name = ?),
                         ?, ?, ?, ?, ?, ?
                     )
-                """, (DEMO_REPORTER_EMAIL, item["category"], item["location"],
+                """, (account_id, item["category"], item["location"],
                       item["title"], item["description"], item["kind"], "Open",
                       item["report_date"], item["image"]))
         connection.commit()

@@ -4,7 +4,11 @@
     <label class="inline-select">{{ icon('pin',18) }}<span class="sr-only">Location</span><select name="location"><option value="">All locations</option>{% for value in locations %}<option value="{{ value }}" {% if filters.location==value %}selected{% endif %}>{{ value if value!='Other' else 'Other / unsure' }}</option>{% endfor %}</select></label>
     <details class="extra-filters" {% if date_error %}open{% endif %}>
       <summary>{{ icon('sliders',18) }} Filters{% if advanced_count %} <span class="filter-count">{{ advanced_count }}</span>{% endif %}</summary>
-      <div class="filter-panel">
+      <div class="filter-panel" role="group" aria-labelledby="filter-panel-title">
+        <div class="filter-panel-head">
+          <h2 id="filter-panel-title">Filters</h2>
+          <button class="filter-close" type="button" data-close-filters aria-label="Close filters">{{ icon('close',18) }}</button>
+        </div>
         <div class="market-controls">
           <label>Status<select name="status"><option value="">Any status</option>{% for value in ['Open','Awaiting collection','Recovery in progress','Returned','Recovered','Closed'] %}<option {% if filters.status==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></label>
           <label>Sort<select name="sort">{% for value,label in [('', 'Recommended'),('relevance','Best match'),('newest','Newest first'),('oldest','Oldest first')] %}<option value="{{ value }}" {% if selected_sort==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
@@ -14,6 +18,7 @@
         </div>
         <button class="button button-primary button-small" type="submit">Apply filters</button>
       </div>
+      <button class="filter-scrim" type="button" tabindex="-1" aria-hidden="true" data-close-filters></button>
     </details>
   </div>
   <input type="hidden" name="kind" value="{{ filters.kind }}"><input type="hidden" name="category" value="{{ filters.category }}"><input type="hidden" name="view" value="{{ filters.view }}">

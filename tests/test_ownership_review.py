@@ -6,8 +6,8 @@ from PIL import Image
 import pytest
 
 from app.matching import possible_matches
-from app.test_feedback import PODS, answer_fields
-from app.test_overhaul import claim_id_at, own_id, post, sample, setup, user  # noqa: F401
+from tests.test_feedback import PODS, answer_fields
+from tests.test_overhaul import claim_id_at, own_id, post, sample, setup, user  # noqa: F401
 from app.workspace import (CHECK_QUESTIONS, assess_claim, change_claim, custody_timeline, notifications,
                            record_inventory, save_item_checks)
 
@@ -24,7 +24,7 @@ def photo_upload(name="earlier.jpg"):
 
 def shelve(store, item_id, staff_id, storage):
     assert record_inventory(store, item_id, staff_id, "save",
-                            dict(location="Library", storage=storage, condition="Good", notes=""))
+                            dict(location="Malcolm A. Love Library", storage=storage, condition="Good", notes=""))
 
 
 @pytest.fixture
@@ -56,7 +56,7 @@ def test_identical_reports_stay_separate_records_with_their_own_inventory_refere
     app, store = setup
     finder, staff = user(app, store, "finder"), user(app, store, "staff", staff=True)
     form = dict(kind="Found", title=PODS["title"], description=PODS["description"], category="Electronics",
-                item_type="Earbuds", brand="Apple", model="AirPods Pro", color="White", location="Library",
+                item_type="Earbuds", brand="Apple", model="AirPods Pro", color="White", location="Malcolm A. Love Library",
                 report_date=sample()["report_date"], custody="With finder")
     first = post(finder, "/items/new", **form)
     assert first.status_code == 302
@@ -182,11 +182,12 @@ def test_evidence_is_by_category_optional_and_never_asks_for_secrets(pods):
     assert b"Never share passwords" in form and b'type="password"' not in form
     for field in (b"evidence_serial_number", b"evidence_device_model", b"evidence_paired_device", b"evidence_purchase_record"):
         assert field in form
-    bag = store.create_item(sample(title="Black backpack", category="Bags", item_type="Backpack", brand="", color="Black"))
+    bag = store.create_item(sample(title="Black backpack", category="Bags", item_type="Backpack", brand="", color="Black"),
+                            account_id=own_id(s["staff"]))
     bag_form = s["a"].get(f"/items/{bag['id']}/claim").data
     assert b"evidence_contents" in bag_form and b"evidence_serial_number" not in bag_form
     wallet = store.create_item(sample(title="Black leather wallet", category="Accessories", item_type="Wallet",
-                                      brand="", color="Black"))
+                                      brand="", color="Black"), account_id=own_id(s["staff"]))
     wallet_form = s["a"].get(f"/items/{wallet['id']}/claim").data
     assert b"Staff will check your photo ID in person" in wallet_form and b"evidence_" not in wallet_form
     too_many = post(s["a"], f"/items/{s['pair_2']['id']}/claim",

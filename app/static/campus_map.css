@@ -1,0 +1,190 @@
+/* SDSU campus-map reference dialog (report.html only). Uses shared tokens. */
+
+.campus-map-trigger { margin-top: 8px; }
+
+.campus-map-dialog {
+  width: min(920px, calc(100% - 32px));
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow-2);
+}
+.campus-map-dialog::backdrop { background: rgb(18 15 14 / .62); }
+
+.campus-map-dialog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+.campus-map-dialog-head h2 { margin: 0; font-size: 1.45rem; }
+.campus-map-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.campus-map-close { flex: none; }
+
+.campus-map-mode {
+  display: inline-flex;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--quiet);
+  overflow: hidden;
+}
+.campus-map-mode button {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: .86rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.campus-map-mode button + button { border-left: 1px solid var(--line); }
+.campus-map-mode button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.campus-map-mode button:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: -3px;
+}
+
+.campus-map-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius);
+  background: var(--amber-light);
+  color: var(--amber);
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+.campus-map-figure { margin: 16px 0 0; }
+.campus-map-figure iframe {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 320px;
+  max-height: 65vh;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--quiet);
+}
+.campus-map-figure figcaption { margin-top: 8px; color: var(--muted); font-size: .86rem; }
+
+.campus-map-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+.campus-map-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: .88rem;
+}
+.campus-map-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.campus-map-zoom button {
+  min-width: 38px;
+  min-height: 36px;
+  padding: 6px 11px;
+}
+.campus-map-zoom button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+.campus-map-zoom-label {
+  min-width: 48px;
+  text-align: center;
+  font-size: .85rem;
+  font-weight: 650;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.campus-map-viewport {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  min-height: 320px;
+  max-height: 62vh;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--photo-mat);
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.campus-map-viewport.is-dragging { cursor: grabbing; }
+.campus-map-viewport:focus-visible {
+  outline: 3px solid var(--red);
+  outline-offset: 2px;
+}
+.campus-map-viewport img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: translate3d(var(--map-x, 0px), var(--map-y, 0px), 0) scale(var(--map-zoom, 1));
+  transform-origin: center center;
+  transition: transform var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}
+.campus-map-viewport.is-dragging img { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .campus-map-viewport img { transition: none; }
+}
+
+.campus-map-fallback { margin: 12px 0 0; color: var(--muted); font-size: .9rem; }
+.campus-map-fallback a { color: var(--red-dark); font-weight: 700; }
+.campus-map-switch-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--red-dark);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  cursor: pointer;
+}
+.campus-map-switch-link:hover { color: var(--red); }
+
+@media (max-width: 600px) {
+  .campus-map-dialog { width: calc(100% - 16px); padding: 14px; max-height: calc(100dvh - 16px); }
+  .campus-map-dialog-head h2 { font-size: 1.25rem; }
+  .campus-map-figure iframe,
+  .campus-map-viewport { aspect-ratio: 4 / 5; min-height: 260px; max-height: 58vh; }
+}

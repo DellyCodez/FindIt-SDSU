@@ -85,7 +85,7 @@ The demo has a few of these cases set up:
 | `app/` | The Flask app. `__init__.py` and `portal.py` have the routes, `storage.py` and `workspace.py` talk to the database, `matching.py` and `search.py` do matching and search. |
 | `app/templates/` | Jinja pages. Files starting with `_` are pieces shared between pages. |
 | `app/static/` | CSS, JavaScript, fonts and images. All the colors live in `tokens.css`. |
-| `app/test_*.py` | Our tests (pytest). |
+| `tests/` | All the pytest modules (application, database, matching, browser). `tests/support.py` has the shared sign-in helper. |
 | `database/` | `schema.sql` (the whole schema in one file) and our benchmark and evaluation scripts. |
 | `tools/` | Scripts for the demo data, staff accounts, screenshots and the slides. |
 | `deployment/` | Setup for PythonAnywhere. |

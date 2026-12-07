@@ -14,14 +14,14 @@ from app.campus import campus_date
 from app.analytics import dashboard_data
 from app.init_db import initialize_database
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
-from app.test_support import signed_in
-from app.workspace import change_claim
+from tests.support import signed_in
+from app.workspace import change_claim, create_account
 from app.claim_tracking import new_receipt
 
 
 def report(kind="Found", **overrides):
     return dict(title="Blue Atlas notebook", description="Canvas cover with a crescent stamp.",
-                kind=kind, category="Other", item_type="Notebook", location="Library",
+                kind=kind, category="Other", item_type="Notebook", location="Malcolm A. Love Library",
                 report_date=campus_date().isoformat(), contact_email="finder@example.test") | overrides
 
 
@@ -43,9 +43,10 @@ def store(tmp_path):
 def test_fts_filters_pagination_and_updates(store):
     app = create_app(store)
     client = app.test_client()
+    reporter_id = create_account(store, "Finder", "finder@example.test", "unused")
     for index in range(25):
-        store.create_item(report(title=f"Blue Atlas notebook {index:02}", brand="Átlas"))
-    store.create_item(report(kind="Lost", title="Blue Atlas notebook lost"))
+        store.create_item(report(title=f"Blue Atlas notebook {index:02}", brand="Átlas"), account_id=reporter_id)
+    store.create_item(report(kind="Lost", title="Blue Atlas notebook lost"), account_id=reporter_id)
     current = campus_date().isoformat()
     url = f"/items?q=library+atlas+noteb&kind=Found&status=Open&from={current}&to={current}&sort=oldest"
     first = client.get(url).data
@@ -58,7 +59,7 @@ def test_fts_filters_pagination_and_updates(store):
     assert client.get("/items?q=%22%27%20OR%20%2A").status_code == 200
     with store.connection() as db:
         db.execute("UPDATE items SET title = 'Purple portfolio' WHERE id = 1")
-        db.execute("UPDATE locations SET name = 'Main Library' WHERE name = 'Library'")
+        db.execute("UPDATE locations SET name = 'Main Library' WHERE name = 'Malcolm A. Love Library'")
         assert not db.execute("PRAGMA foreign_key_check").fetchall()
     assert [item["id"] for item in store.list_items({"q": "purple main library"})] == [1]
     assert not store.list_items({"q": "finder example"})
@@ -74,9 +75,11 @@ def test_private_code_tracks_across_browsers_and_audits_review(store):
     app = create_app(store)
     original = app.test_client()
     newcomer = app.test_client()
-    item = store.create_item(report())
+    reporter_id = create_account(store, "Finder", "finder@example.test", "unused")
+    claimant_id = create_account(store, "Demo Claimant 1", "claim1@example.test", "unused")
+    item = store.create_item(report(), account_id=reporter_id)
     code, digest = new_receipt()
-    store.submit_claim(item["id"], claim(), receipt_digest=digest)
+    store.submit_claim(item["id"], claim(), receipt_digest=digest, account_id=claimant_id)
     with store.connection() as db:
         assert db.execute("SELECT digest FROM claim_receipts").fetchone()[0] == sha256(code.encode()).hexdigest()
     track = "/claims/track"
@@ -107,16 +110,20 @@ def test_duplicate_report_submission_does_not_write_a_second_row(store):
 
 
 def test_hidden_claim_integrity_and_accurate_analytics(store):
-    item = store.create_item(report())
-    store.create_item(report("Lost", report_date="2020-01-01"))
-    first = store.submit_claim(item["id"], claim())["id"]
-    second = store.submit_claim(item["id"], claim(2))["id"]
+    reporter_id = create_account(store, "Finder", "finder@example.test", "unused")
+    claimant_1 = create_account(store, "Demo Claimant 1", "claim1@example.test", "unused")
+    claimant_2 = create_account(store, "Demo Claimant 2", "claim2@example.test", "unused")
+    claimant_3 = create_account(store, "Demo Claimant 3", "claim3@example.test", "unused")
+    item = store.create_item(report(), account_id=reporter_id)
+    store.create_item(report("Lost", report_date="2020-01-01"), account_id=reporter_id)
+    first = store.submit_claim(item["id"], claim(), account_id=claimant_1)["id"]
+    second = store.submit_claim(item["id"], claim(2), account_id=claimant_2)["id"]
     store.set_item_visibility(item["id"], "Hidden")
-    assert store.submit_claim(item["id"], claim(3)) is None
+    assert store.submit_claim(item["id"], claim(3), account_id=claimant_3) is None
     assert not store.review_claim(first, "approve")
     with store.connection() as db:
         with pytest.raises(sqlite3.IntegrityError):
-            db.execute("UPDATE claims SET status = 'Approved' WHERE id = ?", (first,))
+            db.execute("UPDATE claims SET stage = 'Awaiting collection', collection_instructions = 'Pickup at desk' WHERE id = ?", (first,))
     store.set_item_visibility(item["id"], "Visible")
     with ThreadPoolExecutor(max_workers=2) as workers:
         outcomes = list(workers.map(lambda key: store.review_claim(key, "approve"), (first, second)))
@@ -131,7 +138,7 @@ def test_hidden_claim_integrity_and_accurate_analytics(store):
     assert stats["return_rate"] == 100
     assert stats["claims"]["Collected"] == stats["claims"]["Rejected"] == 1
     assert {"Awaiting collection", "Collected", "Rejected", "Hidden", "Visible"} <= {row["action"] for row in stats["activity"]}
-    assert [dict(row) for row in stats["breakdowns"]["location"]] == [{"label": "Library", "amount": 1}]
+    assert [dict(row) for row in stats["breakdowns"]["location"]] == [{"label": "Malcolm A. Love Library", "amount": 1}]
     assert dashboard_data(store, "2000-01-01", "2000-02-01")["return_rate"] is None
 
 

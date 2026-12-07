@@ -70,7 +70,7 @@ figcaption { margin-top: 4px; font-size: 9.5pt; font-style: italic; }
 <p>Asking owners for a serial number doesn't work: most people don't know theirs, and a black water bottle doesn't even have one. So we built something anyone can do from memory:</p>
 <ul>
 <li><strong>Hidden questions.</strong> Whoever holds the found item, either the finder on the report form or desk staff on the inventory page, picks up to three questions from a fixed list and writes down what they see. The questions are everyday ones: what is inside it or clipped to it, what is on the outside (stickers, writing, scratches, dents), what color the case or lid is, what is missing or broken, where exactly it was left, and what was with it. The answers are stored in the new <code>item_checks</code> table and are never shown to claimants or on the public report.</li>
-<li><strong>Blind answers, one try.</strong> The claim form shows the questions without the answers. Each claimant answers from memory, and the answers go into <code>claim_answers</code>. Each account gets one try per item, so nobody can keep guessing. Once anyone has answered, triggers stop the questions from being changed.</li>
+<li><strong>Blind answers, one try.</strong> The claim form shows the questions without the answers. Each claimant answers from memory, and the answers go into <code>claim_answers</code>. Each account gets one try per item, so nobody can keep guessing. Once anyone has answered, the application stops the questions from being changed.</li>
 <li><strong>Side-by-side review.</strong> The staff review page shows each answer next to what is written on the item, highlights the words they share, and gives a score such as "2 of 2 answers match". When several people claim the same item, every claim is listed with its score. If two claims score the same, the page tells staff to check in person.</li>
 <li><strong>In-person check and handover.</strong> Earbuds, phones and laptops have to connect to or unlock with the owner's own device, and an older photo of the item settles most other cases. At pickup, staff must record how ownership was proven ("Described hidden details correctly", "Paired or unlocked with their own device", "Showed an earlier photo of it" or "Serial number or receipt matched"). A trigger refuses a handover without one. Only one claim can reserve an item (the <code>one_reserved_claim</code> index in section 6). When it is collected, the other claims are rejected automatically and the other lost report stays open.</li>
 <li><strong>When nothing tells them apart.</strong> If two items really are identical and both people answer equally well, staff keep the item. Both people did lose one, so the second item is probably still out there, and both lost reports stay open for matching.</li>
@@ -83,7 +83,7 @@ figcaption { margin-top: 4px; font-size: 9.5pt; font-style: italic; }
 <h3>Where the main code lives</h3>
 <p><code>app/__init__.py</code> has the public routes (browsing, reporting, item pages, comparisons, claims) and the moderation pages. Sign in, the student workspace, staff claim review and the inventory pages are in <code>app/portal.py</code>, with the workspace logic in <code>app/workspace.py</code>.</p>
 <p>All SQL still goes through <code>app/storage.py</code>. The <code>SQLiteStore</code> class opens connections with foreign keys turned on, runs parameterized queries, and wraps related writes in transactions. Keeping the SQL in one place helped a lot in Phase 2, because the new features touch the same tables from several pages.</p>
-<p>The schema is in <code>database/schema.sql</code>. The whole database now lives in that one file, applied as schema version 1; the earlier numbered migration scripts were folded into it because the site has never been deployed, so there were no older databases to upgrade. Running <code>python -m app.init_db</code> rebuilds a database from the file and re-seeds the fictional demo rows. Old Phase 1 approvals use a stage called "Legacy returned" so their history still makes sense.</p>
+<p>The schema is in <code>database/schema.sql</code>. The whole database now lives in that one file, applied as schema version 2; the earlier numbered migration scripts were folded into it because the site has never been deployed, so there were no older databases to upgrade. Running <code>python -m app.init_db</code> rebuilds a database from the file and re-seeds the fictional demo rows. Old Phase 1 approvals use a stage called "Legacy returned" so their history still makes sense.</p>
 
 <h2>5. Database tables and relationships</h2>
 <p>Figure 1 shows the 21 tables and their 36 foreign keys. We generated it from SQLite's <code>PRAGMA foreign_key_list</code> output for the running database, so it matches the real schema. Tables on the left are referenced by the tables to their right. Dashed lines are optional foreign keys (the column can be NULL).</p>
@@ -92,13 +92,13 @@ figcaption { margin-top: 4px; font-size: 9.5pt; font-style: italic; }
 <p><strong>accounts</strong> holds logins: name, email (unique, case-insensitive), password hash and a role that has to be <code>member</code> or <code>staff</code>. We kept the Phase 1 <strong>users</strong> table separate. Those rows are just contact details from old reports, and we did not want to turn them into logins nobody signed up for.</p>
 <p><strong>claims</strong> got new columns: the claimant's account, an optional link to the claimant's own lost report, the current stage and collection instructions. <strong>claim_events</strong> keeps one row for every stage change, with who made it and an optional note. <strong>recoveries</strong> records the actual handover, either through a claim or because the owner found the item on their own.</p>
 <p><strong>inventory</strong> has one row per found item that is physically at a desk: location, shelf, condition and who received it. <strong>inventory_events</strong> logs when the item was received, moved, collected or archived.</p>
-<p><strong>claim_messages</strong> (added in Phase 2) holds the conversation between a claimant and the review team, one row per message with its author. A trigger refuses new messages once a claim is closed, and another trigger sends the claimant a notification when staff write. The same change added a <code>verification</code> column to <strong>recoveries</strong>, so every handover records how ownership was proven.</p>
-<p><strong>item_checks</strong> and <strong>claim_answers</strong> (also added in Phase 2) hold the hidden questions about a found item and each claimant's blind answers. An item has at most three questions, and <code>(item_id, position)</code> is unique. <code>claim_answers</code> uses <code>(claim_id, check_id)</code> as its primary key, so each question is answered once per claim, and a trigger checks that the question belongs to the item being claimed. Two more triggers freeze the questions once anyone has answered them, and another only allows questions on found items.</p>
+<p><strong>claim_messages</strong> (added in Phase 2) holds the conversation between a claimant and the review team, one row per message with its author. The application refuses new messages once a claim is closed, and a trigger sends the claimant a notification when staff write. The same change added a <code>verification</code> column to <strong>recoveries</strong>, so every handover records how ownership was proven.</p>
+<p><strong>item_checks</strong> and <strong>claim_answers</strong> (also added in Phase 2) hold the hidden questions about a found item and each claimant's blind answers. An item has at most three questions, and <code>(item_id, position)</code> is unique. <code>claim_answers</code> uses <code>(claim_id, check_id)</code> as its primary key, so each question is answered once per claim, and the application checks that the question belongs to the item being claimed, freezes the questions once anyone has answered them, and only allows questions on found items.</p>
 <p><strong>notifications</strong>, <strong>saved_items</strong> and <strong>saved_searches</strong> all belong to an account. Notifications have a <code>dedupe</code> key so the same alert is never created twice.</p>
 <p>From Phase 1 we kept <strong>items</strong>, <strong>item_photos</strong>, <strong>categories</strong>, <strong>locations</strong> and <strong>submission_attempts</strong>. Migration 009 also added <strong>claim_receipts</strong> (private tracking codes for guest claims), <strong>report_deduplication</strong> (stops the same report from being sent twice within 15 minutes) and <strong>moderation_events</strong> (a log of hide and restore actions).</p>
 <h3>Normalization</h3>
 <p>Categories, locations and accounts are stored once and referenced by ID. Renaming a building changes one row in <code>locations</code>, and every report that points at it shows the new name. Photos, claims, stage history and inventory moves are all one-to-many, so they have their own tables instead of extra columns on <code>items</code>. As far as we can tell the tables are in third normal form: every non-key column depends only on its table's key.</p>
-<p>We did keep two pieces of derived data on purpose. <code>items.status</code> (Open or Returned) could be worked out from the claims, but browsing filters on it all the time, so we store it and let triggers keep it correct. The FTS5 index also copies text from <code>items</code>. Triggers update it on every insert, update and delete, and when a category or location is renamed.</p>
+<p>We did keep two pieces of derived data on purpose. <code>items.status</code> (Open or Returned) could be worked out from the claims, but browsing filters on it all the time, so we store it and keep it consistent across application transactions and triggers. The FTS5 index also copies text from <code>items</code>. Triggers update it on every insert, update and delete, and when a category or location is renamed.</p>
 <p>We also added three views. <code>report_dimensions</code> joins reports to their category and location names for the staff analytics. <code>report_search_content</code> is what the FTS5 index is rebuilt from. <code>report_2_status</code> works out one recovery status for each report using correlated subqueries on <code>claims</code>.</p>
 
 <h2>6. Keeping claim and recovery data correct</h2>
@@ -107,7 +107,7 @@ figcaption { margin-top: 4px; font-size: 9.5pt; font-style: italic; }
 ON claims(item_id) WHERE stage IN ('Awaiting collection', 'Collected', 'Legacy returned');</pre>
 <p>Two more partial indexes work the same way. <code>one_reserved_lost_report</code> allows only one active claim against a student's own lost report, and <code>one_active_claim_per_account</code> stops one account from having two open claims on the same item.</p>
 <h3>Allowed stage changes</h3>
-<p>The trigger <code>claim_v2_transition</code> lists every stage change that is allowed and refuses everything else. For example, a claim can only move to Awaiting collection if staff wrote collection instructions and the found item is still open and visible. It can only become Collected if there is a matching row in <code>recoveries</code>. Other triggers refuse a handover that does not match an eligible claim, stop a collected item from being edited, and stop a claim that reached collection from being deleted.</p>
+<p>The trigger <code>claim_v2_transition</code> lists every stage change that is allowed and refuses everything else. For example, a claim can only move to Awaiting collection if staff wrote collection instructions and the found item is still open and visible. It can only become Collected if there is a matching row in <code>recoveries</code>. Another trigger (<code>claim_recovery_immutable</code>) stops a claim that reached collection from being deleted, and <code>handover_needs_verification</code> requires verification on a handover; the application enforces that handovers match an eligible claim and keeps collected items from being edited.</p>
 <h3>Testing the rules against the database directly</h3>
 <p>We wanted these rules to hold even if the Python code has a bug, so we tried writing bad data straight into SQLite. We did this on an in-memory copy of the demo database so the real records were not touched. Every statement in Table 1 was refused by SQLite itself, and the row was unchanged afterwards.</p>
 <table>
@@ -143,12 +143,12 @@ GROUP BY l.id
 ORDER BY found_items DESC, building
 LIMIT 6;</pre>
 <table><thead><tr><th>building</th><th>found_items</th><th>still_waiting</th></tr></thead><tbody>
-<tr><td>Library</td><td class="num">5</td><td class="num">5</td></tr>
-<tr><td>Student Union</td><td class="num">5</td><td class="num">5</td></tr>
+<tr><td>Malcolm A. Love Library</td><td class="num">5</td><td class="num">5</td></tr>
+<tr><td>Conrad Prebys Aztec Student Union</td><td class="num">5</td><td class="num">5</td></tr>
 <tr><td>Aztec Recreation Center</td><td class="num">3</td><td class="num">3</td></tr>
 <tr><td>Arts and Letters</td><td class="num">2</td><td class="num">2</td></tr>
 </tbody></table>
-<p class="plan">Plan: SEARCH i USING INDEX idx_items_browse_kind_status_date (visibility=? AND kind=?) · SEARCH l USING INTEGER PRIMARY KEY · TEMP B-TREE FOR GROUP BY</p>
+<p class="plan">Plan: SEARCH i USING INDEX idx_items_kind_category_location (kind=?) · SEARCH l USING INTEGER PRIMARY KEY · TEMP B-TREE FOR GROUP BY</p>
 <p>Campus staff could use this to decide where a drop box would help the most.</p>
 
 <h3>Which categories are lost more than they are found? (aggregation with HAVING)</h3>
@@ -214,7 +214,7 @@ WHERE inv.archived_at IS NULL
   AND NOT EXISTS (SELECT 1 FROM recoveries AS r WHERE r.item_id = inv.item_id)
 ORDER BY days_held DESC, tag
 LIMIT 6;</pre>
-<p>In the demo data every item was received on the same day, so <code>days_held</code> is 0 for all of them (for example INV-000003, Black wireless earbuds, Student Union). At a real desk this list would show which items to follow up on first.</p>
+<p>In the demo data every item was received on the same day, so <code>days_held</code> is 0 for all of them (for example INV-000003, Black wireless earbuds, Conrad Prebys Aztec Student Union). At a real desk this list would show which items to follow up on first.</p>
 
 <h3>How does search find "black" items so quickly? (FTS5 and bm25 ranking)</h3>
 <pre>SELECT i.title, i.kind, round(bm25(report_search), 2) AS relevance
@@ -240,7 +240,7 @@ LIMIT 6;</pre>
 <thead><tr><th>Query</th><th>Phase 1</th><th>Phase 2</th><th>What changed</th></tr></thead>
 <tbody>
 <tr><td>Keyword search</td><td class="num">11.05 ms</td><td class="num">0.21 ms</td><td>FTS5 index instead of scanning the text</td></tr>
-<tr><td>Browse open found items by date</td><td class="num">0.085 ms</td><td class="num">0.072 ms</td><td>New covering index on (visibility, kind, status, report_date)</td></tr>
+<tr><td>Browse open found items by date</td><td class="num">0.085 ms</td><td class="num">0.072 ms</td><td>Historical covering index on (visibility, kind, status, report_date) (removed in schema v2)</td></tr>
 </tbody>
 </table>
 <p class="small"><em>Table 2. Median time over 40 runs, SQLite 3.49.1, on a laptop.</em></p>
@@ -256,7 +256,7 @@ LIMIT 6;</pre>
 </ul>
 
 <h2>10. Testing</h2>
-<p>The project has 66 automated tests that run with <code>python -m pytest -q</code>. They include Andy's six independent database tests from Phase 1 (<code>app/test_independent_database.py</code>). The Phase 2 tests cover:</p>
+<p>The project has 66 automated tests that run with <code>python -m pytest -q</code>. They include Andy's six independent database tests from Phase 1 (<code>tests/test_independent_database.py</code>). The Phase 2 tests cover:</p>
 <ul>
 <li>signing up, signing in and the staff-only pages</li>
 <li>the allowed claim stage changes, and some that should be refused</li>

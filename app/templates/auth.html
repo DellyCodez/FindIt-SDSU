@@ -10,8 +10,9 @@
       {% if error %}<p class="error-summary" role="alert">{{ error }}</p>{% endif %}
       {% if creating %}<div class="form-field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" maxlength="80" value="{{ values.name or '' }}" required></div>{% endif %}
       <div class="form-field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" maxlength="120" value="{{ values.email or '' }}" required></div>
-      <div class="form-field"><label for="password">Password</label><input id="password" name="password" type="password" maxlength="128" autocomplete="{{ 'new-password' if creating else 'current-password' }}" {% if creating %}minlength="12" aria-describedby="password-hint"{% endif %} required>{% if creating %}<p id="password-hint" class="field-hint">At least 12 characters.</p>{% endif %}</div>
-      {% if creating %}<div class="form-field"><label for="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" maxlength="128" autocomplete="new-password" required></div>{% endif %}
+      <div class="form-field"><label for="password">Password</label><input id="password" name="password" type="password" maxlength="32" autocomplete="{{ 'new-password' if creating else 'current-password' }}" {% if creating %}minlength="8" aria-describedby="password-hint"{% endif %} required>{% if creating %}<p id="password-hint" class="field-hint">Use 8 to 32 characters.</p>{% endif %}</div>
+      {% if creating %}<div class="form-field"><label for="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" maxlength="32" autocomplete="new-password" required></div>{% endif %}
+      <label class="show-password"><input type="checkbox" data-toggle-password> Show password</label>
       <button class="button button-primary" type="submit">{{ 'Create account' if creating else 'Sign in' }} {{ icon('arrow',16) }}</button>
     </form>
     <p>{% if creating %}Already have an account? <a href="{{ url_for('sign_in',next=next_path) }}">Sign in</a>{% else %}New to FindIt? <a href="{{ url_for('register_account',next=next_path) }}">Create an account</a>{% endif %}</p>

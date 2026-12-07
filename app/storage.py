@@ -15,8 +15,7 @@ from .workspace import OPEN_CLAIM_LIMIT, claim_event, change_claim, eligible_rep
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE = PROJECT_ROOT / "instance" / "findit.sqlite3"
-DEMO_REPORTER_EMAIL = "reporter@example.test"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def database_path():
@@ -80,7 +79,7 @@ class SQLiteStore:
 
     ITEM_SELECT = """
         SELECT i.id, i.kind, i.title, i.description, i.report_date, i.status, i.visibility,
-               i.category_id, i.location_id, i.item_type, i.brand, i.model, i.color,
+               i.category_id, i.location_id, i.area, i.item_type, i.brand, i.model, i.color,
                i.distinguishing_features, i.account_id, i.precision, i.observed_time,
                i.custody, i.custody_office, iv.item_id IS NOT NULL AS in_inventory,
                rs.recovery_status,
@@ -178,6 +177,29 @@ class SQLiteStore:
         with self.connection() as connection:
             return [dict(row) for row in connection.execute(sql, values)]
 
+    # Display-only browsing lists every opposite-kind report, so bound the scan.
+    ALL_OPPOSITE_CANDIDATE_CAP = 300
+
+    def all_opposite_candidates(self, item, *, connection=None):
+        """All visible, open reports of the opposite kind — no category/date filter.
+
+        Capped at ALL_OPPOSITE_CANDIDATE_CAP (newest first) so a large board cannot
+        stall the detail page. Ranking and three-at-a-time paging happen in
+        matching.all_opposite_matches(); notification/staff queries keep using
+        match_candidates().
+        """
+        kind = "Found" if item["kind"] == "Lost" else "Lost"
+        sql = self.ITEM_SELECT + """
+            WHERE i.kind = ? AND i.status = 'Open' AND i.visibility = 'Visible'
+              AND rs.recovery_status = 'Open' AND i.id != ?
+            ORDER BY i.id DESC LIMIT ?
+        """
+        values = (kind, item["id"], self.ALL_OPPOSITE_CANDIDATE_CAP)
+        if connection is not None:
+            return [dict(row) for row in connection.execute(sql, values)]
+        with self.connection() as connection:
+            return [dict(row) for row in connection.execute(sql, values)]
+
     def get_item(self, item_id):
         with self.connection() as connection:
             row = connection.execute(self.ITEM_SELECT + " WHERE i.id = ? AND i.visibility = 'Visible'", (item_id,)).fetchone()
@@ -217,30 +239,29 @@ class SQLiteStore:
                         return None
                 cursor = connection.execute("""
                     INSERT INTO items
-                        (reporter_id, category_id, location_id, title, description, kind,
+                        (account_id, category_id, location_id, title, description, kind,
                          report_date, item_type, brand, model, color, contact_email,
-                         distinguishing_features, account_id, precision, observed_time, custody, custody_office, private_details)
+                         distinguishing_features, precision, observed_time, custody, custody_office, private_details, area)
                     VALUES (
-                        (SELECT id FROM users WHERE email = ?),
+                        ?,
                         (SELECT id FROM categories WHERE name = ?),
                         (SELECT id FROM locations WHERE name = ?),
                         ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                     )
-                """, (DEMO_REPORTER_EMAIL, data["category"], data["location"],
+                """, (account_id, data["category"], data["location"],
                       data["title"], data["description"], data["kind"], data["report_date"],
                       data.get("item_type") or None, data.get("brand") or None,
                       data.get("model") or None, data.get("color") or None,
                       data.get("contact_email") or None,
-                      data.get("distinguishing_features") or None, account_id, data.get("precision", "Exact"),
+                      data.get("distinguishing_features") or None, data.get("precision", "Exact"),
                       data.get("observed_time") or None, data.get("custody") or None, data.get("custody_office") or None,
-                      data.get("private_details") or None))
+                      data.get("private_details") or None, data.get("area") or None))
                 self.write_photos(connection, cursor.lastrowid, photos, written)
                 if fingerprint:
                     connection.execute("INSERT INTO report_deduplication VALUES (?, ?, ?)",
                                        (fingerprint, cursor.lastrowid, now))
                 item = connection.execute(self.ITEM_SELECT + " WHERE i.id = ?", (cursor.lastrowid,)).fetchone()
-                if account_id:
-                    self.notify_report(connection, dict(item))
+                self.notify_report(connection, dict(item))
                 connection.commit()
             except Exception:
                 connection.rollback()
@@ -275,12 +296,12 @@ class SQLiteStore:
                 db.execute("""UPDATE items SET category_id=(SELECT id FROM categories WHERE name=?),
                     location_id=(SELECT id FROM locations WHERE name=?), title=?,description=?,report_date=?,
                     item_type=?,brand=?,model=?,color=?,contact_email=?,distinguishing_features=?,
-                    precision=?,observed_time=?,custody=?,custody_office=?,private_details=? WHERE id=?""",
+                    precision=?,observed_time=?,custody=?,custody_office=?,private_details=?,area=? WHERE id=?""",
                     (data["category"],data["location"],data["title"],data["description"],data["report_date"],
                      data["item_type"],data["brand"] or None,data["model"] or None,data["color"] or None,
                      data["contact_email"] or None,data["distinguishing_features"] or None,data["precision"],
                      data["observed_time"] or None,data["custody"] or None,data["custody_office"] or None,
-                     data["private_details"] or None,item_id))
+                     data["private_details"] or None,data.get("area") or None,item_id))
                 if photos or data.get("remove_photos"):
                     replaced = [row[0] for row in db.execute("DELETE FROM item_photos WHERE item_id=? RETURNING file_name", (item_id,))]
                     self.write_photos(db, item_id, photos, written)
@@ -304,7 +325,8 @@ class SQLiteStore:
         def write(owner, key, kind, main, other, message):
             db.execute("""INSERT OR IGNORE INTO notifications(account_id,dedupe,kind,item_id,related_item_id,message)
                 VALUES (?,?,?,?,?,?)""", (owner,key,kind,main,other,message))
-        matches = possible_matches(self, item, limit=20, candidate_query=self.match_candidates, connection=db)
+        matches = possible_matches(self, item, limit=20, minimum=55,
+                                   candidate_query=self.match_candidates, connection=db)
         # One found item that fits several lost reports is ambiguous: say so, without naming anyone.
         several = item["kind"] == "Found" and len(matches) > 1
         for match in matches:
@@ -339,17 +361,10 @@ class SQLiteStore:
                 if item is None:
                     connection.rollback()
                     return None
-                connection.execute("""
-                    INSERT INTO users(name, email) VALUES (?, ?)
-                    ON CONFLICT(email) DO NOTHING
-                """, (data["name"], data["contact"]))
-                claimant_id = connection.execute(
-                    "SELECT id FROM users WHERE email = ?", (data["contact"],)
-                ).fetchone()[0]
                 if connection.execute(
                     """SELECT 1 FROM claims WHERE item_id = ? AND stage NOT IN ('Rejected','Withdrawn')
-                         AND ((? IS NULL AND account_id IS NULL AND claimant_id=?) OR account_id=?)""",
-                    (item_id, account_id, claimant_id, account_id),
+                         AND account_id = ?""",
+                    (item_id, account_id),
                 ).fetchone():
                     connection.rollback()
                     return {"error": "duplicate"}
@@ -367,10 +382,17 @@ class SQLiteStore:
                 ).fetchone()[0] >= OPEN_CLAIM_LIMIT:
                     connection.rollback()
                     return {"error": "limit"}
+                # claim_answer_same_item trigger moved here: every answer must belong
+                # to a question on the report being claimed.
+                own_checks = {row[0] for row in connection.execute(
+                    "SELECT id FROM item_checks WHERE item_id=?", (item_id,))}
+                if any(check not in own_checks for check in (answers or {})):
+                    connection.rollback()
+                    return {"error": "invalid_answers"}
                 cursor = connection.execute("""
-                    INSERT INTO claims(item_id, claimant_id, explanation, account_id, lost_item_id)
-                    VALUES (?, ?, ?, ?, ?)
-                """, (item_id, claimant_id, data["explanation"], account_id, lost_item_id))
+                    INSERT INTO claims(item_id, account_id, explanation, lost_item_id)
+                    VALUES (?, ?, ?, ?)
+                """, (item_id, account_id, data["explanation"], lost_item_id))
                 claim_event(connection, cursor.lastrowid, account_id, "Submitted")
                 connection.executemany("INSERT INTO claim_answers(claim_id,check_id,answer) VALUES (?,?,?)",
                                        [(cursor.lastrowid, check, text) for check, text in (answers or {}).items()])
@@ -424,7 +446,7 @@ class SQLiteStore:
         with self.connection() as connection:
             rows = connection.execute("""
                 SELECT cl.id, cl.item_id, cl.explanation, cl.stage AS status, cl.created_at,
-                       coalesce(a.name,u.name) AS name, coalesce(a.email,u.email) AS contact, i.title AS item_title,
+                       a.name AS name, a.email AS contact, i.title AS item_title,
                        cl.lost_item_id, i.private_details, cl.collection_instructions, iv.storage,
                        l.title AS lost_title, i.description AS item_description,
                        i.status AS item_status, i.visibility AS item_visibility,
@@ -437,9 +459,8 @@ class SQLiteStore:
                        EXISTS (SELECT 1 FROM ownership_disputes d WHERE d.item_id = cl.item_id
                           AND d.resolved_at IS NULL) AS disputed
                 FROM claims AS cl
-                JOIN users AS u ON u.id = cl.claimant_id
+                JOIN accounts AS a ON a.id = cl.account_id
                 JOIN items AS i ON i.id = cl.item_id
-                LEFT JOIN accounts a ON a.id=cl.account_id
                 LEFT JOIN inventory iv ON iv.item_id=i.id
                 LEFT JOIN items l ON l.id=cl.lost_item_id
                 LEFT JOIN item_photos AS cover ON cover.item_id = i.id AND cover.position = 1

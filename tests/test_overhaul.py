@@ -14,7 +14,7 @@ from app.demo_catalog import COMPARISON_CASES
 from app.init_db import initialize_database
 from app.matching import possible_matches
 from app.storage import PROJECT_ROOT, SQLiteStore, connect
-from app.test_support import signed_in
+from tests.support import signed_in
 from app.workspace import change_claim
 from tools.demo_overhaul import populate
 
@@ -32,7 +32,7 @@ def post(client, url, **data):
 def sample(kind="Found", **updates):
     return dict(title="Fictional blue Owala bottle", description="Blue bottle with a yellow crescent sticker.",
                 kind=kind, category="Drinkware", item_type="Water Bottle", brand="Owala",
-                color="Blue", report_date=campus_date().isoformat(), location="Library") | updates
+                color="Blue", report_date=campus_date().isoformat(), location="Malcolm A. Love Library") | updates
 
 
 @pytest.fixture
@@ -96,7 +96,8 @@ def test_directory_keeps_essential_offices_without_removing_report_locations(set
         assert f'id="{key}"'.encode() not in directory
     assert "Aztec Recreation Center" in store.list_locations()
     found = store.create_item(sample(location="Aztec Recreation Center", custody="Turned in",
-                                     custody_office="Aztec Recreation Center"))
+                                     custody_office="Aztec Recreation Center"),
+                              account_id=own_id(user(app, store, "finder")))
     client = app.test_client()
     assert b'href="https://arc.sdsu.edu/"' in client.get(f"/items/{found['id']}").data
     assert b'href="https://arc.sdsu.edu/"' in client.get("/items?location=Aztec+Recreation+Center").data
@@ -105,7 +106,8 @@ def test_directory_keeps_essential_offices_without_removing_report_locations(set
 def test_staff_claim_search_combines_id_title_and_stage_filters(setup):
     app, store = setup
     member, staff = user(app, store, "owner"), user(app, store, "reviewer", staff=True)
-    found = store.create_item(sample(title="Fictional silver calculator", category="Electronics", item_type="Other"))
+    found = store.create_item(sample(title="Fictional silver calculator", category="Electronics", item_type="Other"),
+                              account_id=own_id(staff))
     claim = store.submit_claim(found["id"], dict(name="Owner", contact="owner@example.test", explanation="A mark on the back."),
                                account_id=own_id(member))
     url = f"/admin/claims/{claim['id']}".encode()
@@ -117,32 +119,35 @@ def test_staff_claim_search_combines_id_title_and_stage_filters(setup):
 
 def test_registration_logout_roles_and_legacy_isolation(setup):
     app, store = setup
-    legacy = store.create_item(sample(contact_email="legacy@example.test"))
-    guest = store.submit_claim(legacy["id"], dict(name="Guest student", contact="legacy@example.test",
-                 explanation="There is a yellow crescent sticker on the base."))
+    other_finder = own_id(user(app, store, "other-finder"))
+    other_claimant = own_id(user(app, store, "other-claimant"))
+    other_item = store.create_item(sample(contact_email="student@example.test"), account_id=other_finder)
+    other_claim = store.submit_claim(other_item["id"], dict(name="Other student", contact="student@example.test",
+                                     explanation="There is a yellow crescent sticker on the base."),
+                                     account_id=other_claimant)
     client = app.test_client()
     assert client.get("/items").status_code == 200
     assert client.get("/items/new").status_code == 302
     assert client.get("/account").status_code == 302
     assert client.get("/admin").status_code == 302
-    assert post(client, "/register", name="Test Student", email="legacy@example.test",
+    assert post(client, "/register", name="Test Student", email="student@example.test",
                 password="private fictional login password", confirm="wrong").status_code == 400
-    response = post(client, "/register", name="Test Student", email="legacy@example.test",
+    response = post(client, "/register", name="Test Student", email="student@example.test",
                     password="private fictional login password", confirm="private fictional login password",
                     role="staff", next="//evil.invalid")
     assert response.status_code == 303 and response.location == "/account"
     with store.connection() as db:
-        record = db.execute("SELECT role,password_hash FROM accounts").fetchone()
+        record = db.execute("SELECT role,password_hash FROM accounts WHERE email='student@example.test'").fetchone()
         assert record["role"] == "member" and record["password_hash"].startswith("scrypt:")
     assert client.get("/admin").status_code == 403
-    assert client.get(f"/account/reports/{legacy['id']}/edit").status_code == 404
-    assert client.get(f"/account/claims/{guest['id']}").status_code == 404
+    assert client.get(f"/account/reports/{other_item['id']}/edit").status_code == 404
+    assert client.get(f"/account/claims/{other_claim['id']}").status_code == 404
     assert post(client, "/account/settings", name="Updated Name").status_code == 303
     assert b"Updated Name" in client.get("/account").data
     assert post(client, "/sign-out").status_code == 303
     assert client.get("/account").status_code == 302
-    assert post(client, "/sign-in", email="legacy@example.test", password="wrong").status_code == 400
-    assert post(client, "/sign-in", email="LEGACY@example.test", password="private fictional login password").status_code == 303
+    assert post(client, "/sign-in", email="student@example.test", password="wrong").status_code == 400
+    assert post(client, "/sign-in", email="STUDENT@example.test", password="private fictional login password").status_code == 303
 
 
 def test_public_search_report_edits_privacy_and_saved_alerts(setup):
@@ -198,9 +203,9 @@ def test_pickup_workflow_inventory_transfer_and_private_instructions(setup):
     found = store.create_item(sample(), account_id=own_id(finder))
     lost = store.create_item(sample("Lost"), account_id=own_id(claimant))
     inv = f"/admin/inventory/{found['id']}"
-    assert post(finder, inv, action="save", location="Library", storage="A1", condition="Good").status_code == 403
-    assert post(staff, inv, action="save", location="Library", storage="Shelf A1", condition="Good").status_code == 303
-    assert post(staff, inv, action="save", location="Student Union", storage="Bin B4", condition="Good").status_code == 303
+    assert post(finder, inv, action="save", location="Malcolm A. Love Library", storage="A1", condition="Good").status_code == 403
+    assert post(staff, inv, action="save", location="Malcolm A. Love Library", storage="Shelf A1", condition="Good").status_code == 303
+    assert post(staff, inv, action="save", location="Conrad Prebys Aztec Student Union", storage="Bin B4", condition="Good").status_code == 303
     assert b"Transferred" in staff.get(inv).data
     assert staff.get(inv + "/qr").data.startswith(b"\x89PNG")
     assert claimant.get(inv + "/qr").status_code == 403
@@ -241,10 +246,11 @@ def test_pickup_workflow_inventory_transfer_and_private_instructions(setup):
 
 
 def test_concurrent_review_and_collection_are_exclusive(setup):
-    _, store = setup
-    found = store.create_item(sample())
-    ids = [store.submit_claim(found["id"], dict(name=f"Claimant {index}",contact=f"c{index}@example.test",
-           explanation="Private test evidence over fifteen characters."))["id"] for index in (1,2)]
+    app, store = setup
+    found = store.create_item(sample(), account_id=own_id(user(app, store, "finder")))
+    ids = [store.submit_claim(found["id"], dict(name=f"Claimant {index}", contact=f"c{index}@example.test",
+           explanation="Private test evidence over fifteen characters."),
+           account_id=own_id(user(app, store, f"claimant{index}")))["id"] for index in (1, 2)]
     with ThreadPoolExecutor(max_workers=2) as workers:
         results = list(workers.map(lambda value: change_claim(store,value,"approve","Arrange pickup."), ids))
     assert results.count(True) == 1
@@ -259,10 +265,12 @@ def test_concurrent_review_and_collection_are_exclusive(setup):
 
 def test_natural_search_synonyms_dates_and_pagination(setup):
     app, store = setup
+    finder = own_id(user(app, store, "finder"))
     yesterday = (campus_date() - timedelta(days=1)).isoformat()
     for _ in range(14):
         store.create_item(dict(kind="Found", title="Black Apple earbuds",description="Black Apple earbuds in a small case.",
-            category="Electronics",item_type="Earbuds",brand="Apple",color="Black",location="Library",report_date=yesterday))
+            category="Electronics",item_type="Earbuds",brand="Apple",color="Black",location="Malcolm A. Love Library",report_date=yesterday),
+            account_id=finder)
     client = app.test_client()
     query = "/items?q=Black+AirPods+near+the+library+yesterday"
     first, second = client.get(query), client.get(query + "&page=2")
@@ -279,7 +287,7 @@ def test_sensitive_reports_and_withdrawal(setup):
     invalid = post(owner, "/items/new", **sample(title="Found driver’s license"))
     assert b"Use Campus locations" in invalid.data
     assert not store.list_items()
-    found = store.create_item(sample())
+    found = store.create_item(sample(), account_id=own_id(owner))
     ident = claim_id_at(post(claimant, f"/items/{found['id']}/claim",explanation="This is my fictional orange mark."))
     assert post(claimant, f"/account/claims/{ident}", action="withdraw").status_code == 303
     assert b"Withdrawn" in claimant.get(f"/account/claims/{ident}").data
@@ -288,15 +296,16 @@ def test_sensitive_reports_and_withdrawal(setup):
 
 
 def test_airpods_and_earbuds_share_known_public_brand(setup):
-    _, store = setup
+    app, store = setup
     from app.matching import possible_matches
+    reporter = own_id(user(app, store, "reporter"))
     earbud_data = sample(category="Electronics",item_type="Earbuds",color="Black",brand=None)
     lost = store.create_item(earbud_data | dict(kind="Lost",title="Black AirPods Pro",
-                             description="Dark case and short stems."))
+                             description="Dark case and short stems."), account_id=reporter)
     found = store.create_item(earbud_data | dict(title="Apple earbuds",
-                              description="Black wireless earbuds with a charging case."))
+                              description="Black wireless earbuds with a charging case."), account_id=reporter)
     generic = store.create_item(earbud_data | dict(title="JBL earbuds",brand="JBL",
-                                description="Wireless earbuds with a compact charging case."))
+                                description="Wireless earbuds with a compact charging case."), account_id=reporter)
     matches = {match["item"]["id"]: match["reasons"] for match in possible_matches(store,lost)}
     assert "Matching brand: Apple" in matches[found["id"]]
     assert generic["id"] not in matches

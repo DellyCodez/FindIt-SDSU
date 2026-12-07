@@ -1,9 +1,13 @@
 {% extends 'base.html' %}{% from '_icons.html' import icon %}{% from '_item_image.html' import item_image %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='match_suggestions.css') }}">
+  <script defer src="{{ url_for('static',filename='match_suggestions.js') }}"></script>
+{% endblock %}
 {% block title %}{{ item.title }} | FindIt SDSU{% endblock %}
 {% block content %}
 <div class="container detail-layout">
 <a class="back-link" href="{{ url_for('items') }}">Back to all items</a>
-{% if report_saved %}<div class="report-success" role="status">{{ icon('check',20) }} <div><strong>Report #{{ item.id }} posted</strong><p>{{ 'We’ll add possible matches to your workspace when a new found report shares your clues.' if item.kind=='Lost' else 'Keep the item safe. Check the campus directory if you’d like to turn it in.' }}</p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}">Go to my reports {{ icon('arrow',15) }}</a></div></div>{% endif %}
+{% if report_saved %}<div class="report-success" role="status">{{ icon('check',20) }} <div><strong>Report #{{ item.id }} posted</strong><p>{{ 'We’ll add possible matches to your workspace when a new found report shares your clues.' if item.kind=='Lost' else 'Keep the item safe. Check the campus directory if you’d like to turn it in.' }}</p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}" data-match-dialog-return>Go to my reports {{ icon('arrow',15) }}</a></div></div>{% endif %}
 <div class="detail-grid"><div class="detail-gallery"><div class="detail-image">
 {% if photos %}<img class="item-photo gallery-main-image" src="{{ url_for('item_photo',photo_id=photos[0].id) }}" alt="Photo 1 of {{ item.title }}">
 {% elif item.image %}<img class="item-photo" src="{{ url_for('static',filename='images/'~item.image~'.webp') }}" alt="{{ item.title }}">
@@ -13,10 +17,10 @@
 <div class="detail-content">
 <p class="record-meta">{{ item.category }} / Report #{{ item.id }}{% if item.image %} · Sample{% endif %}</p><h1>{{ item.title }}</h1>
 <div class="detail-status"><span class="stage stage-{{ item.recovery_status|lower|replace(' ','-') }}">{{ item.recovery_status }}</span>{% if item.in_inventory %}<span>{{ icon('check',16) }} Physical receipt recorded in FindIt</span>{% endif %}</div>
-<p class="detail-description">{{ item.description }}</p>
+{% if item.description %}<p class="detail-description">{{ item.description }}</p>{% endif %}
 {% if item.distinguishing_features %}<div class="detail-feature"><strong>Recognizable detail</strong><p>{{ item.distinguishing_features }}</p></div>{% endif %}
 <dl class="detail-facts">
-  <div><dt>Campus location</dt><dd>{{ item.location if item.location!='Other' else 'Unknown' }}</dd></div>
+  <div><dt>Campus location</dt><dd>{{ item.location if item.location!='Other' else 'Unknown' }}{% if item.area %} · {{ item.area }}{% endif %}</dd></div>
   <div><dt>{{ 'Approximate date' if item.precision=='Approximate' else 'Date '~item.kind|lower }}</dt><dd><time datetime="{{ item.report_date }}">{{ item.report_date|readable_date }}</time>{% if item.observed_time %} · {{ item.observed_time }}{% endif %}</dd></div>
   <div><dt>Type</dt><dd>{{ item.item_type or item.category }}</dd></div>
   {% for label,value in [('Brand',item.brand),('Model or style',item.model),('Color',item.color)] if value %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
@@ -38,8 +42,10 @@
 {% if staff and item.kind=='Found' %}<p><a class="text-link" href="{{ url_for('inventory_item',item_id=item.id) }}">{{ 'Open inventory record' if item.in_inventory else 'Record physical receipt' }}</a></p>{% endif %}
 {% if own_report %}<p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}">Manage my reports</a></p>{% endif %}
 </div>{% endif %}</div></div>
-{% if item.recovery_status=='Open' %}<section class="matches-section"><div class="section-heading"><div><h2>Possible matches</h2><p>Compare public details before submitting a claim.</p></div><span class="match-disclaimer">Similar details are clues. Claims still require proof of ownership.</span></div>
-{% if matches %}<div class="matches-grid">{% for match in matches %}<article class="match-card"><div class="card-image">{{ item_image(match.item, match.item.title) }}</div><div class="match-card-body">
-<p class="record-meta">{{ match.item.kind }} · {{ match.item.location }}</p><h3>{{ match.item.title }}</h3><ul class="match-reasons">{% for reason in match.reasons[:4] %}<li>{{ reason }}</li>{% endfor %}</ul><a class="text-link" href="{{ url_for('compare_reports',left_id=item.id,right_id=match.item.id) }}">Compare reports {{ icon('arrow',16) }}</a></div></article>{% endfor %}</div>
-{% else %}<div class="matches-empty"><div><h3>No close matches yet</h3><p>Try browsing or check with the campus desk nearest the item’s location.</p></div><a class="text-link" href="{{ url_for('campus_locations') }}">Campus locations {{ icon('up-right',15) }}</a></div>{% endif %}</section>{% endif %}
+{% if item.recovery_status=='Open' %}<section class="matches-section"><div class="section-heading"><div><h2>Possible matches</h2><p>The closest reports on the board, ranked by shared details. Compare them before submitting a claim.</p></div><span class="match-disclaimer">Similar details are clues. Claims still require proof of ownership.</span></div>
+{% if matches %}<div class="matches-grid">{% for match in matches %}<article class="match-card {{ 'is-strong' if match.score>=80 else '' }}"><div class="card-image">{{ item_image(match.item, match.item.title) }}</div><div class="match-card-body">
+<p class="record-meta">{{ match.item.kind }} · {{ match.item.location }}</p><p class="match-score">Match score {{ match.score }}{% if match.score>=80 %} · strong clue{% endif %}</p><h3>{{ match.item.title }}</h3><ul class="match-reasons">{% for reason in match.reasons[:4] %}<li>{{ reason }}</li>{% endfor %}</ul><a class="text-link" href="{{ url_for('compare_reports',left_id=item.id,right_id=match.item.id) }}">Compare reports {{ icon('arrow',16) }}</a></div></article>{% endfor %}</div>
+{% else %}<div class="matches-empty"><div><h3>No close matches yet</h3><p>Try browsing or check with the campus desk nearest the item’s location.</p></div><a class="text-link" href="{{ url_for('campus_locations') }}">Campus locations {{ icon('up-right',15) }}</a></div>{% endif %}
+{% include '_pagination.html' %}</section>{% endif %}
+{% if show_suggestions and item.kind=='Lost' %}{% include '_match_suggestions.html' %}{% endif %}
 </div>{% endblock %}

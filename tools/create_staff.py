@@ -17,8 +17,8 @@ def main():
     if not 2 <= len(name) <= 80 or not 5 <= len(email) <= 120 or not EMAIL.fullmatch(email):
         parser.error("Enter a valid name and email address.")
     password = getpass("Staff password: ")
-    if not 12 <= len(password) <= 128 or password != getpass("Confirm staff password: "):
-        parser.error("Use 12 to 128 characters and enter the same password twice.")
+    if not 8 <= len(password) <= 32 or password != getpass("Confirm staff password: "):
+        parser.error("Use 8 to 32 characters and enter the same password twice.")
     if create_account(SQLiteStore(), name, email, password, staff=True) is None:
         parser.error("This email already has an account. Use a distinct staff address.")
     print("Staff account created.")

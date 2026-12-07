@@ -1,16 +1,13 @@
 """Phase 1 presentation feedback: look-alike items, owner checks, messages and desk alerts."""
 import re
-import sqlite3
-
-import pytest
 
 from app.matching import answer_overlap, possible_matches, shared_clues
-from app.test_overhaul import claim_id_at, own_id, post, sample, setup, user  # noqa: F401
+from tests.test_overhaul import claim_id_at, own_id, post, sample, setup, user  # noqa: F401
 from app.workspace import CHECK_QUESTIONS, item_checks, notifications, save_item_checks
 from tools.demo_overhaul import populate
 
 PODS = dict(title="White AirPods Pro", description="White AirPods Pro in their case.", category="Electronics",
-            item_type="Earbuds", brand="Apple", model="AirPods Pro", color="White", location="Library")
+            item_type="Earbuds", brand="Apple", model="AirPods Pro", color="White", location="Malcolm A. Love Library")
 BOTTLE = dict(title="Black Sierra bottle", description="Black insulated bottle with a flip lid.", brand="Sierra",
               color="Black", location="Aztec Recreation Center")
 INSIDE, OUTSIDE, _, DAMAGE, WHERE, _ = CHECK_QUESTIONS
@@ -81,8 +78,10 @@ def test_staff_add_questions_at_the_desk_and_equal_answers_are_flagged(setup):
     assert b"These claims answer equally well" in page and b"Find My on their own phone" in page
     assert not save_item_checks(store, found["id"], [(OUTSIDE, "Something else")])
     assert b"already answered these" in staff.get(f"/admin/inventory/{found['id']}").data
-    with store.connection() as db, pytest.raises(sqlite3.IntegrityError):
-        db.execute("UPDATE item_checks SET answer='Blue dot' WHERE item_id=?", (found["id"],))
+    assert post(staff, f"/admin/inventory/{found['id']}", action="checks",
+                check_question_1=OUTSIDE, check_answer_1="Blue dot").status_code == 303
+    assert b"already been answered" in staff.get(f"/admin/inventory/{found['id']}").data
+    assert item_checks(store, found["id"])[0]["answer"] == "Small Padres sticker on the back"
 
 
 def test_each_person_gets_one_try_at_the_questions(setup):
@@ -139,11 +138,11 @@ def test_checking_an_item_in_at_a_desk_alerts_matched_owners_and_claimants(setup
     store.create_item(sample("Lost"), account_id=own_id(owner))
     found = store.create_item(sample(), account_id=own_id(finder))
     claim_id_at(post(claimant, f"/items/{found['id']}/claim", explanation="Crescent scratch under the lid."))
-    assert post(staff, f"/admin/inventory/{found['id']}", action="save", location="Student Union",
+    assert post(staff, f"/admin/inventory/{found['id']}", action="save", location="Conrad Prebys Aztec Student Union",
                 storage="Shelf A1", condition="Good").status_code == 303
     for member in (owner, claimant):
         messages = [row["message"] for row in notifications(store, own_id(member))]
-        assert any("now held by staff (Student Union)" in message for message in messages)
+        assert any("now held by staff (Conrad Prebys Aztec Student Union)" in message for message in messages)
     assert b"now held by staff" in owner.get("/account/notifications").data
 
 

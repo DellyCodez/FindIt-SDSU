@@ -22,6 +22,11 @@ ITEM_TYPE_CATEGORIES = {
 COLORS = ("Black", "Blue", "Brown", "Cream", "Gold", "Gray", "Green",
           "Orange", "Pink", "Purple", "Red", "Silver", "White", "Yellow", "Other")
 
+# Deliberately vague so the report stays public: the exact spot is asked for in the private claim.
+AREAS = ("Floor 1", "Floor 2", "Floor 3", "Floor 4", "Floor 5", "Lobby or entrance",
+         "Hallway", "Stairwell", "Elevator", "Classroom", "Lecture hall", "Study area",
+         "Bathroom", "Food court or cafe", "Parking area", "Outdoors", "Other")
+
 LEGACY_TYPES = (
     ("Smartphone", r"\b(?:iphone|pixel|galaxy|smartphone|phone)\b"),
     ("Earbuds", r"\b(?:airpods?|earbuds?|earphones?)\b"),

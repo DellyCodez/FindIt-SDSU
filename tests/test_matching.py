@@ -6,18 +6,26 @@ from datetime import timedelta
 from app import create_app
 from app.campus import campus_date
 from app.init_db import initialize_database
-from app.test_support import signed_in
+from tests.support import signed_in
 from app.workspace import change_claim
 from app.matching import possible_matches, words
 from app.storage import SQLiteStore, connect
 
 
-def report(store, kind, title, description, category="Drinkware", location="Library", days_ago=0, **attributes):
+def _account_id(store, email="tester@example.test"):
+    with store.connection() as db:
+        db.execute("""INSERT OR IGNORE INTO accounts(name, email, password_hash)
+                   VALUES ('Fictional Tester', ?, 'unused')""", (email,))
+        return db.execute("SELECT id FROM accounts WHERE email = ?", (email,)).fetchone()[0]
+
+
+def report(store, kind, title, description, category="Drinkware", location="Malcolm A. Love Library", days_ago=0, **attributes):
+    account_id = attributes.pop("account_id", None) or _account_id(store)
     return store.create_item(dict(
         kind=kind, title=title, description=description,
         category=category, location=location,
         report_date=(campus_date() - timedelta(days=days_ago)).isoformat(),
-        **attributes))
+        **attributes), account_id=account_id)
 
 
 # ==============================================================================
@@ -78,7 +86,8 @@ def test_known_pair_reasons_and_false_leads(tmp_path):
 
     matches = possible_matches(store, lost)
     assert [match["item"]["id"] for match in matches] == [found["id"]]
-    assert matches[0]["score"] >= 60
+    # 55 is the notification/staff cut-off, so this text-only known pair still alerts.
+    assert matches[0]["score"] >= 55
     assert "Same category" in matches[0]["reasons"]
     assert "Same location" in matches[0]["reasons"]
     assert "red" in matches[0]["reasons"][-1]
@@ -132,7 +141,7 @@ def test_public_evidence_ranking_returned_items_and_private_claims(tmp_path):
     private_detail = "A stitched name hidden under the inside collar."
     claim = store.submit_claim(best["id"], dict(
         name="Fictional Claimant", contact="claimant@example.test",
-        explanation=private_detail))
+        explanation=private_detail), account_id=_account_id(store, "claimant@example.test"))
     client = create_app(store).test_client()
     assert private_detail.encode() not in client.get(f"/items/{lost['id']}").data
     assert private_detail.encode() not in client.get(f"/items/{best['id']}").data

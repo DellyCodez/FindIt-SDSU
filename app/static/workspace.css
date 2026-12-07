@@ -46,7 +46,7 @@ h2 { font-size: clamp(1.38rem, 2.5vw, 2rem); line-height: 1.16; }
 .market-filter { padding: 15px; border: 1px solid var(--line); border-radius: 10px; background: var(--quiet); }
 .market-controls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; gap: 9px 12px; padding-top: 10px; }
 .market-controls label { display: grid; min-width: 0; font-size: .82rem; font-weight: 700; }
-.market-controls select, .market-controls input { min-height: 42px; margin-top: 3px; width: 100%; min-width: 0; border-radius: 6px; padding: 6px 8px; border: 1px solid var(--line-strong); background: white; font-size: .9rem; }
+.market-controls select, .market-controls input { min-height: 42px; margin-top: 3px; width: 100%; min-width: 0; border-radius: 6px; padding: 6px 8px; border: 1px solid var(--line-strong); background: var(--white); font-size: .9rem; }
 .extra-filters { margin-top: 9px; font-size: .87rem; }
 summary { cursor: pointer; font-weight: 720; }
 
