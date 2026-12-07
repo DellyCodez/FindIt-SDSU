@@ -1,6 +1,6 @@
 # FindIt SDSU
 
-A campus lost-and-found web app for San Diego State University. Browse public reports, check published campus contacts, and use an account to follow a report or claim. FindIt is an independent student project. Campus offices listed in the directory have no confirmed FindIt participation.
+FindIt SDSU is our CS 514 campus lost-and-found project. Students can browse reports, find campus contacts and track reports and claims through an account. It is a student project, not an official SDSU service. The listed offices have not confirmed participation.
 
 ![FindIt 2.0 desktop home with fictional demonstration records](docs/screenshots/home-desktop.webp)
 
@@ -24,7 +24,7 @@ python3.12 -m venv .venv
 .venv/bin/python run.py
 ```
 
-Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/). Create a standard member via the site. Provision a separate trusted staff login from the command line. The command prompts for a password without echoing it.
+Open [http://127.0.0.1:5000/](http://127.0.0.1:5000/). Create a standard member via the site. Create a separate staff login from the command line. The command prompts for a password without echoing it.
 
 ```bash
 .venv/bin/python -m tools.create_staff "Local Reviewer" reviewer@example.test
@@ -49,9 +49,9 @@ $env:FINDIT_DEMO = '1'
 .\.venv\Scripts\python.exe run.py
 ```
 
-Sign in as the demo student to see an open loss with a possible match, saved searches, notifications, and claims in several stages. Sign in as demo staff to inspect inventory, review a claim, and distinguish approval from collection. The demo uses fictional images and data and is blocked from public mode.
+Sign in as the demo student to see an open loss with a possible match, saved searches, notifications, and claims in several stages. Sign in as demo staff to inspect inventory, review a claim, and distinguish approval from collection. The demo uses fictional data and cannot run in public mode.
 
-## Verify
+## Testing
 
 ```bash
 .venv/bin/python -m pytest -q
@@ -62,7 +62,7 @@ Sign in as the demo student to see an open loss with a possible match, saved sea
 
 The browser script uses a disposable database. It exercises registration, two different report owners, image preview, comparison, a private claim and reply, receipt and transfer, approval, and confirmed collection. The responsive matrix includes 1440, 1024, and 390 px and selected 320 px checks. See [database design](docs/database.md) for migration and privacy details.
 
-## Release notes
+## Project notes
 
 - Reports and claims that predate login retain their original contact records. A matching email does not grant account ownership. Older claims with a legacy receipt code remain trackable.
 - Earlier Returned records remain visible as historical outcomes. Confirmed-handover statistics count only version 10 recovery events.
