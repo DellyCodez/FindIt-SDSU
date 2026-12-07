@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block title %}Print inventory label | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container narrow receipt"><a class="back-link print-hide" href="{{ url_for('inventory_item',item_id=item_id) }}">Back to inventory record</a><h1 class="print-hide">Inventory label</h1><p class="print-hide">Use your browser’s print command. Staff must sign in before opening the QR destination.</p>
+<div class="print-label"><img src="{{ url_for('inventory_qr',item_id=item_id) }}" alt="QR code for the staff inventory record" width="180" height="180"><div><h2>FindIt SDSU</h2><p>INV-{{ '%06d'|format(item_id) }}</p></div></div></div>
+{% endblock %}

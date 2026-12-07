@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon %}
+{% block title %}FindIt SDSU | Campus lost &amp; found{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='home.css') }}">
+  <script defer src="{{ url_for('static',filename='home.js') }}"></script>
+{% endblock %}
+{% block content %}
+<section class="hero" aria-labelledby="hero-title">
+  <div class="hero-floats" aria-hidden="true">
+    <img class="float float-bottle" src="{{ url_for('static',filename='images/3d/bottle.webp') }}" width="224" height="520" alt="">
+    <img class="float float-keys" src="{{ url_for('static',filename='images/3d/keys.webp') }}" width="246" height="520" alt="">
+    <img class="float float-card" src="{{ url_for('static',filename='images/3d/card.webp') }}" width="445" height="350" alt="">
+    <img class="float float-buds" src="{{ url_for('static',filename='images/3d/earbuds.webp') }}" width="197" height="265" alt="">
+  </div>
+  <div class="container hero-inner">
+    <h1 id="hero-title">Lost something <em>on campus?</em></h1>
+    <p class="hero-lede">Search what people have turned in around SDSU, or post what you found so its owner can claim it.</p>
+    <form class="beam-search" action="{{ url_for('items') }}" method="get" role="search" aria-label="Search reports">
+      <span class="beam" aria-hidden="true"></span>
+      <span class="beam-field">
+        {{ icon('search',21) }}<label class="sr-only" for="hero-q">What did you lose?</label>
+        <input id="hero-q" name="q" type="search" aria-keyshortcuts="/" maxlength="120" placeholder="Try &ldquo;AirPods&rdquo; or &ldquo;Library&rdquo;" list="item-suggestions">
+        <button class="pill-button" type="submit"><span>Search</span><span class="pill-arrow">{{ icon('arrow',15) }}</span></button>
+      </span>
+    </form>
+    {% include '_search_suggestions.html' %}
+    <p class="hero-links">
+      <a href="{{ url_for('new_item',kind='Lost') }}">I lost something</a>
+      <span aria-hidden="true">/</span>
+      <a href="{{ url_for('new_item',kind='Found') }}">I found something</a>
+    </p>
+  </div>
+</section>
+
+{% if latest %}
+<section class="places" aria-labelledby="places-title">
+  <h2 id="places-title" class="places-title">Just reported</h2>
+  <div class="marquee">
+    {% for copy in [false, true] %}
+    <ul class="marquee-track" {% if copy %}aria-hidden="true"{% endif %}>
+      {% for item in latest %}<li><a href="{{ url_for('item_detail',item_id=item.id) }}" {% if copy %}tabindex="-1"{% endif %}><b class="kind kind-{{ item.kind|lower }}">{{ item.kind }}</b>{{ item.title }}<small>{{ item.location if item.location!='Other' else 'Campus' }} &middot; {{ item.when }}</small></a></li>{% endfor %}
+    </ul>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="night" aria-labelledby="night-title">
+  <svg class="wave wave-top" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <path class="wave-glow" d="M0 64C240 18 420 18 720 58s520 46 720 0"/>
+    <path class="wave-fill" d="M0 64C240 18 420 18 720 58s520 46 720 0V120H0Z"/>
+  </svg>
+  <div class="container night-inner">
+    <h2 id="night-title" class="reveal-words">A found item can end up at the Union desk, the library, or in someone's backpack. FindIt keeps every report in one list.</h2>
+    <p class="night-stats">
+      Right now there are <strong class="ticker" data-count="{{ stats.open }}">{{ stats.open }}</strong> open reports on the board,
+      <strong class="ticker" data-count="{{ stats.returned }}">{{ stats.returned }}</strong> {{ 'item has' if stats.returned == 1 else 'items have' }} gone back to {{ 'its owner' if stats.returned == 1 else 'their owners' }},
+      and reports come in from <strong class="ticker" data-count="{{ stats.places }}">{{ stats.places }}</strong> spots around SDSU.
+    </p>
+  </div>
+</section>
+
+<section class="night demo" aria-labelledby="demo-title">
+  <div class="container demo-grid">
+    <div class="demo-copy">
+      <h2 id="demo-title">From search to pickup</h2>
+      <p>Every claim is checked by a staff reviewer before an item is handed over.</p>
+      <div class="steps" role="tablist" aria-label="Recovery steps" data-steps>
+        <span class="steps-thumb" aria-hidden="true"></span>
+        {% for key,label in [('search','Search'),('match','Match'),('compare','Compare'),('claim','Claim'),('collect','Pick up')] %}
+        <button type="button" role="tab" id="step-{{ key }}" data-step="{{ key }}" aria-controls="screen-{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" tabindex="{{ '0' if loop.first else '-1' }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+      <p class="step-note" data-step-note aria-live="polite">Type what you lost. Search checks titles, brands, colors and places.</p>
+      <template data-notes>
+        <span data-for="search">Type what you lost. Search checks titles, brands, colors and places.</span>
+        <span data-for="match">Lost and found reports that look alike get paired up as possible matches.</span>
+        <span data-for="compare">Put two reports side by side and check which details line up.</span>
+        <span data-for="claim">Send a private claim with one detail only the owner would know.</span>
+        <span data-for="collect">A staff reviewer approves it and tells you which desk to go to.</span>
+      </template>
+    </div>
+    <div class="phone">
+      <div class="phone-notch" aria-hidden="true"></div>
+      <div class="screen" id="screen-search" role="tabpanel" aria-labelledby="step-search">
+        <p class="ui-title">Browse items</p>
+        <div class="ui-search">{{ icon('search',15) }}<span class="typing">red water bottle</span></div>
+        <div class="ui-row"><span class="ui-thumb t-red"></span><span><b>Red water bottle</b><small>Found &middot; Library &middot; Today</small></span></div>
+        <div class="ui-row"><span class="ui-thumb t-grey"></span><span><b>Steel bottle, dented</b><small>Found &middot; West Commons</small></span></div>
+        <div class="ui-row dim"><span class="ui-thumb t-dark"></span><span><b>Black tumbler</b><small>Lost &middot; Campus Green</small></span></div>
+      </div>
+      <div class="screen" id="screen-match" role="tabpanel" aria-labelledby="step-match" hidden>
+        <p class="ui-title">Possible matches</p>
+        <div class="ui-match"><span class="ui-chip">Your report</span><b>Red bottle, loop cap</b><small>Lost &middot; Library &middot; Tue</small></div>
+        <div class="ui-link" aria-hidden="true">{{ icon('arrow',14) }}</div>
+        <div class="ui-match is-hit"><span class="ui-chip">Found report</span><b>Red water bottle</b><small>Found &middot; Library &middot; Tue</small></div>
+        <p class="ui-hint">Same category, place and day</p>
+      </div>
+      <div class="screen" id="screen-compare" role="tabpanel" aria-labelledby="step-compare" hidden>
+        <p class="ui-title">Compare reports</p>
+        <div class="ui-compare">
+          <span>Colour</span><b class="ok">Red</b><b class="ok">Red</b>
+          <span>Cap</span><b class="ok">Black loop</b><b class="ok">Black loop</b>
+          <span>Place</span><b class="ok">Library</b><b class="ok">Library</b>
+          <span>Brand</span><b>Not sure</b><b>None seen</b>
+        </div>
+        <p class="ui-hint">3 of 4 details line up</p>
+      </div>
+      <div class="screen" id="screen-claim" role="tabpanel" aria-labelledby="step-claim" hidden>
+        <p class="ui-title">Claim this item</p>
+        <div class="ui-field"><small>Private detail</small><span>Cactus sticker under the base</span></div>
+        <div class="ui-field"><small>When you lost it</small><span>Tuesday afternoon</span></div>
+        <span class="ui-btn">Send claim</span>
+        <p class="ui-hint">{{ icon('lock',13) }} Only staff see this detail</p>
+      </div>
+      <div class="screen" id="screen-collect" role="tabpanel" aria-labelledby="step-collect" hidden>
+        <p class="ui-title">Claim approved</p>
+        <div class="ui-ticket">
+          <span class="ui-check">{{ icon('check',18) }}</span>
+          <b>Awaiting collection</b>
+          <small>Aztec Student Union Information Center</small>
+          <small>Bring your Red ID</small>
+        </div>
+      </div>
+    </div>
+  </div>
+  <svg class="wave wave-bottom" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+    <path class="wave-fill" d="M0 56c260 44 460 44 720 6s500-48 720-6V120H0Z"/>
+  </svg>
+</section>
+
+<section class="container board-section" aria-labelledby="recent-heading">
+  <div class="section-heading"><h2 id="recent-heading">On the board</h2><a class="text-link" href="{{ url_for('items') }}">Browse all reports {{ icon('arrow',17) }}</a></div>
+  {% include '_category_nav.html' %}
+  {% if items %}<div class="market-grid">{% for item in items %}{% include '_card.html' %}{% endfor %}</div>
+  {% else %}<div class="empty-state"><p>New lost and found reports will appear here.</p><a class="text-link" href="{{ url_for('new_item') }}">Post a report</a></div>{% endif %}
+</section>
+
+<section class="campus-help"><div class="container campus-help-grid">
+  <div><h2>Or check with<br>a campus desk.</h2><p>SDSU offices keep their own lost-and-found records. The Student Union is the best first stop for everyday stuff.</p><a class="text-link" href="{{ url_for('campus_locations') }}">Open campus directory {{ icon('arrow',16) }}</a></div>
+  <div class="campus-shortcuts">
+    {% for office,glyph,label in [(offices[0],'pin','Everyday belongings'),(offices[1],'lock','Wallets and sensitive property'),(offices[2],'file','Lost Red ID')] %}
+    <a href="{{ url_for('campus_locations') }}#{{ office.key }}">{{ icon(glyph,22) }}<span><strong>{{ label }}</strong><small>{{ office.name }}</small></span>{{ icon('up-right',16) }}</a>
+    {% endfor %}
+  </div>
+</div></section>
+{% endblock %}

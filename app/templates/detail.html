@@ -1,0 +1,51 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}{% from '_item_image.html' import item_image %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static',filename='match_suggestions.css') }}">
+  <script defer src="{{ url_for('static',filename='match_suggestions.js') }}"></script>
+{% endblock %}
+{% block title %}{{ item.title }} | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container detail-layout">
+<a class="back-link" href="{{ url_for('items') }}">Back to all items</a>
+{% if report_saved %}<div class="report-success" role="status">{{ icon('check',20) }} <div><strong>Report #{{ item.id }} posted</strong><p>{{ 'We’ll add possible matches to your workspace when a new found report shares your clues.' if item.kind=='Lost' else 'Keep the item safe. Check the campus directory if you’d like to turn it in.' }}</p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}" data-match-dialog-return>Go to my reports {{ icon('arrow',15) }}</a></div></div>{% endif %}
+<div class="detail-grid"><div class="detail-gallery"><div class="detail-image">
+{% if photos %}<img class="item-photo gallery-main-image" src="{{ url_for('item_photo',photo_id=photos[0].id) }}" alt="Photo 1 of {{ item.title }}">
+{% elif item.image %}<img class="item-photo" src="{{ url_for('static',filename='images/'~item.image~'.webp') }}" alt="{{ item.title }}">
+{% else %}{% include '_placeholder.html' %}{% endif %}</div>
+<div class="detail-photo-caption"><span class="status-pill {{ item.kind|lower }}">{{ item.kind }} report</span><span>{{ 'Item photo' if photos else 'No uploaded photo' }}</span></div>
+{% if photos|length>1 %}<div class="gallery-thumbs" aria-label="Item photos">{% for photo in photos %}<button type="button" class="gallery-thumb {{ 'is-active' if loop.first }}" data-gallery-thumb data-photo-src="{{ url_for('item_photo',photo_id=photo.id) }}" data-photo-alt="Photo {{ loop.index }} of {{ item.title }}" aria-label="Show photo {{ loop.index }}" aria-pressed="{{ 'true' if loop.first else 'false' }}"><img alt="" src="{{ url_for('item_photo',photo_id=photo.id) }}"></button>{% endfor %}</div>{% endif %}</div>
+<div class="detail-content">
+<p class="record-meta">{{ item.category }} / Report #{{ item.id }}{% if item.image %} · Sample{% endif %}</p><h1>{{ item.title }}</h1>
+<div class="detail-status"><span class="stage stage-{{ item.recovery_status|lower|replace(' ','-') }}">{{ item.recovery_status }}</span>{% if item.in_inventory %}<span>{{ icon('check',16) }} Physical receipt recorded in FindIt</span>{% endif %}</div>
+{% if item.description %}<p class="detail-description">{{ item.description }}</p>{% endif %}
+{% if item.distinguishing_features %}<div class="detail-feature"><strong>Recognizable detail</strong><p>{{ item.distinguishing_features }}</p></div>{% endif %}
+<dl class="detail-facts">
+  <div><dt>Campus location</dt><dd>{{ item.location if item.location!='Other' else 'Unknown' }}{% if item.area %} · {{ item.area }}{% endif %}</dd></div>
+  <div><dt>{{ 'Approximate date' if item.precision=='Approximate' else 'Date '~item.kind|lower }}</dt><dd><time datetime="{{ item.report_date }}">{{ item.report_date|readable_date }}</time>{% if item.observed_time %} · {{ item.observed_time }}{% endif %}</dd></div>
+  <div><dt>Type</dt><dd>{{ item.item_type or item.category }}</dd></div>
+  {% for label,value in [('Brand',item.brand),('Model or style',item.model),('Color',item.color)] if value %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% endfor %}
+</dl>
+{% if custody_steps %}<section class="custody-timeline" aria-labelledby="custody-title"><h2 id="custody-title">Where this item is</h2>
+<ol>{% for label, done, note in custody_steps %}<li class="{{ 'step-done' if done else '' }}"><strong>{{ label }}</strong>{% if note %}<span>{{ note|readable_date if loop.first else note }}</span>{% endif %}</li>{% endfor %}</ol>
+<p class="field-hint">FindIt isn't an official SDSU service. A drop-off only counts as received once a FindIt reviewer confirms it here.</p></section>{% endif %}
+{% if item.kind=='Found' and item.custody=='Turned in' and not item.in_inventory %}<p class="callout">The finder reported a drop-off at <a href="{{ custody_url }}">{{ item.custody_office }}</a>. Contact the office about pickup.</p>{% endif %}
+{% set claimable=item.kind=='Found' and item.recovery_status=='Open' and (not member or member.id!=item.account_id) %}
+{% set own_report=member and item.account_id==member.id %}
+{% if claimable or own_report or (staff and item.kind=='Found') or item.recovery_status in ['Awaiting collection','Recovery in progress','Recovered','Returned','Closed'] %}
+<div class="detail-cta">
+{% if claimable %}
+  <h2>Think it’s yours?</h2><p>Share an identifying detail privately. A reviewer will check your claim and tell you how to arrange pickup.</p><a class="button button-primary" href="{{ url_for('claim_item',item_id=item.id) }}">Claim this item {{ icon('arrow',17) }}</a>
+{% elif item.recovery_status=='Awaiting collection' %}<h2>Awaiting collection</h2><p>A reviewer has approved a claim. Check My claims if you’re the claimant.</p>
+{% elif item.recovery_status=='Recovery in progress' %}<h2>Recovery in progress</h2><p>A claim is being reviewed. Follow its updates in My claims if you submitted it.</p>
+{% elif item.recovery_status in ['Recovered','Returned','Closed'] %}<h2>{{ item.recovery_status }}</h2><p>This report is closed to new claims.</p>
+{% endif %}
+{% if staff and item.kind=='Found' %}<p><a class="text-link" href="{{ url_for('inventory_item',item_id=item.id) }}">{{ 'Open inventory record' if item.in_inventory else 'Record physical receipt' }}</a></p>{% endif %}
+{% if own_report %}<p><a class="text-link" href="{{ url_for('member_home',panel='reports') }}">Manage my reports</a></p>{% endif %}
+</div>{% endif %}</div></div>
+{% set other_kind = 'Found' if item.kind=='Lost' else 'Lost' %}{% set other_kind_label = other_kind %}{% if item.recovery_status=='Open' %}<section class="matches-section"><div class="section-heading"><div><h2>Possible matches</h2><p>{{ other_kind_label }} reports that share real details with this one, closest first. Compare them before submitting a claim.</p></div><span class="match-disclaimer">Similar details are clues. Claims still require proof of ownership.</span></div>
+{% if matches %}<div class="matches-grid">{% for match in matches %}<article class="match-card {{ 'is-strong' if match.score>=70 else '' }}"><div class="card-image">{{ item_image(match.item, match.item.title) }}</div><div class="match-card-body">
+<p class="record-meta">{{ match.item.kind }} · {{ match.item.location }}</p>{% if match.score>=70 %}<p class="match-score">Close match</p>{% endif %}<h3>{{ match.item.title }}</h3><ul class="match-reasons">{% for reason in match.reasons[:4] %}<li>{{ reason }}</li>{% endfor %}</ul><a class="text-link" href="{{ url_for('compare_reports',left_id=item.id,right_id=match.item.id) }}">Compare reports {{ icon('arrow',16) }}</a></div></article>{% endfor %}</div>
+{% else %}<div class="matches-empty"><div><h3>No close matches yet</h3><p>Nothing on the board shares enough details yet. Check back, browse the category yourself, or ask the campus desk nearest the item’s location.</p></div><a class="text-link" href="{{ url_for('campus_locations') }}">Campus locations {{ icon('up-right',15) }}</a></div>{% endif %}
+{% include '_pagination.html' %}<p class="matches-more"><a class="text-link" href="{{ url_for('items', kind=other_kind, category=item.category) }}">Browse every open {{ other_kind|lower }} report in {{ item.category }} {{ icon('arrow',15) }}</a></p></section>{% endif %}
+{% if show_suggestions and item.kind=='Lost' %}{% include '_match_suggestions.html' %}{% endif %}
+</div>{% endblock %}

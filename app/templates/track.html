@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}
+{% block title %}Track a claim with a code | FindIt SDSU{% endblock %}
+{% block content %}
+<section class="container narrow receipt"><h1>Track a claim</h1><p>Use the tracking code from an earlier guest claim. Claims created with an account appear in <a href="{{ url_for('member_home',panel='claims') }}">My claims</a>.</p>
+{% if claim %}<div class="tracking-result"><span class="stage stage-{{ claim.stage|lower|replace(' ','-') }}">{{ claim.stage }}</span><h2>{{ claim.title or 'Claim status' }}</h2>
+{% include '_claim_flow.html' %}
+{% if claim.stage=='Information requested' %}<form class="track-form" action="{{ url_for('legacy_claim_action') }}" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-field"><label for="message">Reply privately</label><textarea id="message" name="message" rows="4" maxlength="600" required></textarea></div><button class="button button-primary" name="action" value="reply">Send reply</button></form>{% endif %}
+<form class="track-form" method="post" action="{{ url_for('forget_claim') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button button-outline button-small" type="submit">Clear claim from this browser</button></form></div>{% endif %}
+<form class="track-form" method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+<div class="form-field"><label for="code">Private tracking code</label><input id="code" name="code" maxlength="43" minlength="43" required autocomplete="off" spellcheck="false" {% if error %}aria-invalid="true" aria-describedby="code-error"{% endif %}>{% if error %}<p class="field-error" id="code-error">{{ error }}</p>{% endif %}</div>
+<button class="button button-primary" type="submit">{{ icon('lock',17) }} Check status</button></form></section>
+{% endblock %}

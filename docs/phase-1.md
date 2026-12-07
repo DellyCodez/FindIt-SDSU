@@ -1,6 +1,6 @@
-# CS 514 — Phase 1 project deliverables
+# CS 514: Phase 1 project deliverables
 
-FindIt SDSU is a team database-product project. This file records the course deliverable categories and links to the current implementation rather than acting as an out-of-date development checklist.
+FindIt SDSU is a team database-product project. This is the list of what Phase 1 asked for and where each piece is.
 
 | Deliverable | Source |
 | --- | --- |

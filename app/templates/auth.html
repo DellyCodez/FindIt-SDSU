@@ -1,0 +1,23 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}
+{% block title %}{{ 'Create account' if creating else 'Sign in' }} | FindIt SDSU{% endblock %}
+{% block content %}
+<div class="container auth-grid">
+  <section class="auth-panel">
+    <h1>{{ 'Create an account' if creating else 'Sign in' }}</h1>
+    <p>{{ 'Post reports, save items, and follow your recoveries.' if creating else 'Open your reports, claims, and saved items.' }}</p>
+    <form method="post" class="auth-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ next_path }}">
+      {% if error %}<p class="error-summary" role="alert">{{ error }}</p>{% endif %}
+      {% if creating %}<div class="form-field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" maxlength="80" value="{{ values.name or '' }}" required></div>{% endif %}
+      <div class="form-field"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" maxlength="120" value="{{ values.email or '' }}" required></div>
+      <div class="form-field"><label for="password">Password</label><input id="password" name="password" type="password" maxlength="128" autocomplete="{{ 'new-password' if creating else 'current-password' }}" {% if creating %}minlength="12" aria-describedby="password-hint"{% endif %} required>{% if creating %}<p id="password-hint" class="field-hint">At least 12 characters.</p>{% endif %}</div>
+      {% if creating %}<div class="form-field"><label for="confirm">Confirm password</label><input id="confirm" name="confirm" type="password" maxlength="128" autocomplete="new-password" required></div>{% endif %}
+      <label class="show-password"><input type="checkbox" data-toggle-password> Show password</label>
+      <button class="button button-primary" type="submit">{{ 'Create account' if creating else 'Sign in' }} {{ icon('arrow',16) }}</button>
+    </form>
+    <p>{% if creating %}Already have an account? <a href="{{ url_for('sign_in',next=next_path) }}">Sign in</a>{% else %}New to FindIt? <a href="{{ url_for('register_account',next=next_path) }}">Create an account</a>{% endif %}</p>
+    {% if creating %}<p class="field-hint">A FindIt account does not verify SDSU affiliation.</p>{% endif %}
+  </section>
+  <aside class="auth-guide">{{ icon('lock',24) }}<h2>Your recovery workspace</h2><ul><li>Keep your reports and possible matches together.</li><li>Share ownership details privately with reviewers.</li><li>Follow your claim until it’s ready for collection.</li></ul><a href="{{ url_for('items') }}">Browse the public board {{ icon('up-right',15) }}</a></aside>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% from '_icons.html' import icon %}
+{% from '_item_image.html' import item_image %}
+<article class="market-card">
+  <div class="market-image">
+    <a class="card-image" href="{{ url_for('item_detail',item_id=item.id) }}" tabindex="-1" aria-hidden="true">
+      {{ item_image(item) }}
+    </a>
+    <span class="status-pill {{ item.kind|lower }}">{{ item.kind }}</span>
+    {% if member %}<form class="save-item" method="post" action="{{ url_for('save_listing',item_id=item.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="next" value="{{ request.full_path }}">
+      <button type="submit" name="action" value="{{ 'remove' if item.id in saved_ids else 'save' }}" aria-pressed="{{ 'true' if item.id in saved_ids else 'false' }}" aria-label="{{ 'Remove from saved items' if item.id in saved_ids else 'Save' }} {{ item.title }}">{{ icon('bookmark',19) }}</button>
+    </form>{% endif %}
+  </div>
+  <div class="market-info">
+    <div class="market-meta"><span>{{ item.category }}</span><span class="listing-state">{{ item.recovery_status or item.status }}{% if item.image %} · Sample{% endif %}</span></div>
+    <h3><a href="{{ url_for('item_detail',item_id=item.id) }}">{{ item.title }}</a></h3>
+    <div class="market-meta"><span>{{ icon('pin',15) }} {{ item.location if item.location!='Other' else 'Location unknown' }}</span><time datetime="{{ item.report_date }}">{{ 'Around ' if item.precision=='Approximate' }}{{ item.report_date|readable_date }}</time></div>
+    {% if item.in_inventory %}<p class="intake-marker">{{ icon('check',15) }} In FindIt inventory</p>{% elif item.custody=='Turned in' %}<p class="intake-marker">Finder reports a campus drop-off</p>{% endif %}
+  </div>
+</article>

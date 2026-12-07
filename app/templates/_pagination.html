@@ -1,0 +1,7 @@
+{% if previous_url or next_url %}
+<nav class="pagination" aria-label="Results pages">
+  {% if previous_url %}<a class="button button-outline button-small" href="{{ previous_url }}">Previous</a>{% else %}<span></span>{% endif %}
+  <span>Page {{ page }}</span>
+  {% if next_url %}<a class="button button-outline button-small" href="{{ next_url }}">Next</a>{% else %}<span></span>{% endif %}
+</nav>
+{% endif %}

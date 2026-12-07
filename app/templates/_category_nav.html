@@ -1,0 +1,7 @@
+{% from '_icons.html' import icon, category_icon %}
+<nav class="category-index" aria-label="Browse by category">
+  {% if filters is defined %}<a href="{{ url_for('items', **dict(filters,category='')) }}" {% if not filters.category %}aria-current="page"{% endif %}>{{ icon('grid',23) }}<span>All items</span></a>{% endif %}
+  {% for category in categories %}
+    <a href="{{ url_for('items', **dict(filters,category=category)) if filters is defined else url_for('items',category=category) }}" {% if filters is defined and filters.category==category %}aria-current="page"{% endif %}>{{ icon(category_icon(category)|trim,23) }}<span>{{ category }}</span></a>
+  {% endfor %}
+</nav>

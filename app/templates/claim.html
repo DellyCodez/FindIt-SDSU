@@ -1,0 +1,30 @@
+{% extends 'base.html' %}{% from '_icons.html' import icon %}
+{% block title %}Claim {{ item.title }} | FindIt SDSU{% endblock %}
+{% block content %}
+{% set same_kind = lost_reports|selectattr('category','equalto',item.category)|list %}
+{% set linked = selected or (same_kind[0].id if same_kind|length == 1 else None) %}
+{% set extra_open = errors.photos or evidence %}
+<header class="page-intro"><div class="container"><a class="back-link" href="{{ url_for('item_detail',item_id=item.id) }}">Back to the item</a><h1>Is this yours?</h1><p>{% if questions %}Answer {{ questions|length }} quick question{{ 's' if questions|length != 1 }} about <strong>{{ item.title }}</strong>. Staff compare your answers with the item.{% else %}Tell staff how you know <strong>{{ item.title }}</strong> is yours.{% endif %}</p></div></header>
+<div class="container form-layout"><form method="post" class="form-panel claim-form" enctype="multipart/form-data" novalidate data-pending-label="Sending your claim…">
+<input type="hidden" name="csrf_token" value="{{ csrf_token }}"><div class="form-trap" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" autocomplete="off" tabindex="-1"></div>
+{% if errors.explanation or errors.answers or errors.photos %}<div class="error-summary" role="alert" id="claim-error">{{ errors.explanation or errors.answers or errors.photos }}</div>{% endif %}
+{% if sensitive %}<div class="notice-panel" role="note"><h2>Wallets and IDs</h2><p>Don't type card or ID numbers here. Staff will check your photo ID in person. Wallets with cards go to University Police, and Red IDs to the SDSU Card Office.</p><p><a href="{{ url_for('campus_locations') }}">Where these offices are</a></p></div>{% endif %}
+{% if questions %}<fieldset class="form-field owner-questions" {% if errors.answers %}aria-describedby="claim-error"{% endif %}><legend>Your answers</legend>
+<p class="field-hint">Answer from memory. If you don't know, say "I don't know". You get one try.</p>
+{% for check in questions %}<div class="form-field"><label for="answer_{{ check.id }}">{{ loop.index }}. {{ check.question }}</label><input id="answer_{{ check.id }}" name="answer_{{ check.id }}" maxlength="200" required autocomplete="off" value="{{ answers.get(check.id, '') }}" {% if errors.answers and not answers.get(check.id) %}aria-invalid="true"{% endif %}></div>{% endfor %}
+</fieldset>{% endif %}
+<div class="form-field"><label for="explanation">{{ 'Anything else? (optional)' if questions else 'How do you know it is yours?' }}</label><textarea id="explanation" name="explanation" rows="3" maxlength="1000" placeholder="e.g. a sticker, a scratch, or what's inside" {% if not questions %}required{% endif %} {% if errors.explanation %}aria-invalid="true" aria-describedby="claim-error"{% endif %}>{{ values.explanation or '' }}</textarea></div>
+<details class="more-proof" {% if extra_open %}open{% endif %}><summary>Add more proof (optional)</summary>
+<p class="field-hint">Leaving these blank never counts against you. Most owners don't have a receipt or serial number.</p>
+{% if lost_reports %}<div class="form-field"><label for="lost_item_id">Your lost report</label><select id="lost_item_id" name="lost_item_id"><option value="">None</option>{% for report in lost_reports %}<option value="{{ report.id }}" {% if linked==report.id %}selected{% endif %}>{{ report.title }}</option>{% endfor %}</select></div>{% endif %}
+{% if fields %}<div class="evidence-grid">{% for kind, label, example in fields %}{% set name = 'evidence_' ~ kind|lower|replace(' ','_') %}<div class="form-field"><label for="{{ name }}">{{ label }}</label><input id="{{ name }}" name="{{ name }}" maxlength="300" autocomplete="off" placeholder="{{ example }}" value="{{ evidence.get(kind, '') }}"></div>{% endfor %}</div>
+{% if item.category == 'Electronics' %}<details class="evidence-help"><summary>Where to find a serial number</summary>
+<p>On an iPhone: Settings, Bluetooth, then the info button next to your AirPods. It's also under the lid of the AirPods case and on the box. <a href="https://support.apple.com/108041" rel="noopener" target="_blank">Apple's guide</a></p>
+<p>At pickup, staff may ask you to find the device in Find My on your own phone. <a href="https://support.apple.com/109020" rel="noopener" target="_blank">How Find My works</a></p>
+<p><strong>Never share passwords, passcodes, Apple Account details or bank and card information.</strong> Staff will never ask for them.</p></details>{% endif %}
+<div class="form-field photo-field" {% if errors.photos %}aria-describedby="claim-error"{% endif %}><label for="earlier_photos">An older photo of your item</label>
+<div class="photo-upload-area"><p>Up to two photos. Only you and staff can see them.</p><input type="file" id="earlier_photos" name="earlier_photos" accept="image/jpeg,image/png,image/webp" multiple></div></div>{% endif %}
+</details>
+<button class="button button-primary button-large" type="submit">{{ icon('lock',17) }} Send claim</button><p class="field-hint" role="status" data-submit-status></p>
+</form><aside class="form-aside"><h2>What happens next</h2><ol class="next-list"><li>Staff compare what you wrote with the item.</li><li>They may message you with a question.</li><li>If it's yours, you get pickup instructions.</li></ol><p>Nobody else sees what you write here.</p></aside></div>
+{% endblock %}

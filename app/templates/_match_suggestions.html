@@ -1,0 +1,30 @@
+{% from '_icons.html' import icon %}{% from '_item_image.html' import item_image %}
+<dialog id="match-suggestions" aria-labelledby="match-suggestions-title" aria-describedby="match-suggestions-hint">
+<div class="match-dialog-inner">
+  <button type="button" class="match-dialog-close" data-match-dialog-close aria-label="Close match suggestions">{{ icon('close',18) }}</button>
+  <p class="record-meta">Lost report #{{ item.id }} · posted just now</p>
+  <h2 id="match-suggestions-title">Similar items on the board</h2>
+  <p class="field-hint" id="match-suggestions-hint">Found reports that share real details with yours, closest first. A similar report is a clue, not proof that it is yours. Compare it before you claim it.</p>
+{% if all_matches %}
+  <div class="matches-grid" data-match-pages>
+{% for match in all_matches %}<article class="match-card {{ 'is-strong' if match.score>=70 else '' }}" data-match-tile{% if loop.index>3 %} hidden{% endif %}>
+    <div class="card-image">{{ item_image(match.item, match.item.title) }}</div>
+    <div class="match-card-body">
+      <p class="record-meta">{{ match.item.kind }} · {{ match.item.location }}</p>
+      {% if match.score>=70 %}<p class="match-score">Close match</p>{% endif %}
+      <h3>{{ match.item.title }}</h3>
+      <ul class="match-reasons">{% for reason in match.reasons[:4] %}<li>{{ reason }}</li>{% endfor %}</ul>
+      <a class="text-link" href="{{ url_for('compare_reports',left_id=item.id,right_id=match.item.id) }}">Compare reports {{ icon('arrow',16) }}</a>
+    </div>
+  </article>{% endfor %}
+  </div>
+  <nav class="pagination" aria-label="Match suggestion pages">
+    <button type="button" class="button button-outline button-small" data-match-prev hidden>Previous</button>
+    <span data-match-page-label aria-live="polite">Showing 1–{{ [all_matches|length,3]|min }} of {{ all_matches|length }}</span>
+    <button type="button" class="button button-outline button-small" data-match-next>Next</button>
+  </nav>
+{% else %}
+  <div class="matches-empty"><div><h3>No close matches yet</h3><p>We’ll add a match to your workspace when a found report shares your details. You can also ask the campus desk nearest where you lost it.</p></div><a class="text-link" href="{{ url_for('campus_locations') }}">Campus locations {{ icon('up-right',15) }}</a></div>
+{% endif %}
+</div>
+</dialog>

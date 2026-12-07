@@ -1,0 +1,51 @@
+{% from '_icons.html' import icon %}
+{% from '_item_image.html' import item_image %}
+{% from '_recovery_steps.html' import progress, next_action %}
+{% set active=reports|selectattr('recovery_status','equalto','Open')|selectattr('visibility','equalto','Visible')|sort(reverse=true,attribute='report_date') %}
+{% set lost_reports=active|selectattr('kind','equalto','Lost')|list %}
+{% set found_reports=active|selectattr('kind','equalto','Found')|list %}
+<div class="student-grid">
+  <div class="student-main">
+    <section class="workspace-section">
+      <div class="panel-heading"><h2>Active reports</h2><a class="text-link" href="{{ url_for('member_home',panel='reports') }}">All reports {{ icon('arrow',15) }}</a></div>
+      {% for item in lost_reports[:2]+found_reports[:2] %}
+      <article class="workspace-record">
+        <div class="record-image">{% if item.visibility=='Visible' %}{{ item_image(item) }}{% else %}{{ icon('box',21) }}{% endif %}</div>
+        <div class="record-summary"><p class="record-meta">{{ item.kind }} · {{ item.location }}</p><h3>{% if item.visibility=='Visible' %}<a href="{{ url_for('item_detail',item_id=item.id) }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}</h3></div>
+        <span class="stage stage-{{ item.recovery_status|lower|replace(' ','-') }}">{{ item.recovery_status if item.visibility=='Visible' else 'Hidden' }}</span>
+      </article>
+      {% else %}<p class="workspace-empty">No active reports. Post what you lost or found to see possible matches here.</p><a class="button button-outline button-small" href="{{ url_for('new_item') }}">Start a report</a>{% endfor %}
+    </section>
+    <section class="workspace-section matches-panel">
+      <div class="panel-heading"><h2>Possible matches</h2><a class="text-link" href="{{ url_for('member_home',panel='matches') }}">All matches {{ icon('arrow',15) }}</a></div>
+      {% for report,match in matches[:3] %}
+      <article class="workspace-record">
+        <div class="record-image">{{ item_image(match.item) }}</div>
+        <div class="record-summary"><p class="record-meta">For {{ report.title }}</p><h3><a href="{{ url_for('compare_reports',left_id=report.id,right_id=match.item.id) }}">{{ match.item.title }}</a></h3><p>{{ match.reasons[2:4]|join(' · ') or match.reasons|first }}</p></div>
+        <a class="button button-outline button-small" href="{{ url_for('compare_reports',left_id=report.id,right_id=match.item.id) }}">Compare<span class="sr-only"> {{ match.item.title }}</span></a>
+      </article>
+      {% else %}<p class="workspace-empty">When an open report shares clues with yours, you’ll see it here.</p><a class="text-link" href="{{ url_for('items') }}">Browse the campus board {{ icon('arrow',15) }}</a>{% endfor %}
+    </section>
+  </div>
+  <div class="student-side">
+    <section class="workspace-section">
+      <div class="panel-heading"><h2>Claim progress</h2><a class="text-link" href="{{ url_for('member_home',panel='claims') }}">All claims {{ icon('arrow',15) }}</a></div>
+      {% if claims %}
+      {% set claim=claims[0] %}
+      <div class="featured-claim"><span class="stage stage-{{ claim.stage|lower|replace(' ','-') }}">{{ claim.stage }}</span><h3>{{ claim.title or 'Claim #'~claim.id }}</h3>
+      {{ progress(claim.stage, true) }}<p>{{ next_action(claim.stage) }}</p>
+      <a class="button button-primary button-small" href="{{ url_for('member_claim',claim_id=claim.id) }}">{{ 'Reply to reviewer' if claim.stage=='Information requested' else 'View pickup details' if claim.stage=='Awaiting collection' else 'View claim' }} {{ icon('arrow',15) }}</a></div>
+      {% if claims[1:3] %}<ul class="claim-previews">{% for claim in claims[1:3] %}<li><a href="{{ url_for('member_claim',claim_id=claim.id) }}"><span>{{ claim.title or 'Claim #'~claim.id }}<small>{{ claim.stage }}</small></span>{{ icon('arrow',15) }}</a></li>{% endfor %}</ul>{% endif %}
+      {% else %}<p class="workspace-empty">When you claim a found item, you’ll see review and pickup updates here.</p><a class="text-link" href="{{ url_for('items',kind='Found',status='Open') }}">Browse found items {{ icon('arrow',15) }}</a>{% endif %}
+    </section>
+    <section class="workspace-section">
+      <div class="panel-heading"><h2>Notifications</h2><a class="text-link" href="{{ url_for('member_home',panel='notifications') }}">View all {{ icon('arrow',15) }}</a></div>
+      {% if notices %}<ul class="notice-preview">{% for entry in notices[:3] %}<li class="{{ 'unread' if not entry.read_at else '' }}">
+        {% if entry.claim_id %}{% set target=url_for('member_claim',claim_id=entry.claim_id) %}
+        {% elif entry.related_item_id %}{% set target=url_for('compare_reports',left_id=entry.item_id,right_id=entry.related_item_id) %}
+        {% else %}{% set target=url_for('item_detail',item_id=entry.item_id) %}{% endif %}
+        <a href="{{ target }}"><span>{% if not entry.read_at %}<span class="sr-only">Unread. </span>{% endif %}{{ entry.message }}{% if entry.title %}<small>{{ entry.title }}</small>{% endif %}</span>{{ icon('arrow',15) }}</a>
+      </li>{% endfor %}</ul>{% else %}<p class="workspace-empty">No new activity yet.</p>{% endif %}
+    </section>
+  </div>
+</div>
