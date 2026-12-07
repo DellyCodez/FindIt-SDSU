@@ -1,6 +1,6 @@
 # FindIt SDSU — documentation and original project site
 
-This branch preserves the team's Phase 1 documentation, setup notes, and original static informational website.
+This branch contains our Phase 1 documents, setup instructions and first project website.
 
 **Current product:** [Live FindIt SDSU application](https://finditsdsu.pythonanywhere.com/) · [Current source and deployment](https://github.com/DellyCodez/FindIt-SDSU/tree/work/unified-site) · [Technical PDF](https://finditsdsu.pythonanywhere.com/static/docs/phase1-technical-report.pdf)
 
@@ -15,7 +15,7 @@ This branch preserves the team's Phase 1 documentation, setup notes, and origina
 | `docs/andy-evidence-review.md` | Review of independent database-testing evidence |
 | `docs/phase-1-report-source.md` | Technical-report source notes |
 
-The older static site is not a live lost-and-found database. The deployed Flask application handles reporting, searching, matching, and claim review.
+The original website is informational only. The Flask app handles reports, search, matching and claims.
 
 ## Preview the original static site
 
@@ -33,6 +33,6 @@ Open http://localhost:8000/project-site/. For the actual working product, use th
 - **Andy Thai:** Database design, ER diagram, SQL testing and QA.
 - **Samuel Shadi:** Documentation and presentation.
 
-This documentation branch is retained for the project's contribution history. The maintained implementation is available on `work/unified-site`.
+We kept these documents for our project history. The later Phase 1 app is on `work/unified-site`.
 
 *FindIt SDSU is an independent CS 514 student prototype, not an official SDSU service.*
