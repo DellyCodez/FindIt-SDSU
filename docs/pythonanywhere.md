@@ -1,6 +1,6 @@
-# Deploy FindIt SDSU (final-phase) on PythonAnywhere
+# Deploy FindIt SDSU on PythonAnywhere
 
-This deploys the `final-phase` branch (schema version 13). We did not deploy it ourselves: these are the steps to do it by hand. The app requires Python 3.12, SQLite 3.35 or newer with FTS5, HTTPS, and a persistent secret. Keep the database, photos, and settings outside the checkout and the static mapping. Deploy only after the target branch is available for the account to fetch.
+This deploys the `main` branch (schema version 13). We did not deploy it ourselves: these are the steps to do it by hand. The app requires Python 3.12, SQLite 3.35 or newer with FTS5, HTTPS, and a persistent secret. Keep the database, photos, and settings outside the checkout and the static mapping. Deploy only after the target branch is available for the account to fetch.
 
 ## Preflight and backup
 
@@ -41,9 +41,9 @@ For a fresh installation, create the private directory and a Python 3.12 virtual
 ## Migrate and configure staff
 
 ```bash
-git fetch origin final-phase
-git switch final-phase || git switch --track -c final-phase origin/final-phase
-git merge --ff-only origin/final-phase
+git fetch origin main
+git switch main
+git merge --ff-only origin/main
 "$py" -m pip install -r requirements.txt
 FINDIT_DB_PATH="$db" "$py" -m app.init_db --no-demo
 FINDIT_DB_PATH="$db" FINDIT_UPLOAD_DIR="$uploads" "$py" - <<'PY'

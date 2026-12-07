@@ -4,7 +4,11 @@ FindIt SDSU is our final project for CS 514 (Database Systems) at San Diego Stat
 
 Team: **Alexander Hills**, **Andy Thai** and **Samuel Shadi**. This is a student project, not an official SDSU service.
 
-Built with Flask and SQLite (with FTS5 for search). The final version is on the `final-phase` branch: Alexander's `phase-2-polish` work with Andy's `test/database-tests` branch merged in.
+Built with Flask and SQLite (with FTS5 for search). **This `main` branch is the final version**: Alexander's `phase-2-polish` work with Andy's `test/database-tests` branch merged in. The merge was done on the `final-phase` branch, which is kept for reference.
+
+What's in the final version: lost and found reports with full SDSU building names, an indoor area and a campus map; search; possible matches with plain reasons; private claims with hidden questions, older photos and an in-person check; staff review, disputes and handover; and an "Inside the database" page that shows the schema and the rules working.
+
+[Live site](https://finditsdsu.pythonanywhere.com/) (it runs whatever was last deployed, so it can lag behind this branch) · [Technical report](app/static/docs/phase2-technical-report.pdf) · [Database notes](docs/database.md) · [Evaluation](docs/database-evaluation.md)
 
 ![FindIt SDSU homepage](docs/screenshots/editorial/home-1440.webp)
 
@@ -97,6 +101,9 @@ Setting up never deletes anything. `python -m app.init_db` creates a new databas
 | `tools/` | Scripts for the demo data, staff accounts, screenshots and the slides. |
 | `deployment/` | Setup for PythonAnywhere. |
 | `docs/` | Our notes, screenshots and the contributions page. |
+| `project-site/` | The earlier static Phase 1 information site (GitHub Pages). It's not the Flask app. |
+
+Other branches are kept as history: `phase-2-polish` (Alexander's Phase 2 work), `test/database-tests` (Andy's tests and schema checks), `final-phase` (where the two were merged), and the earlier `work/*` branches from Phase 1.
 
 ## Tests
 
@@ -108,6 +115,16 @@ python -m pytest -q
 The browser tests need Chromium for Playwright (`python -m playwright install chromium`) and skip themselves without it. GitHub Actions runs the app and database tests and the browser tests in separate jobs on every push.
 
 Benchmarks and the matching comparison: `python -m database.benchmark_phase2` and `python -m database.matching_evaluation`. Results and what they mean are in [docs/database-evaluation.md](docs/database-evaluation.md).
+
+## Who did what
+
+| Member | Focus |
+| --- | --- |
+| **Alexander Hills** | App development, SQLite integration, the claim and ownership work, deployment |
+| **Andy Thai** | Database design, ER diagram, SQL checks, the test suite and browser tests |
+| **Samuel Shadi** | Technical documentation and the presentation |
+
+The full breakdown, including how we used AI tools, is in [docs/phase2-contributions.md](docs/phase2-contributions.md).
 
 ## Other stuff
 

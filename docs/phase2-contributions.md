@@ -36,7 +36,7 @@ We also used a second assistant, Claude (Anthropic), for a polish pass on the `p
 - Made the claim, claim status and staff review screens simpler for people who aren't technical: one next step at the top of each page, plain button labels, and optional extras folded away (`claim.html`, `claim_status.html`, `staff_claim.html`, `review.html`, `_staff_nav.html`).
 - Cleaned up the repository: removed functions, a template, CSS rules and images that nothing used, and rewrote the README and notes in plainer language.
 
-## Final integration (`final-phase`)
+## Final integration (`final-phase`, merged into `main`)
 
 The final branch starts from Alexander's `phase-2-polish` and merges Andy's `test/database-tests` with a real merge commit, so Andy's commits stay in the history under his name. Claude (Anthropic) did the integration on our instructions. What came from where:
 
