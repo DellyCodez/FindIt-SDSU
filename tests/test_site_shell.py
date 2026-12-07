@@ -15,7 +15,7 @@ def client(tmp_path):
     return create_app(SQLiteStore(path)).test_client()
 
 
-@pytest.mark.parametrize("page", ["/", "/items", "/about", "/product", "/blog", "/contributions", "/resources"])
+@pytest.mark.parametrize("page", ["/", "/items", "/about", "/product", "/blog", "/resources"])
 def test_pages_have_no_inline_scripts_or_cdns(client, page):
     response = client.get(page)
     assert response.status_code == 200

@@ -6,11 +6,11 @@ Source: the professor's six-page *Final Database Product Project* PDF, especiall
 
 | Deliverable | Points | Where to find it |
 | --- | ---: | --- |
-| Final presentation | 25 | `/resources` → Final presentation. Equal participation across eight minutes of presentation and two minutes of Q&A. Each team member should rehearse. Check Canvas for signup and deadlines. |
+| Final presentation | 25 | `/resources` → Final Presentation (the live Google Slides deck, opens in a new tab). Equal participation across eight minutes of presentation and two minutes of Q&A. Each team member should rehearse. Check Canvas for signup and deadlines. |
 | About webpage | 10 | `/about`. Review professor or peer feedback for any outstanding revisions. |
 | Product overview and instructions | 10 | `/product` and the running application. |
-| Final blog | 10 | `/blog`. Three draft paragraphs per member are ready for the respective author to personalize, write in their own voice, and approve. |
-| Source, executable, contribution summary | 25 | `/resources` links the GitHub repository, Phase 2 source download, the executable web app, and contribution evidence. The final code is the `main` branch; deploy it with `docs/pythonanywhere.md` before submitting the public URL. |
+| Final blog | 10 | `/blog`. Project reflections from each team member. |
+| Source, executable, contribution summary | 25 | `/resources` links the GitHub repository, the source download and the running web app. The contribution summary is kept in the repository at `docs/phase2-contributions.md`, and team roles are on `/about`. The final code is the `main` branch; deploy it with `docs/pythonanywhere.md` before submitting the public URL. |
 | Final technical PDF | 10 | `/resources` → Technical report. |
 | Confidential teammate evaluations | 10 | Each student evaluates every teammate in their own Canvas submission comments. Keep the evaluations private. |
 
@@ -24,6 +24,6 @@ The confidential evaluation uses five equally weighted, 1–10 ratings for parti
 
 ## Before submission
 
-- Each member should personalize and approve their blog entry, verify the contribution summary, and record their own AI-assisted edits or extensions.
+- Each member should personalize and approve their blog entry, verify the contribution summary in `docs/phase2-contributions.md`, and record their own AI-assisted edits or extensions.
 - Rehearse the demonstration and agree on the handoffs. Confirm that the final public link opens the Phase 2 site and that its downloads work.
 - Submit the site URL as directed in Canvas. Submit peer evaluations individually and complete the separate discussion requirements.

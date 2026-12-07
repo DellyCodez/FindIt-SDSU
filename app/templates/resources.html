@@ -1,18 +1,18 @@
 {% extends 'base.html' %}
 {% from '_icons.html' import icon %}
-{% block title %}Course project archive | FindIt SDSU{% endblock %}
+{% block title %}Project resources | FindIt SDSU{% endblock %}
 {% block content %}
-<section class="page-intro"><div class="container"><h1>Course project archive</h1><p>These CS 514 materials document the original Phase 2 release. The current FindIt application has since added accounts, inventory, and a separate collection workflow.</p></div></section>
+<section class="page-intro"><div class="container"><h1>Project resources</h1><p>Project documentation, source code, and presentation materials for our CS 514 final database project at San Diego State University.</p></div></section>
 <div class="container editorial">
   <section class="editorial-piece"><h2>Product</h2><div><ul class="resource-list">
-    {% for href, label, detail in [(url_for('home'), 'Open the application', 'Search and post campus lost-and-found reports'), (url_for('about'), 'About FindIt SDSU', 'Mission, product vision, and team roles'), (url_for('product'), 'Product overview and instructions', 'Search, report, claim, and review'), (url_for('blog'), 'Team blog', 'Three draft paragraphs per member')] %}
+    {% for href, label, detail in [(url_for('home'), 'Open the application', 'Search and post campus lost-and-found reports'), (url_for('about'), 'About FindIt SDSU', 'Mission, product vision, and team roles'), (url_for('product'), 'Product overview and instructions', 'Search, report, claim, and review'), (url_for('blog'), 'Team blog', 'Project reflections from each team member.')] %}
     <li><a href="{{ href }}"><span><strong>{{ label }}</strong><small>{{ detail }}</small></span>{{ icon('up-right', 17) }}</a></li>
     {% endfor %}
   </ul></div></section>
   <section class="editorial-piece"><h2>Submission materials</h2><div><ul class="resource-list">
-    {% if source_archive %}<li><a href="{{ url_for('static', filename='docs/findit-sdsu-phase2-source.zip') }}" download><span><strong>Download the updated Phase 2 source</strong><small>Application, migrations, tests, and setup</small></span>{{ icon('arrow', 17) }}</a></li>{% endif %}
-    {% for href, label, detail in [('https://github.com/DellyCodez/FindIt-SDSU', 'GitHub repository', 'Project history and team commits'), (url_for('static', filename='docs/phase2-technical-report.pdf'), 'Technical report', 'PDF with design, queries, tests, screenshots, and user guide'), (url_for('static', filename='docs/phase2-presentation.pptx'), 'Final presentation', 'PowerPoint with speaking notes for the team'), (url_for('contributions'), 'Team contribution summary', 'Repository evidence and AI disclosure')] %}
-    <li><a href="{{ href }}"><span><strong>{{ label }}</strong><small>{{ detail }}</small></span>{{ icon('up-right', 17) }}</a></li>
+    {% if source_archive %}<li><a href="{{ url_for('static', filename='docs/findit-sdsu-phase2-source.zip') }}" download><span><strong>Download the source code</strong><small>Final Phase 2 application, migrations, tests, and setup</small></span>{{ icon('arrow', 17) }}</a></li>{% endif %}
+    {% for href, label, detail, new_tab in [('https://github.com/DellyCodez/FindIt-SDSU', 'GitHub repository', 'Project history and team commits', false), (url_for('static', filename='docs/phase2-technical-report.pdf'), 'Technical report', 'PDF with design, queries, tests, screenshots, and user guide', false), ('https://docs.google.com/presentation/d/1ZSltiulxPAoY-DbtWxRuC_6COZExQfzWvqtI7j_g3Ag/edit?usp=sharing', 'Final Presentation', 'Phase 2 final project presentation.', true)] %}
+    <li><a href="{{ href }}"{% if new_tab %} target="_blank" rel="noopener noreferrer"{% endif %}><span><strong>{{ label }}</strong><small>{{ detail }}</small></span>{{ icon('up-right', 17) }}</a></li>
     {% endfor %}
   </ul></div></section>
   <section class="editorial-piece"><h2>Project archive</h2><div><a class="text-link" href="{{ url_for('static', filename='docs/phase1-technical-report.pdf') }}">Phase 1 technical report {{ icon('up-right', 16) }}</a></div></section>

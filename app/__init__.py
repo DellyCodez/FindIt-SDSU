@@ -270,10 +270,6 @@ def create_app(store=None):
         archive = Path(app.static_folder) / "docs" / "findit-sdsu-phase2-source.zip"
         return render_template("resources.html", source_archive=archive.is_file())
 
-    @app.get("/contributions")
-    def contributions():
-        return render_template("contributions.html")
-
     @app.get("/favicon.ico")
     def favicon():
         # Browsers request /favicon.ico even when a <link rel="icon"> exists; avoid a console 404.

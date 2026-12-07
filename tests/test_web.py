@@ -51,6 +51,19 @@ def test_technical_report_is_linked_and_served_as_pdf(tmp_path):
     assert response.data.startswith(b"%PDF-")
 
 
+def test_resources_page_lists_final_materials(tmp_path):
+    client, _, _ = client_and_store(tmp_path)
+    page = client.get("/resources").data.decode()
+    assert "<h1>Project resources</h1>" in page
+    assert 'href="/static/docs/phase2-technical-report.pdf"' in page
+    slides = "https://docs.google.com/presentation/d/1ZSltiulxPAoY-DbtWxRuC_6COZExQfzWvqtI7j_g3Ag/edit?usp=sharing"
+    assert f'href="{slides}" target="_blank" rel="noopener noreferrer"' in page
+    assert ".pptx" not in page and "contribution" not in page.lower()
+    report = client.get("/static/docs/phase2-technical-report.pdf")
+    assert report.status_code == 200 and report.data.startswith(b"%PDF-")
+    assert client.get("/contributions").status_code == 404
+
+
 def test_report_claim_review_journey_and_privacy(tmp_path):
     client, store, path = client_and_store(tmp_path)
     csrf = token(client)
