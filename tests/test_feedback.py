@@ -151,7 +151,11 @@ def test_demo_includes_the_look_alike_cases(tmp_path, monkeypatch):
     monkeypatch.setenv("FINDIT_DEMO", "1")
     monkeypatch.delenv("FINDIT_PUBLIC", raising=False)
     store, seeds = populate(tmp_path / "demo.sqlite3", "fictional local preview password")
-    assert len(possible_matches(store, store.get_item(seeds["airpods"]))) == 2
+    # Both lost AirPods reports come first. A plain white earbud case lost in the same library
+    # is a weaker third suggestion: matching suggests, it never decides.
+    top = possible_matches(store, store.get_item(seeds["airpods"]))
+    assert [match["item"]["title"] for match in top[:2]] == ["AirPods Pro left in Love Library", "White AirPods Pro case"]
+    assert all(match["score"] > top[2]["score"] for match in top[:2])
     with store.connection() as db:
         stages = dict(db.execute("SELECT id, stage FROM claims WHERE item_id=?", (seeds["airpods"],)).fetchall())
         answered = db.execute("""SELECT count(*) FROM claim_answers a JOIN claims c ON c.id=a.claim_id

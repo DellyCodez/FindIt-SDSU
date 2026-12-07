@@ -264,8 +264,10 @@ def test_demo_covers_every_ownership_scenario_without_leaking_private_evidence(t
     monkeypatch.setenv("FINDIT_DEMO", "1")
     monkeypatch.delenv("FINDIT_PUBLIC", raising=False)
     store, seeds = populate(tmp_path / "demo.sqlite3", "fictional local preview password")
-    for pair in ("airpods", "airpods_2"):
-        assert len(possible_matches(store, store.get_item(seeds[pair]))) == 2
+    # Two identical found pairs get exactly the same suggestions: public details cannot tell them apart.
+    first, second = (possible_matches(store, store.get_item(seeds[pair])) for pair in ("airpods", "airpods_2"))
+    assert [(m["item"]["id"], m["score"]) for m in first] == [(m["item"]["id"], m["score"]) for m in second]
+    assert {m["item"]["title"] for m in first[:2]} == {"AirPods Pro left in Love Library", "White AirPods Pro case"}
     with store.connection() as db:
         stages = {key: db.execute("SELECT stage FROM claims WHERE id=?", (seeds[key],)).fetchone()[0]
                   for key in ("airpods_claim", "airpods_rival", "airpods_2_claim", "bag_owner", "bag_contradictory",

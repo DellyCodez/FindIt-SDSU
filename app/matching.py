@@ -121,22 +121,26 @@ def score_pair(item, other, *, when=None, item_type=None, source=None):
     model_match = same_attribute(item, other, "model")
     days = days_apart(when, other)
     same_type = bool(item_type and item_type == other_type)
-    # Category, type and date alone describe half the campus. Ask for one real clue:
-    # a shared word, or a brand and model. Earbuds are the exception: people rarely know
-    # the model or write much about them, so the same brand within two days is enough.
-    if not shared and not (brand_match and model_match) and not (
-            same_type and item_type == "Earbuds" and (brand_match or model_match) and days <= 2):
+    same_location = item["location_id"] == other["location_id"] and item.get("location") != "Other"
+    color_match = bool(source_color and source_color == other_color)
+    # Category, type and date alone describe half the campus, so ask for one real clue:
+    # a word both titles share, two shared words in the descriptions, or a brand and model.
+    # Earbuds are the exception. People rarely know the model or write much about them, so
+    # the same brand, or the same color in the same building, within two days is enough.
+    clue = bool(title_shared) or len(shared) >= 2 or (brand_match and model_match)
+    earbuds = same_type and item_type == "Earbuds" and days <= 2 and (
+        brand_match or model_match or (same_location and color_match))
+    if not clue and not earbuds:
         return None
     if (not item_type or not other_type or item["category"] == "Other") and len(shared) < 2 and not model_match:
         return None
-    same_location = item["location_id"] == other["location_id"] and item.get("location") != "Other"
     same_area = bool(item.get("area")) and item.get("area") == other.get("area")
     date_points = 12 if days <= 2 else 8 if days <= 7 else 4 if days <= 14 else 0
     if "Approximate" in (item.get("precision"), other.get("precision")):
         date_points = min(date_points, 8)
     detail_points = min(20, 7 * len(title_shared) + 3 * len(shared - title_shared))
     score = (14 + (20 if same_type else 0) + (14 if brand_match else 0) + (14 if model_match else 0)
-             + (6 if source_color and source_color == other_color else 0)
+             + (6 if color_match else 0)
              + (12 if same_location else 0) + (4 if same_area else 0) + date_points + detail_points)
     reasons = ["Same category"]
     if same_type:
@@ -157,7 +161,7 @@ def score_pair(item, other, *, when=None, item_type=None, source=None):
         reasons.append("Matching brand: " + (item.get("brand") or other.get("brand") or source_brand.title()))
     if model_match:
         reasons.append("Matching model: " + item["model"])
-    if source_color and source_color == other_color:
+    if color_match:
         reasons.append("Matching color: " + source_color.title())
     if shared:
         prominent = sorted(title_shared) + sorted(shared - title_shared)
