@@ -695,3 +695,52 @@ document.querySelector('[data-toggle-password]')?.addEventListener('change', (ev
     input.type = show ? 'text' : 'password';
   });
 });
+
+// Query explorer on the database page: accessible tabs (arrow keys move between questions).
+const explorer = document.querySelector('[data-query-explorer]');
+if (explorer) {
+  const tabs = [...explorer.querySelectorAll('[role="tab"]')];
+  const select = (tab, focus) => {
+    for (const other of tabs) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', String(selected));
+      other.tabIndex = selected ? 0 : -1;
+      document.getElementById(other.getAttribute('aria-controls')).hidden = !selected;
+    }
+    if (focus) tab.focus();
+  };
+  explorer.classList.add('is-enhanced');
+  select(tabs.find((tab) => tab.getAttribute('aria-selected') === 'true') || tabs[0], false);
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => select(tab, false));
+    tab.addEventListener('keydown', (event) => {
+      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+      if (step) { event.preventDefault(); select(tabs[(index + step + tabs.length) % tabs.length], true); }
+      if (event.key === 'Home') { event.preventDefault(); select(tabs[0], true); }
+      if (event.key === 'End') { event.preventDefault(); select(tabs[tabs.length - 1], true); }
+    });
+  });
+}
+
+// ER diagram: hovering or focusing a table dims everything it is not linked to.
+(() => {
+  const diagram = document.querySelector('[data-er]');
+  if (!diagram) return;
+  const tables = [...diagram.querySelectorAll('.er-table')];
+  const edges = [...diagram.querySelectorAll('.er-edge')];
+  const trace = (name) => {
+    diagram.classList.toggle('is-focus', Boolean(name));
+    tables.forEach((table) => {
+      const linked = Boolean(name) && (table.dataset.table === name || table.dataset.links.split(' ').includes(name));
+      table.classList.toggle('is-active', linked);
+      table.toggleAttribute('data-current', table.dataset.table === name);
+    });
+    edges.forEach((edge) => edge.classList.toggle('is-active', Boolean(name) && (edge.dataset.from === name || edge.dataset.to === name)));
+  };
+  tables.forEach((table) => {
+    table.addEventListener('pointerenter', () => trace(table.dataset.table));
+    table.addEventListener('focus', () => trace(table.dataset.table));
+    table.addEventListener('pointerleave', () => trace(null));
+    table.addEventListener('blur', () => trace(null));
+  });
+})();

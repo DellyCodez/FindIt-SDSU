@@ -23,6 +23,7 @@ from .storage import SQLiteStore
 from .privacy import contains_contact
 from . import campus, workspace
 from .portal import MEMBER_ENDPOINTS, STAFF_ENDPOINTS, register_portal, safe_next
+from .showcase import build_tour
 from .search import normalize_filters
 
 
@@ -278,6 +279,14 @@ def create_app(store=None):
         # Browsers request /favicon.ico even when a <link rel="icon"> exists; avoid a console 404.
         return redirect(url_for("static", filename="favicon.svg"), code=301)
 
+    @app.get("/database")
+    def database_showcase():
+        """Read-only tour of the live schema. Demonstrations run on an in-memory copy."""
+        path = getattr(store(), "path", None)
+        if path is None:
+            abort(404)
+        return render_template("database.html", tour=build_tour(path))
+
     @app.get("/items")
     def items():
         filters = {key: request.args.get(key, "").strip()[:120] for key in
@@ -378,8 +387,8 @@ def create_app(store=None):
                 errors["kind"] = "Choose lost or found."
             if not 4 <= len(values["title"]) <= 90:
                 errors["title"] = "Enter a title between 4 and 90 characters."
-            if len(values["description"]) > 1200:
-                errors["description"] = "Use 1,200 characters or fewer."
+            if not 12 <= len(values["description"]) <= 1200:
+                errors["description"] = "Add at least 12 characters of detail (maximum 1,200)."
             elif contains_contact(values["description"]):
                 errors["description"] = "Keep email addresses and phone numbers out of public details. Use the private contact field below."
             if values["distinguishing_features"] and not 3 <= len(values["distinguishing_features"]) <= 300:

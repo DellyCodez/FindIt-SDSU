@@ -1,5 +1,7 @@
 """Build a separate demo database full of fake lost-and-found cases."""
 import argparse
+from contextlib import closing
+import sqlite3
 from datetime import timedelta
 from io import BytesIO
 from pathlib import Path
@@ -19,29 +21,6 @@ from werkzeug.datastructures import FileStorage
 def photo(name):
     source = PROJECT_ROOT / "app" / "static" / "images" / f"{name}.webp"
     return prepare_photos([FileStorage(stream=BytesIO(source.read_bytes()), filename=source.name)])
-
-
-def describe_matches(store):
-    """Reword the automatic match alerts so the demo inbox reads like word from a finder.
-
-    The running app only knows that report text overlaps, so its alert stays vague on purpose.
-    This is fictional demo data, so it can name the found report and the desk that took it in.
-    """
-    with store.connection() as db:
-        rows = db.execute("""SELECT n.*, lost.title AS lost, found.title AS found, l.name AS place
-            FROM notifications n JOIN items lost ON lost.id = n.item_id
-            JOIN items found ON found.id = n.related_item_id JOIN locations l ON l.id = found.location_id
-            WHERE n.kind = 'Match' AND n.dedupe LIKE 'match:%'
-              AND lost.kind = 'Lost' AND found.kind = 'Found'""").fetchall()
-        for row in rows:
-            # Re-inserting keeps the dedupe key but puts these alerts at the top of the demo inbox.
-            db.execute("DELETE FROM notifications WHERE id=?", (row["id"],))
-            db.execute("""INSERT INTO notifications(account_id,dedupe,kind,item_id,related_item_id,claim_id,message)
-                          VALUES (?,?,?,?,?,?,?)""", (row["account_id"], row["dedupe"], row["kind"], row["item_id"],
-                                                     row["related_item_id"], row["claim_id"],
-                                                     f"Someone reported finding '{row['found']}' at {row['place']} "
-                                                     f"(report #{row['related_item_id']}). "
-                                                     f"It may match your '{row['lost']}' report."))
 
 
 def populate(path, password):
@@ -254,7 +233,6 @@ def populate(path, password):
     assert change_claim(store, awaiting, "approve", "Fictional demo pickup: check in at the demonstration desk.", staff)
     assert change_claim(store, completed, "approve", "Fictional demo pickup coordinated by the reviewer.", staff)
     assert change_claim(store, completed, "collect", "Described hidden details correctly", staff)
-    describe_matches(store)
     return store, {"student":student,"student2":student2,"student3":student3,"finder":finder,"staff":staff,
                    "lost":lost["id"],"found":found["id"],
                    "airpods":pods_found["id"],"airpods_claim":owner_claim,"airpods_rival":other_claim,
@@ -265,15 +243,38 @@ def populate(path, password):
                    "vague_claim":vague_claim,"no_receipt":no_receipt,"completed":completed}
 
 
+def is_demo_database(path):
+    """True only for a file this script made: every account and contact is an @example.test address."""
+    try:
+        with closing(sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)) as db:
+            emails = [row[0] for row in db.execute("SELECT email FROM accounts UNION ALL SELECT email FROM users")]
+    except sqlite3.Error:
+        return False
+    return bool(emails) and all(email.lower().endswith("@example.test") for email in emails)
+
+
+def replace_demo_database(path):
+    """Delete an old demo file so it can be rebuilt. Refuses anything that holds a real address."""
+    if not is_demo_database(path):
+        raise SystemExit(f"{path} is not a FindIt demo database, so it was not replaced.")
+    for suffix in ("", "-wal", "-shm"):
+        Path(f"{path}{suffix}").unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--database", type=Path, required=True, help="A new file for fictional examples only")
     parser.add_argument("--password", help="Password for every demo account; default is a random one printed below")
+    parser.add_argument("--replace", action="store_true",
+                        help="Rebuild an existing demo file. Only works on a file made by this script.")
     args = parser.parse_args()
-    if args.password is not None and not 8 <= len(args.password) <= 32:
-        parser.error("Use a password of 8 to 32 characters.")
+    if args.password is not None and not 12 <= len(args.password) <= 128:
+        parser.error("Use a password of 12 to 128 characters.")
     password = args.password or secrets.token_urlsafe(16)
-    populate(args.database.expanduser().resolve(), password)
+    path = args.database.expanduser().resolve()
+    if args.replace and path.exists():
+        replace_demo_database(path)
+    populate(path, password)
     print("Fictional demo logins: student@example.test, student2@example.test, student3@example.test, "
           "finder@example.test, staff@example.test")
     print(f"Password for this disposable demo only: {password}")

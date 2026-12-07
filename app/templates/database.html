@@ -1,0 +1,206 @@
+{% extends 'base.html' %}
+{% from '_icons.html' import icon %}
+{% block title %}Inside the database | FindIt SDSU{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ url_for('static',filename='database.css') }}">{% endblock %}
+{% block content %}
+{% set s = tour.schema %}
+<section class="db-hero"><div class="container db-hero-grid">
+  <div>
+    <h1>Inside the database</h1>
+    <p class="db-lede">Every number, table and rule on this page is read from FindIt’s live SQLite file when the page loads.</p>
+  </div>
+  <dl class="db-glance" aria-label="Schema at a glance">
+    <div><dt>Tables</dt><dd>{{ s.tables|length }}</dd></div>
+    <div><dt>Foreign keys</dt><dd>{{ s.relationship_count }}</dd></div>
+    <div><dt>CHECK rules</dt><dd>{{ s.check_count }}</dd></div>
+    <div><dt>Triggers</dt><dd>{{ s.triggers|length }}</dd></div>
+    <div><dt>Views</dt><dd>{{ s.views|length }}</dd></div>
+    <div><dt>Indexes</dt><dd>{{ s.index_count }}</dd></div>
+  </dl>
+</div>
+<div class="container db-meta"><span>Schema version {{ s.schema_version }}</span><span>SQLite {{ tour.sqlite_version }}</span><span>{{ s.row_count }} rows</span><span>Built in {{ '%.1f'|format(tour.total_ms) }} ms</span></div>
+</section>
+
+<nav class="container db-concepts" aria-label="Course concepts on this page">
+  <h2>CS 514 concepts on this page</h2>
+  <ol>
+    {% for title, note, anchor in tour.concepts %}
+    <li><a href="#{{ anchor }}"><strong>{{ title }}</strong><span>{{ note }}</span></a></li>
+    {% endfor %}
+  </ol>
+</nav>
+
+<section class="db-section" id="model" aria-labelledby="model-title"><div class="container">
+  <div class="db-heading">
+    <h2 id="model-title">How the data fits together</h2>
+    <p>This diagram is generated from <code>PRAGMA foreign_key_list</code>, so it always matches the schema that is running. Buildings, categories and accounts are separate lookup tables. Renaming a building updates one row, and a trigger refreshes the search index for every report that points at it.</p>
+  </div>
+  {% set d = tour.diagram %}
+  <figure class="er-frame">
+    <div class="er-canvas">
+      <svg class="er-svg" data-er viewBox="0 0 {{ d.width }} {{ d.height }}" width="{{ d.width }}" height="{{ d.height }}" role="group" aria-labelledby="er-title er-desc">
+        <title id="er-title">Entity-relationship diagram of the FindIt schema</title>
+        <desc id="er-desc">{{ d.tables|length }} tables joined by {{ d.edges|length }} foreign keys. Parent tables sit on the left, the tables that point to them on the right.</desc>
+        <defs>
+          <marker id="er-many" viewBox="0 0 14 14" refX="13" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path class="er-mark" d="M2 7 13 1M2 7 13 13M2 7h11"/></marker>
+          <marker id="er-one" viewBox="0 0 14 14" refX="0" refY="7" markerWidth="14" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><path class="er-mark" d="M7 1v12"/></marker>
+          <marker id="er-zero-one" viewBox="0 0 16 14" refX="0" refY="7" markerWidth="16" markerHeight="14" markerUnits="userSpaceOnUse" orient="auto"><circle class="er-mark er-mark-open" cx="9" cy="7" r="3.6"/></marker>
+        </defs>
+        <g class="er-edges">
+          {% for e in d.edges %}<path class="er-edge{{ ' is-optional' if not e.required }}" data-from="{{ e.from }}" data-to="{{ e.to }}" d="{{ e.d }}" marker-start="url(#{{ 'er-one' if e.required else 'er-zero-one' }})" marker-end="url(#er-many)"><title>{{ e.from }}.{{ e.column }} references {{ e.to }}.id</title></path>
+          {% endfor %}
+        </g>
+        {% for t in d.tables %}
+        <g class="er-table" data-table="{{ t.name }}" data-links="{{ t.links|join(' ') }}" transform="translate({{ '%.1f'|format(t.x) }} {{ '%.1f'|format(t.y) }})" tabindex="0" role="img" aria-label="{{ t.name }}: {{ t.rows }} rows{% if t.links %}, linked to {{ t.links|join(', ') }}{% endif %}">
+          <rect class="er-box" width="{{ t.w }}" height="{{ t.h }}" rx="8"/>
+          <path class="er-head" d="M0 8a8 8 0 0 1 8-8h{{ t.w - 16 }}a8 8 0 0 1 8 8v24H0z"/>
+          <text class="er-name" x="12" y="21">{{ t.name }}</text>
+          <text class="er-count" x="{{ t.w - 12 }}" y="21" text-anchor="end">{{ t.rows }}</text>
+          {% for c in t.columns %}
+          <text class="er-col" x="12" y="{{ '%.1f'|format(c.y - t.y + 4) }}">{{ c.name }}</text>
+          <text class="er-key {{ 'er-key-pk' if c.pk else 'er-key-fk' }}" x="{{ t.w - 12 }}" y="{{ '%.1f'|format(c.y - t.y + 4) }}" text-anchor="end">{{ 'PK' if c.pk else 'FK' }}{{ ' FK' if c.pk and c.fk }}</text>
+          {% endfor %}
+        </g>
+        {% endfor %}
+      </svg>
+    </div>
+    <figcaption>Crow’s-foot notation: the fork marks the “many” side. A bar means every child row must have a parent; a circle means the link is optional. Hover or tab to a table to trace its links. The number in each header is its live row count.</figcaption>
+  </figure>
+</div></section>
+
+<section class="db-section db-band" id="queries" aria-labelledby="queries-title"><div class="container">
+  <div class="db-heading">
+    <h2 id="queries-title">Questions the database answers</h2>
+    <p>Six real queries, run just now. Results, timings and SQLite’s own query plan are live. The app sends every user value through bound parameters, never string concatenation.</p>
+  </div>
+  <div class="query-explorer" data-query-explorer>
+    <div class="query-list" role="tablist" aria-label="Queries" aria-orientation="vertical">
+      {% for q in tour.queries %}
+      <button type="button" role="tab" id="tab-{{ q.slug }}" aria-controls="panel-{{ q.slug }}" aria-selected="{{ 'true' if loop.first else 'false' }}" {% if not loop.first %}tabindex="-1"{% endif %}>
+        <span class="query-q">{{ q.question }}</span>
+        <span class="query-tags">{{ q.concepts|join(' + ') }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    {% for q in tour.queries %}
+    <article class="query-panel" role="tabpanel" id="panel-{{ q.slug }}" aria-labelledby="tab-{{ q.slug }}" tabindex="0">
+      <header>
+        <h3>{{ q.question }}</h3>
+        <p>{{ q.why }}</p>
+      </header>
+      <pre class="sql"><code>{{ q.sql }}</code></pre>
+      {% if q.error %}
+      <p class="query-error" role="alert">SQLite returned an error: {{ q.error }}</p>
+      {% elif not q.rows %}
+      <p class="query-empty">No rows match yet. Add reports and this result fills in.</p>
+      {% else %}
+      <div class="result-scroll"><table class="result-table">
+        <thead><tr>{% for c in q.columns %}<th scope="col">{{ c|replace('_',' ') }}</th>{% endfor %}</tr></thead>
+        <tbody>{% for row in q.rows %}<tr>{% for v in row %}<td{% if v is number %} class="num"{% endif %}>{{ v if v is not none else '' }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table></div>
+      {% endif %}
+      <footer class="query-foot">
+        <span>{{ q.rows|length }} row{{ '' if q.rows|length == 1 else 's' }} in {{ '%.2f'|format(q.elapsed) }} ms</span>
+        {% if q.uses_index %}<span class="plan-badge">{{ icon('check',14) }} Uses an index</span>{% else %}<span class="plan-badge plan-scan">Full scan of a small table</span>{% endif %}
+        <details class="plan"><summary>How SQLite runs it</summary><ol>{% for step in q.plan %}<li><code>{{ step }}</code></li>{% endfor %}</ol></details>
+      </footer>
+    </article>
+    {% endfor %}
+  </div>
+</div></section>
+
+<section class="db-section" id="rules" aria-labelledby="rules-title"><div class="container">
+  <div class="db-heading">
+    <h2 id="rules-title">Rules the database enforces itself</h2>
+    <p>Bad writes are refused by SQLite, not only by Python. Each statement below was just attempted against a private in-memory copy of the database, using practice claims that exist only in that copy, so real records are never touched.</p>
+  </div>
+  <ol class="rule-ledger">
+    {% for r in tour.rules if not r.skipped %}
+    <li class="rule">
+      <div class="rule-what">
+        <span class="rule-kind">{{ r.kind }} <code>{{ r.object }}</code></span>
+        <h3>{{ r.title }}</h3>
+        <p>{{ r.explain }}</p>
+      </div>
+      <pre class="sql sql-attempt"><code>{{ r.sql|replace(':id', r.target|string) }}</code></pre>
+      <div class="rule-verdict {{ 'is-blocked' if r.blocked else 'is-allowed' }}">
+        {% if r.blocked %}{{ icon('shield',18) }}<div><strong>Refused</strong><span>{{ r.message }}</span><small>{{ 'Row unchanged' if r.unchanged else 'Row changed' }}</small></div>
+        {% else %}<div><strong>Accepted</strong><span>This rule did not fire.</span></div>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+
+  {% set t = tour.transaction %}
+  {% if t %}
+  <div class="tx-demo" id="transaction">
+    <div class="tx-copy">
+      <h3>All or nothing: a handover that fails halfway</h3>
+      <p>Staff actions write a history event and change the claim stage together. If the second step is refused, the transaction rolls back and the first step disappears too.</p>
+    </div>
+    <pre class="sql"><code>{{ t.sql|replace(':id', t.target|string) }}</code></pre>
+    <ol class="tx-steps" aria-label="Claim history rows for claim {{ t.target }}">
+      <li><span>Before</span><strong>{{ t.before }}</strong><small>history rows</small></li>
+      <li><span>After INSERT</span><strong>{{ t.during }}</strong><small>inside the transaction</small></li>
+      <li class="tx-fail"><span>UPDATE refused</span><strong>{{ icon('shield',20) }}</strong><small>{{ t.error or 'no error' }}</small></li>
+      <li class="tx-final"><span>After ROLLBACK</span><strong>{{ t.after }}</strong><small>{{ 'back where it started' if t.after == t.before else 'changed' }}</small></li>
+    </ol>
+  </div>
+  {% endif %}
+</div></section>
+
+{% set ix = tour.indexing %}
+<section class="db-section db-band" id="indexing" aria-labelledby="indexing-title"><div class="container">
+  <div class="db-heading">
+    <h2 id="indexing-title">The same query with and without an index</h2>
+    <p>This is the query that narrows possible matches before Python scores them. SQLite’s own plan shows it searching an index. Adding <code>NOT INDEXED</code> forces it to read every report instead.</p>
+  </div>
+  <pre class="sql"><code>{{ ix.sql }}</code></pre>
+  <div class="plan-compare">
+    <div><h3>With the index</h3><ol>{% for step in ix.indexed %}<li><code>{{ step }}</code></li>{% endfor %}</ol></div>
+    <div><h3>Index turned off</h3><ol>{% for step in ix.scan %}<li><code>{{ step }}</code></li>{% endfor %}</ol></div>
+  </div>
+  <p class="db-note">Measured timings on 3,000 to 48,000 fictional reports are in the technical report and <code>docs/database-evaluation.md</code>.</p>
+</div></section>
+
+<section class="db-section" id="app-sql" aria-labelledby="app-sql-title"><div class="container">
+  <div class="db-heading">
+    <h2 id="app-sql-title">What each button in the app runs</h2>
+    <p>Every action goes through Python’s <code>sqlite3</code> with bound parameters. These are the schema objects that guard each one, checked against the live schema.</p>
+  </div>
+  <table class="app-sql-table">
+    <thead><tr><th scope="col">In the app</th><th scope="col">SQL</th><th scope="col">Guarded by</th></tr></thead>
+    <tbody>{% for row in tour.app_sql %}<tr><th scope="row">{{ row.action }}</th><td><code>{{ row.sql }}</code></td><td>{% for name, present in row.objects %}<code{% if not present %} class="is-missing"{% endif %}>{{ name }}</code>{{ ' ' }}{% endfor %}</td></tr>{% endfor %}</tbody>
+  </table>
+</div></section>
+
+<section class="db-section db-band" id="schema" aria-labelledby="schema-title"><div class="container">
+  <div class="db-heading">
+    <h2 id="schema-title">Schema reference</h2>
+    <p>Every table with its live row count. Open one to see its columns, primary key (PK), foreign keys (FK) and the tables it references.</p>
+  </div>
+  <div class="schema-groups">
+    {% for title, members in s.groups %}
+    <section class="schema-group" aria-label="{{ title }}">
+      <h3>{{ title }}</h3>
+      {% for table in members %}
+      <details class="schema-table">
+        <summary><code>{{ table.name }}</code><span class="schema-count">{{ table.rows }} row{{ '' if table.rows == 1 else 's' }}</span></summary>
+        <ul class="column-list">
+          {% for c in table.columns %}
+          <li><code>{{ c.name }}</code><span class="col-type">{{ c.type }}</span>{% if c.pk %}<span class="key key-pk">PK</span>{% endif %}{% if c.fk %}<span class="key key-fk">FK</span>{% endif %}{% if c.required and not c.pk %}<span class="col-req">required</span>{% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% if table.references %}<p class="refs">References {% for parent, col in table.references %}<code>{{ parent }}</code> via <code>{{ col }}</code>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+      </details>
+      {% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  <div class="schema-extras">
+    <div><h3>Views</h3><p>{% for v in s.views %}<code>{{ v }}</code>{{ ' ' }}{% endfor %}</p></div>
+    <div><h3>Full-text search</h3><p>{% for f in s.fts %}<code>{{ f }}</code> (FTS5){% endfor %}</p></div>
+    <div><h3>Triggers</h3><p>{{ s.guard_count }} refuse invalid writes. {{ s.triggers|length - s.guard_count }} keep the search index, history and notifications in sync.</p></div>
+  </div>
+</div></section>
+{% endblock %}

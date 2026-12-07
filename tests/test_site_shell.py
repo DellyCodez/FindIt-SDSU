@@ -26,8 +26,9 @@ def test_pages_have_no_inline_scripts_or_cdns(client, page):
     assert "cdn." not in html
 
 
-def test_old_database_tour_is_gone(client):
-    assert client.get("/database").status_code == 404
+def test_database_tour_is_linked_from_every_page(client):
+    assert client.get("/database").status_code == 200
+    assert 'href="/database"' in client.get("/").get_data(as_text=True)
 
 
 def test_favicon_request_redirects_to_the_svg_icon(client):
