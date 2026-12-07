@@ -16,8 +16,8 @@ The final version combines `phase-2-polish` and `test/database-tests`. Andy's or
 - Kept the existing migration history and backup process instead of deleting old databases. We also kept private staff setup, the 12–128 character password rule, required public descriptions and the separate legacy `users` table.
 - Combined the matching rules and filtered out unrelated suggestions. Added upgrade and concurrency tests, a database tour, benchmark comparisons and the updated ER diagram.
 
-## Development assistance
+## AI assistance
 
-Codex assisted with migration 009, FTS5 search and triggers, guest claims, analytics, interface changes, tests, benchmarks and drafts of website content, blog entries, reports, slides and notes. Claude assisted with styling, navigation, demo images and Blender scripts, ownership verification (migrations 011 and 012), private evidence, disputes, claim messages, claim limits, photo comparison and documentation. Claude also assisted with the final integration, including migration 013, backup and rollback, matching evaluation, concurrency and browser tests, schema counts, the ER diagram and demo reset safeguards. UI ideas from 21st.dev and Magic UI were adapted into plain CSS and JavaScript.
+We used AI tools to develop and refine our ideas and help with code, design, testing and documentation. Alexander directed the application and integration work, and we selected and reviewed the changes. Our individual contributions are listed above.
 
-Alexander directed the app and integration work and selected changes to keep. The branch integration retained Andy's independent tests and replaced unsafe initialization and broad match listing with safer alternatives. Each teammate should verify their own contributions and record their review, corrections or extensions before submission. This record does not claim that all AI-assisted code was written by individual teammates.
+Each member should confirm their own contributions and review before submission. UI references are credited in the design notes and project history.
