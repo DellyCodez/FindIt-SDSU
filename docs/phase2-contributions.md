@@ -8,6 +8,8 @@
 
 The table links to work recorded in Git. It does not assign every line of code to a particular person.
 
-## Development assistance
+## AI assistance
 
-Codex assisted with migration 009, full-text search and its triggers, guest claim tracking, analytics, interface changes, tests, benchmarks and screenshots. It also helped draft website content, blog entries, reports, slides and speaking notes. Each member should record their own review, corrections or extensions to assisted work before submitting.
+We used AI tools to develop and refine our ideas and help with code, design, testing and documentation. We selected and reviewed the changes. Our individual contributions are listed above.
+
+Each member should confirm their own contributions and review before submission.
