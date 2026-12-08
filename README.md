@@ -12,6 +12,15 @@ The app includes campus search, a reporting form with a map, student accounts, p
 
 ![FindIt SDSU homepage](docs/screenshots/editorial/home-1440.webp)
 
+## Staff access for grading
+
+To try the staff workspace on the [live site](https://finditsdsu.pythonanywhere.com/), use **Sign in** in the top navigation (not the separate admin password page).
+
+- Staff email: `staff@finditsdsu.example`
+- Password: available privately from the project team through Canvas.
+
+The staff workspace lets the grader review claims, verify ownership, manage inventory and confirm item returns. For unrestricted testing with fictional accounts, use the local demo setup below.
+
 ## Running it
 
 You need Python 3.12. Make a virtual environment first with `python -m venv .venv`, then activate it:
